@@ -5,7 +5,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -21,6 +21,7 @@ import uk.gov.hmcts.ethos.replacement.docmosis.helpers.Et3VettingHelper;
 import uk.gov.hmcts.ethos.replacement.docmosis.helpers.letters.InvalidCharacterCheck;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.CaseManagementForCaseWorkerService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.Et3VettingService;
+import uk.gov.hmcts.ethos.replacement.docmosis.service.et3coverage.Et3CoverageService;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -37,7 +38,6 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.CallbackRespHelper
  */
 @RequestMapping("/et3Vetting")
 @RestController
-@RequiredArgsConstructor
 public class Et3VettingController {
 
     private static final String PROCESSING_COMPLETE_HEADER = "<h1>ET3 Processing complete</h1>";
@@ -46,6 +46,19 @@ public class Et3VettingController {
             + "<li>add any changed or new information to case details</li></ul>";
     private final Et3VettingService et3VettingService;
     private final CaseManagementForCaseWorkerService caseManagementForCaseWorkerService;
+    private final Et3CoverageService et3CoverageService;
+    private final boolean et3CoverageEnabled;
+
+    public Et3VettingController(
+            Et3VettingService et3VettingService,
+            CaseManagementForCaseWorkerService caseManagementForCaseWorkerService,
+            Et3CoverageService et3CoverageService,
+            @Value("${et3-coverage.enabled:false}") boolean et3CoverageEnabled) {
+        this.et3VettingService = et3VettingService;
+        this.caseManagementForCaseWorkerService = caseManagementForCaseWorkerService;
+        this.et3CoverageService = et3CoverageService;
+        this.et3CoverageEnabled = et3CoverageEnabled;
+    }
 
     /**
      * Called for the ET3 "Select Respondent" page. Creates a DynamicList containing a list of all the respondents
@@ -102,6 +115,12 @@ public class Et3VettingController {
         et3VettingService.restoreEt3VettingFromRespondentOntoCaseData(caseData);
 
         caseData.setEt3Date(Et3VettingHelper.getEt3DatesInMarkdown(caseData));
+        if (et3CoverageEnabled) {
+            String coverage = et3CoverageService.markdown(caseData, ccdRequest.getCaseDetails().getCaseId());
+            if (coverage != null && !coverage.isBlank()) {
+                caseData.setEt3Date(caseData.getEt3Date() + "\r\n\r\n" + coverage);
+            }
+        }
         caseData.setEt3IsThereAnEt3Response(Et3VettingHelper.isThereAnEt3Response(caseData)
             ? YES
             : NO
@@ -217,7 +236,8 @@ public class Et3VettingController {
     /**
      * During processing the ET3 journey data is stored onto case data, this method saves that information onto the
      * respondent selected at the start of vetting. The leftover information on case data will be deleted. This method
-     * will also generate a document for the Vetting process and save it onto a respondent
+     * will also generate a document for the Vetting process and save it onto a respondent.
+     * The coverage table is shown earlier in the event and is removed here so it is not stored.
      * @param ccdRequest generic request from CCD
      * @param userToken authentication token to verify the user
      * @return this will return and display a message to the user on the next steps.
@@ -241,7 +261,19 @@ public class Et3VettingController {
                 ccdRequest.getCaseDetails().getCaseTypeId());
         et3VettingService.saveEt3VettingToRespondent(caseData, documentInfo);
         caseManagementForCaseWorkerService.setNextListedDate(caseData);
+        stripCoverageMarkdown(caseData);
         return getCallbackRespEntityNoErrors(caseData);
+    }
+
+    private static void stripCoverageMarkdown(CaseData caseData) {
+        String shown = caseData.getEt3Date();
+        if (shown == null) {
+            return;
+        }
+        int mark = shown.indexOf("\r\n\r\n" + Et3CoverageService.COVERAGE_MARKDOWN_MARK);
+        if (mark >= 0) {
+            caseData.setEt3Date(shown.substring(0, mark));
+        }
     }
 
     /**

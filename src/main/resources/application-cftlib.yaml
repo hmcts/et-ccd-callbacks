@@ -80,4 +80,5 @@ logging:
     uk.gov.hmcts.ethos: INFO
 
 et3-coverage:
+  enabled: true
   base-url: ${ET3_COVERAGE_BASE_URL:http://localhost:3101}

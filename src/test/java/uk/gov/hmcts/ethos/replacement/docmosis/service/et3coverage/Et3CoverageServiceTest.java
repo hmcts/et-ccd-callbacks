@@ -14,6 +14,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -71,8 +72,32 @@ class Et3CoverageServiceTest {
 
         assertThat(warnings).contains(
                 "Advisory coverage check. It does not decide merits or write to the case.",
-                "Addressed 0, partially addressed 0, missing 1, unclear 0, denied without explanation 0.");
-        assertThat(warnings.get(2)).isEqualTo("I am owed holiday pay.: missing. Extra detail provided.");
+                "Addressed 0. Partially addressed 0. Missing 1. Unclear 0. Denied without explanation 0.");
+        assertThat(warnings.get(2)).isEqualTo("Missing: I am owed holiday pay. Extra detail was provided.");
+    }
+
+    @Test
+    void markdownBuildsATableAndSubmitReusesTheCheck() {
+        CaseData caseData = new CaseData();
+        caseData.setEt3ResponseContestClaimDetails("The respondent denies the holiday pay claim.");
+        Et3CoverageReport report = new Et3CoverageReport();
+        Summary summary = new Summary();
+        summary.setMissing(1);
+        report.setSummary(summary);
+        Item item = new Item();
+        item.setAllegationText("I am owed holiday pay.");
+        item.setLabel("missing");
+        item.setExtraDetail(true);
+        report.setItems(List.of(item));
+        when(client.check(any())).thenReturn(report);
+
+        String markdown = service.markdown(caseData, "1756969501994958");
+        List<String> warnings = service.check(caseData, "1756969501994958");
+
+        assertThat(markdown).contains("| <h2>Coverage check</h2>| |");
+        assertThat(markdown).contains("|I am owed holiday pay.| Missing. Extra detail was provided.|");
+        assertThat(warnings.get(2)).isEqualTo("Missing: I am owed holiday pay. Extra detail was provided.");
+        verify(client, times(1)).check(any());
     }
 
     @Test

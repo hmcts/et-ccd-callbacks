@@ -46,6 +46,10 @@ launchdarkly:
   sdk-key: ${ET_LAUNCH_DARKLY_SDK_KEY:sdk-key}
   env: test
 
+tornado:
+  accessKey: ${TORNADO_ACCESS_KEY:MjFmZTAzZDgtMjQzYi00NGRhLTg5ZGItM2Q0MjM3Y2M4NmUyOjI0MTM4ODA}
+  url: ${TORNADO_URL:https://eu.dws3.docmosis.com/api/render}
+
 # Work Allocation (only active when ET_WORK_ALLOCATION=true)
 et:
   work-allocation:
@@ -74,3 +78,6 @@ logging:
   level:
     root: INFO
     uk.gov.hmcts.ethos: INFO
+
+et3-coverage:
+  base-url: ${ET3_COVERAGE_BASE_URL:http://localhost:3101}

@@ -78,6 +78,8 @@ public final class RolesConstants {
     public static final String IDAM_SYSTEM_USER_EMAIL = "data.store.idam.system.user@gmail.com";
     public static final String MCA_SYSTEM_IDAM_ACC_EMAIL = "mca.system.idam.acc@gmail.com";
     public static final String MCA_NOC_APPROVER_EMAIL = "mca.noc.approver@gmail.com";
+    public static final String MASTER_CAA_EMAIL = "master.caa@gmail.com";
+    public static final String NOC_APPROVER_EMAIL = "noc.approver@gmail.com";
     public static final String ACAS_EMAIL = "et@acas.com";
     public static final String ET_SYSTEM_EMAIL = "et.service@hmcts.net";
     public static final String ROLE_ASSIGNMENT_ADMIN_EMAIL = "role.assignment.admin@gmail.com";

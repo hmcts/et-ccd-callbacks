@@ -8943,7 +8943,7 @@
     "CaseTypeId": "ET_Scotland",
     "CaseFieldID": "et3Date",
     "UserRole": "caseworker-employment-legalrep-solicitor",
-    "CRUD": "D"
+    "CRUD": "CRU"
   },
   {
     "CaseTypeId": "ET_Scotland",
@@ -8985,7 +8985,7 @@
     "CaseTypeId": "ET_Scotland",
     "CaseFieldID": "et3DateLabel",
     "UserRole": "caseworker-employment-legalrep-solicitor",
-    "CRUD": "D"
+    "CRUD": "CRU"
   },
   {
     "CaseTypeId": "ET_Scotland",

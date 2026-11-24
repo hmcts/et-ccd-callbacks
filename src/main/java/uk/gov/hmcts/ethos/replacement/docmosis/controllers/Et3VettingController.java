@@ -261,19 +261,8 @@ public class Et3VettingController {
                 ccdRequest.getCaseDetails().getCaseTypeId());
         et3VettingService.saveEt3VettingToRespondent(caseData, documentInfo);
         caseManagementForCaseWorkerService.setNextListedDate(caseData);
-        stripCoverageMarkdown(caseData);
+        Et3CoverageService.clearCoverageMarkdown(caseData);
         return getCallbackRespEntityNoErrors(caseData);
-    }
-
-    private static void stripCoverageMarkdown(CaseData caseData) {
-        String shown = caseData.getEt3Date();
-        if (shown == null) {
-            return;
-        }
-        int mark = shown.indexOf("\r\n\r\n" + Et3CoverageService.COVERAGE_MARKDOWN_MARK);
-        if (mark >= 0) {
-            caseData.setEt3Date(shown.substring(0, mark));
-        }
     }
 
     /**

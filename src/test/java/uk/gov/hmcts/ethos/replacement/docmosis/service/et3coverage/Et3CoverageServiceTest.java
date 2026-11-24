@@ -101,6 +101,16 @@ class Et3CoverageServiceTest {
     }
 
     @Test
+    void clearCoverageMarkdownRemovesATableThatStartsTheField() {
+        CaseData caseData = new CaseData();
+        caseData.setEt3Date("| <h2>Coverage check</h2>| |\r\n|--|--|\r\n");
+
+        Et3CoverageService.clearCoverageMarkdown(caseData);
+
+        assertThat(caseData.getEt3Date()).isNull();
+    }
+
+    @Test
     void tellsTheCaseworkerToReviewWhenTheCheckerDoesNotRespond() {
         CaseData caseData = new CaseData();
         caseData.setEt3ResponseContestClaimDetails("The respondent denies the claim.");

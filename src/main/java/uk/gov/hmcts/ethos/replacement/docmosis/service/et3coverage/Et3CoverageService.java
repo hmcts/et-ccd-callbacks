@@ -32,6 +32,26 @@ public class Et3CoverageService {
     private final Map<String, List<String>> warningsSeen = new ConcurrentHashMap<>();
 
     /**
+     * Removes the coverage table from the display field so a saved case does not keep it.
+     *
+     * @param caseData the case being saved
+     */
+    public static void clearCoverageMarkdown(CaseData caseData) {
+        if (caseData == null || caseData.getEt3Date() == null) {
+            return;
+        }
+        String shown = caseData.getEt3Date();
+        if (shown.startsWith(COVERAGE_MARKDOWN_MARK)) {
+            caseData.setEt3Date(null);
+            return;
+        }
+        int mark = shown.indexOf("\r\n\r\n" + COVERAGE_MARKDOWN_MARK);
+        if (mark >= 0) {
+            caseData.setEt3Date(shown.substring(0, mark));
+        }
+    }
+
+    /**
      * Runs a coverage check for the open case.
      *
      * @param caseData the case open in ExUI

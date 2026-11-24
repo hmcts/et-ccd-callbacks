@@ -5,8 +5,8 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -25,6 +25,7 @@ import uk.gov.hmcts.ethos.replacement.docmosis.helpers.FlagsImageHelper;
 import uk.gov.hmcts.ethos.replacement.docmosis.helpers.PhoneNumberValidator;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.CaseManagementForCaseWorkerService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.Et3ResponseService;
+import uk.gov.hmcts.ethos.replacement.docmosis.service.et3coverage.Et3CoverageService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.noc.AmendRepresentativeContactService;
 
 import java.util.ArrayList;
@@ -44,11 +45,25 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Et3ResponseHelper.
 @Slf4j
 @RequestMapping("/et3Response")
 @RestController
-@RequiredArgsConstructor
 public class Et3ResponseController {
     private final Et3ResponseService et3ResponseService;
     private final CaseManagementForCaseWorkerService caseManagementForCaseWorkerService;
     private final AmendRepresentativeContactService amendRepresentativeContactService;
+    private final Et3CoverageService et3CoverageService;
+    private final boolean et3CoverageEnabled;
+
+    public Et3ResponseController(
+            Et3ResponseService et3ResponseService,
+            CaseManagementForCaseWorkerService caseManagementForCaseWorkerService,
+            AmendRepresentativeContactService amendRepresentativeContactService,
+            Et3CoverageService et3CoverageService,
+            @Value("${et3-coverage.enabled:false}") boolean et3CoverageEnabled) {
+        this.et3ResponseService = et3ResponseService;
+        this.caseManagementForCaseWorkerService = caseManagementForCaseWorkerService;
+        this.amendRepresentativeContactService = amendRepresentativeContactService;
+        this.et3CoverageService = et3CoverageService;
+        this.et3CoverageEnabled = et3CoverageEnabled;
+    }
 
     /**
      * Called at the start of the ET3 Response journey.
@@ -211,8 +226,21 @@ public class Et3ResponseController {
 
         CaseData caseData = ccdRequest.getCaseDetails().getCaseData();
         List<String> errors = Et3ResponseHelper.validateContestClaimReason(caseData);
+        if (errors.isEmpty()) {
+            addCoverageMarkdown(ccdRequest, caseData);
+        }
 
         return getCallbackRespEntityErrors(errors, caseData);
+    }
+
+    private void addCoverageMarkdown(CCDRequest ccdRequest, CaseData caseData) {
+        if (!et3CoverageEnabled || !YES.equals(caseData.getEt3ResponseRespondentContestClaim())) {
+            return;
+        }
+        String coverage = et3CoverageService.markdown(caseData, ccdRequest.getCaseDetails().getCaseId());
+        if (coverage != null && !coverage.isBlank()) {
+            caseData.setEt3Date(coverage);
+        }
     }
 
     /**
@@ -276,6 +304,7 @@ public class Et3ResponseController {
             }
         }
         Et3ResponseHelper.resetEt3FormFields(caseData);
+        Et3CoverageService.clearCoverageMarkdown(caseData);
         return getCallbackRespEntityErrors(errors, caseData);
     }
 

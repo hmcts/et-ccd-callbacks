@@ -120,4 +120,43 @@ class Et3CoverageServiceTest {
 
         assertThat(warnings).containsExactly("The coverage check could not be completed. Review the ET3 yourself.");
     }
+
+    @Test
+    void viewReturnsLabelsWithoutCachingThemForALaterWarning() {
+        CaseData caseData = new CaseData();
+        caseData.setEt3ResponseContestClaimDetails("The respondent denies the holiday pay claim.");
+        Et3CoverageReport report = new Et3CoverageReport();
+        Item item = new Item();
+        item.setAllegationText("I am owed holiday pay.");
+        item.setLabel("missing");
+        report.setItems(List.of(item));
+        when(client.check(any())).thenReturn(report);
+
+        Et3CoverageView view = service.view(caseData, "1756969501994958");
+        List<String> warnings = service.check(caseData, "1756969501994958");
+
+        assertThat(view.getStatus()).isEqualTo(Et3CoverageView.SHOWN);
+        assertThat(view.getItems()).containsExactly(item);
+        assertThat(warnings.get(2)).isEqualTo("Missing: I am owed holiday pay.");
+        verify(client, times(2)).check(any());
+    }
+
+    @Test
+    void viewDoesNotCallTheCheckerWhenTheEt3TextIsEmpty() {
+        Et3CoverageView view = service.view(new CaseData(), "1756969501994958");
+
+        assertThat(view.getStatus()).isEqualTo(Et3CoverageView.EMPTY);
+        verify(client, never()).check(any());
+    }
+
+    @Test
+    void viewTellsThePageToContinueWhenTheCheckerDoesNotRespond() {
+        CaseData caseData = new CaseData();
+        caseData.setEt3ResponseContestClaimDetails("The respondent denies the claim.");
+        when(client.check(any())).thenThrow(new Et3CoverageException("The coverage checker did not respond."));
+
+        Et3CoverageView view = service.view(caseData, "1756969501994958");
+
+        assertThat(view.getStatus()).isEqualTo(Et3CoverageView.UNAVAILABLE);
+    }
 }

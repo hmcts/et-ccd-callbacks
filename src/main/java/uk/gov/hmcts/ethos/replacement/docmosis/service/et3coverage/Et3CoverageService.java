@@ -83,6 +83,25 @@ public class Et3CoverageService {
         return prepared.markdown();
     }
 
+    /**
+     * Read-only labels for the citizen check-your-answers page. This does not cache or write the case.
+     *
+     * @param caseData the stored ET1, with the citizen contest text already placed on the case
+     * @param caseId the case id, used only in the failure log
+     * @return the coverage view
+     */
+    public Et3CoverageView view(CaseData caseData, String caseId) {
+        if (Et3CoverageCaseMapper.contestClaimText(caseData).isBlank()) {
+            return Et3CoverageView.statusOnly(Et3CoverageView.EMPTY);
+        }
+        try {
+            return Et3CoverageView.fromReport(client.check(Et3CoverageCaseMapper.toRequest(caseData)));
+        } catch (Et3CoverageException ex) {
+            log.warn("Coverage check failed for case {} ({})", caseId, ex.getClass().getSimpleName());
+            return Et3CoverageView.statusOnly(Et3CoverageView.UNAVAILABLE);
+        }
+    }
+
     private Prepared prepare(CaseData caseData, String caseId) {
         if (Et3CoverageCaseMapper.contestClaimText(caseData).isBlank()) {
             return new Prepared(List.of(EMPTY_ET3), plainMarkdown(EMPTY_ET3));

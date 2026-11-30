@@ -9,6 +9,7 @@ import uk.gov.hmcts.ethos.replacement.docmosis.service.et3coverage.Et3CoverageRe
 import uk.gov.hmcts.ethos.replacement.docmosis.service.et3coverage.Et3CoverageRequest.Section8;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import static uk.gov.hmcts.ecm.common.constants.ClaimTypesConstants.AGE;
 import static uk.gov.hmcts.ecm.common.constants.ClaimTypesConstants.ARREARS;
 import static uk.gov.hmcts.ecm.common.constants.ClaimTypesConstants.BREACH_OF_CONTRACT;
@@ -91,7 +92,7 @@ public final class Et3CoverageCaseMapper {
 
     private static String otherClaimText(List<String> claims, ClaimantRequestType requests) {
         String other = requests == null ? "" : text(requests.getOtherClaim());
-        if (!claims.contains(BREACH_OF_CONTRACT) || other.toLowerCase().contains("breach of contract")) {
+        if (!claims.contains(BREACH_OF_CONTRACT) || other.toLowerCase(Locale.ROOT).contains("breach of contract")) {
             return other;
         }
         if (other.isBlank()) {

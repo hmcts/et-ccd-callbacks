@@ -1,5 +1,6 @@
 package uk.gov.hmcts.ethos.replacement.docmosis.service.et3coverage;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
 import java.util.ArrayList;
 import java.util.List;
@@ -33,5 +34,19 @@ public class Et3CoverageReport {
         private String allegationText;
         private String label;
         private boolean extraDetail;
+        /** The ET3 sentence behind the extra detail tag. Read from the checker only, not sent to the citizen page. */
+        @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+        private String extraDetailText;
+        /** Read from the checker only. It is not sent on to the citizen page. */
+        @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+        private Grounding grounding;
+    }
+
+    /**
+     * Where in the ET3 the label comes from.
+     */
+    @Data
+    public static class Grounding {
+        private String quote;
     }
 }

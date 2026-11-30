@@ -227,17 +227,18 @@ public class Et3ResponseController {
         CaseData caseData = ccdRequest.getCaseDetails().getCaseData();
         List<String> errors = Et3ResponseHelper.validateContestClaimReason(caseData);
         if (errors.isEmpty()) {
-            addCoverageMarkdown(ccdRequest, caseData);
+            addCoverageMarkdown(ccdRequest, caseData, userToken);
         }
 
         return getCallbackRespEntityErrors(errors, caseData);
     }
 
-    private void addCoverageMarkdown(CCDRequest ccdRequest, CaseData caseData) {
+    private void addCoverageMarkdown(CCDRequest ccdRequest, CaseData caseData, String userToken) {
         if (!et3CoverageEnabled || !YES.equals(caseData.getEt3ResponseRespondentContestClaim())) {
             return;
         }
-        String coverage = et3CoverageService.markdown(caseData, ccdRequest.getCaseDetails().getCaseId());
+        String coverage = et3CoverageService.markdown(
+                caseData, ccdRequest.getCaseDetails().getCaseId(), userToken);
         if (coverage != null && !coverage.isBlank()) {
             caseData.setEt3Date(coverage);
         }

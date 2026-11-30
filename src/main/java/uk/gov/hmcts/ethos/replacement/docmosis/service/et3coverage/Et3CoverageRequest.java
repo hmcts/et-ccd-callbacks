@@ -11,6 +11,23 @@ public class Et3CoverageRequest {
     private String matcher;
     private String et3Text;
     private Section8 et1Section8;
+    /**
+     * Text copied from the section 6 statement of case. Empty when there is no PDF, or it could not be read.
+     * This is the opening of the file only. It is not a summary.
+     */
+    private String et3StatementText = "";
+    /**
+     * True when {@link #et3StatementText} stops before the end of the file.
+     */
+    private boolean et3StatementTruncated;
+    /**
+     * Pages whose text was copied into {@link #et3StatementText}.
+     */
+    private int et3StatementPageCount;
+    /**
+     * True when a statement file was stored but its text could not be copied. The text box is still sent.
+     */
+    private boolean et3StatementUnreadable;
 
     /**
      * Section 8.1 ticks and the two section 8.2 text boxes.

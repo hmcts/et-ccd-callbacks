@@ -15,4 +15,14 @@ public class Et3CoverageException extends RuntimeException {
     public Et3CoverageException(String message) {
         super(message);
     }
+
+    /**
+     * Creates an exception whose message can be logged, keeping the original failure.
+     *
+     * @param message a message that does not include case text
+     * @param cause the failure from the checker call
+     */
+    public Et3CoverageException(String message, Throwable cause) {
+        super(message, cause);
+    }
 }

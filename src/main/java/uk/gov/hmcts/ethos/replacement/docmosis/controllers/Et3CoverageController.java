@@ -10,6 +10,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import uk.gov.hmcts.et.common.model.ccd.CCDCallbackResponse;
@@ -35,6 +36,7 @@ public class Et3CoverageController {
      * About-to-submit hook for a future caseworker event.
      *
      * @param ccdRequest the open case
+     * @param userToken the caseworker bearer token, used only to read the statement of case
      * @return the same case data, plus coverage warnings
      */
     @PostMapping(value = "/aboutToSubmit", consumes = APPLICATION_JSON_VALUE)
@@ -48,11 +50,13 @@ public class Et3CoverageController {
         @ApiResponse(responseCode = "400", description = "Bad Request"),
         @ApiResponse(responseCode = "500", description = "Internal Server Error")
     })
-    public ResponseEntity<CCDCallbackResponse> aboutToSubmit(@RequestBody CCDRequest ccdRequest) {
+    public ResponseEntity<CCDCallbackResponse> aboutToSubmit(
+            @RequestBody CCDRequest ccdRequest,
+            @RequestHeader("Authorization") String userToken) {
         CaseData caseData = ccdRequest.getCaseDetails().getCaseData();
         String caseId = ccdRequest.getCaseDetails().getCaseId();
         log.info("ET3 coverage check for case {}", caseId);
-        List<String> warnings = et3CoverageService.check(caseData, caseId);
+        List<String> warnings = et3CoverageService.check(caseData, caseId, userToken);
         return ResponseEntity.ok(CCDCallbackResponse.builder()
                 .data(caseData)
                 .warnings(warnings)

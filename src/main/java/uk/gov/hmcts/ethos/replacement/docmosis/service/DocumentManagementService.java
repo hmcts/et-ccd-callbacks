@@ -186,18 +186,31 @@ public class DocumentManagementService {
     }
 
     private String getDownloadUrl(String urlString) {
+        int documentsIndex = urlString.indexOf(DOCUMENTS);
+        if (documentsIndex >= 0) {
+            return stripQuery(urlString.substring(documentsIndex));
+        }
         String path = urlString.replace(ccdDMStoreBaseUrl, "");
         if (path.startsWith("/")) {
             return path;
         }
-
         return "/" + path;
     }
 
     public String getDocumentUUID(String urlString) {
-        String documentUUID = urlString.replace(ccdDMStoreBaseUrl + DOCUMENTS, "");
-        documentUUID = documentUUID.replace(BINARY, "");
-        return documentUUID;
+        int documentsIndex = urlString.indexOf(DOCUMENTS);
+        String documentUUID = documentsIndex >= 0
+                ? urlString.substring(documentsIndex + DOCUMENTS.length())
+                : urlString.replace(ccdDMStoreBaseUrl + DOCUMENTS, "");
+        return stripQuery(documentUUID).replace(BINARY, "");
+    }
+
+    private static String stripQuery(String path) {
+        int queryIndex = path.indexOf('?');
+        if (queryIndex >= 0) {
+            return path.substring(0, queryIndex);
+        }
+        return path;
     }
 
     /**

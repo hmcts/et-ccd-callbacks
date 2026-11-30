@@ -118,7 +118,7 @@ class Et3ResponseControllerTest extends BaseControllerTest {
                 .withCaseTypeId(ENGLANDWALES_CASE_TYPE_ID)
                 .build();
         ccdRequest.getCaseDetails().setCaseId("1683646754393041");
-        lenient().when(et3CoverageService.markdown(any(CaseData.class), nullable(String.class)))
+        lenient().when(et3CoverageService.markdown(any(CaseData.class), nullable(String.class), nullable(String.class)))
                 .thenReturn("");
     }
 
@@ -182,7 +182,7 @@ class Et3ResponseControllerTest extends BaseControllerTest {
     @Test
     void midContestClaimReason_setsCoverageMarkdown() throws Exception {
         when(verifyTokenService.verifyTokenSignature(AUTH_TOKEN)).thenReturn(true);
-        when(et3CoverageService.markdown(any(CaseData.class), nullable(String.class)))
+        when(et3CoverageService.markdown(any(CaseData.class), nullable(String.class), nullable(String.class)))
                 .thenReturn("| <h2>Coverage check</h2>| |");
         ccdRequest.getCaseDetails().getCaseData().setEt3ResponseRespondentContestClaim(YES);
         ccdRequest.getCaseDetails().getCaseData()

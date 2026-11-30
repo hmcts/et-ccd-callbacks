@@ -41,6 +41,8 @@ import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -100,9 +102,9 @@ class Et3VettingControllerTest extends BaseControllerTest {
         ccdRequest = CCDRequestBuilder.builder()
             .withCaseData(caseDetails.getCaseData())
             .build();
-        lenient().when(et3CoverageService.check(any(CaseData.class), nullable(String.class)))
+        lenient().when(et3CoverageService.check(any(CaseData.class), nullable(String.class), nullable(String.class)))
             .thenReturn(List.of());
-        lenient().when(et3CoverageService.markdown(any(CaseData.class), nullable(String.class)))
+        lenient().when(et3CoverageService.markdown(any(CaseData.class), nullable(String.class), nullable(String.class)))
             .thenReturn("");
     }
 
@@ -122,7 +124,7 @@ class Et3VettingControllerTest extends BaseControllerTest {
     @Test
     void populateEt3Dates_appendsCoverageMarkdown() throws Exception {
         when(verifyTokenService.verifyTokenSignature(AUTH_TOKEN)).thenReturn(true);
-        when(et3CoverageService.markdown(any(CaseData.class), nullable(String.class)))
+        when(et3CoverageService.markdown(any(CaseData.class), nullable(String.class), nullable(String.class)))
             .thenReturn("| <h2>Coverage check</h2>| |");
         mvc.perform(post(POPULATE_ET3_DATES_URL)
                 .content(jsonMapper.toJson(ccdRequest))
@@ -136,14 +138,19 @@ class Et3VettingControllerTest extends BaseControllerTest {
     void populateEt3Dates_tokenOk_NoEt3Response() throws Exception {
         when(verifyTokenService.verifyTokenSignature(AUTH_TOKEN)).thenReturn(true);
         ccdRequest.getCaseDetails().getCaseData().getRespondentCollection().get(0).getValue().setResponseReceived(NO);
+        when(et3CoverageService.markdown(any(CaseData.class), nullable(String.class), nullable(String.class)))
+            .thenReturn("| <h2>Coverage check</h2>| |");
         mvc.perform(post(POPULATE_ET3_DATES_URL)
                 .content(jsonMapper.toJson(ccdRequest))
                 .header("Authorization", AUTH_TOKEN)
                 .contentType(MediaType.APPLICATION_JSON))
             .andExpect(status().isOk())
             .andExpect(jsonPath(JsonMapper.DATA, notNullValue()))
+            .andExpect(jsonPath("$.data.et3Date", not(containsString("Coverage check"))))
             .andExpect(jsonPath(JsonMapper.ERRORS, nullValue()))
             .andExpect(jsonPath(JsonMapper.WARNINGS, nullValue()));
+        verify(et3CoverageService, never())
+            .markdown(any(CaseData.class), nullable(String.class), nullable(String.class));
     }
 
     @Test

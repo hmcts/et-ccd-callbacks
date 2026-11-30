@@ -43,7 +43,7 @@ public class Et3CoverageClient {
             }
             return report;
         } catch (RestClientException ex) {
-            throw new Et3CoverageException("The coverage checker did not respond.");
+            throw new Et3CoverageException("The coverage checker did not respond.", ex);
         }
     }
 }

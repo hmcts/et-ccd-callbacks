@@ -94,6 +94,7 @@ public class Et3VettingController {
      * ET3 vetting a particular respondent, will recover information if the respondent has
      * previously been vetted.
      * @param ccdRequest holds the request and case data
+     * @param userToken the caseworker bearer token, used only to read the statement of case
      * @return Callback response entity with case data and errors attached.
      */
     @PostMapping(value = "/midPopulateRespondentEt3Response", consumes = APPLICATION_JSON_VALUE)
@@ -108,23 +109,23 @@ public class Et3VettingController {
         @ApiResponse(responseCode = "500", description = "Internal Server Error")
     })
     public ResponseEntity<CCDCallbackResponse> et3VettingStart(
-            @RequestBody CCDRequest ccdRequest) {
+            @RequestBody CCDRequest ccdRequest,
+            @RequestHeader("Authorization") String userToken) {
 
         CaseData caseData = ccdRequest.getCaseDetails().getCaseData();
 
         et3VettingService.restoreEt3VettingFromRespondentOntoCaseData(caseData);
 
+        boolean et3Received = Et3VettingHelper.isThereAnEt3Response(caseData);
         caseData.setEt3Date(Et3VettingHelper.getEt3DatesInMarkdown(caseData));
-        if (et3CoverageEnabled) {
-            String coverage = et3CoverageService.markdown(caseData, ccdRequest.getCaseDetails().getCaseId());
+        if (et3CoverageEnabled && et3Received) {
+            String coverage = et3CoverageService.markdown(
+                    caseData, ccdRequest.getCaseDetails().getCaseId(), userToken);
             if (coverage != null && !coverage.isBlank()) {
                 caseData.setEt3Date(caseData.getEt3Date() + "\r\n\r\n" + coverage);
             }
         }
-        caseData.setEt3IsThereAnEt3Response(Et3VettingHelper.isThereAnEt3Response(caseData)
-            ? YES
-            : NO
-        );
+        caseData.setEt3IsThereAnEt3Response(et3Received ? YES : NO);
 
         return getCallbackRespEntityNoErrors(ccdRequest.getCaseDetails().getCaseData());
     }

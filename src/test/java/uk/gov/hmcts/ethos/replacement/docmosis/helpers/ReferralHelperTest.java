@@ -665,6 +665,7 @@ class ReferralHelperTest {
         personalisation.put("username", "First Last");
         personalisation.put("replyReferral", "Referred by");
         personalisation.put("linkToExUI", "linkToExui");
+        personalisation.put("migratedFromEcm", "");
         return personalisation;
     }
 

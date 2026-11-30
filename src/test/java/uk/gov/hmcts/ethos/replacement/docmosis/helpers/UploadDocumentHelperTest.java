@@ -51,6 +51,7 @@ import static uk.gov.hmcts.ecm.common.model.helper.DocumentConstants.TRIBUNAL_CA
 import static uk.gov.hmcts.ecm.common.model.helper.DocumentConstants.TRIBUNAL_CORRESPONDENCE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.InitialConsiderationConstants.RULE_29_NOTICE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_NUMBER;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.MIGRATED_FROM_ECM;
 
 public class UploadDocumentHelperTest {
     CCDRequest ccdRequest;
@@ -221,6 +222,7 @@ public class UploadDocumentHelperTest {
         personalisation.put("initialTitle", initialTitle);
         personalisation.put("lastName", "Last");
         personalisation.put("linkToCitizenHub", "link");
+        personalisation.put(MIGRATED_FROM_ECM, "");
         return personalisation;
     }
 

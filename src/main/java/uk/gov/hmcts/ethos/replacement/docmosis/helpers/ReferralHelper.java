@@ -57,6 +57,7 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServ
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.DATE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.EMAIL_FLAG;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_EXUI;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.MIGRATED_FROM_ECM;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.RESPONDENTS;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Constants.EMPTY_STRING;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Constants.MONTH_STRING_DATE_FORMAT;
@@ -759,6 +760,8 @@ public final class ReferralHelper {
         personalisation.put(USERNAME, username);
         personalisation.put(REPLY_REFERRAL, isNew ? REPLY_REFERRAL_REF : REPLY_REFERRAL_REP);
         personalisation.put(LINK_TO_EXUI, linkToExui);
+        personalisation.put(MIGRATED_FROM_ECM,
+                StringUtils.isBlank(caseData.getMigratedFromEcm()) ? StringUtils.EMPTY : caseData.getMigratedFromEcm());
         return personalisation;
     }
 
@@ -783,6 +786,8 @@ public final class ReferralHelper {
         personalisation.put(USERNAME, username);
         personalisation.put(REPLY_REFERRAL, isNew ? REPLY_REFERRAL_REF : REPLY_REFERRAL_REP);
         personalisation.put(LINK_TO_EXUI, exuiLink);
+        personalisation.put(MIGRATED_FROM_ECM,
+                StringUtils.isBlank(leadCase.getMigratedFromEcm()) ? StringUtils.EMPTY : leadCase.getMigratedFromEcm());
 
         if (isNew) {
             personalisation.put("body", EMAIL_BODY_NEW);

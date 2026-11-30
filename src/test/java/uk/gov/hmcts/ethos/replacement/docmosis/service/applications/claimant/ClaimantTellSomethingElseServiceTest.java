@@ -571,6 +571,7 @@ class ClaimantTellSomethingElseServiceTest {
         content.put("hearingDate", "Not set");
         content.put("shortText", selectedApplication);
         content.put("exuiCaseDetailsLink", "exuiUrl669718251103419");
+        content.put("migratedFromEcm", "");
         return content;
     }
 

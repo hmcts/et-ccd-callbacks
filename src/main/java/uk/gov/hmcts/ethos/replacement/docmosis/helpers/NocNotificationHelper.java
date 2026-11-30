@@ -1,6 +1,7 @@
 package uk.gov.hmcts.ethos.replacement.docmosis.helpers;
 
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.NotNull;
 import uk.gov.hmcts.et.common.model.ccd.CaseData;
 import uk.gov.hmcts.et.common.model.ccd.CaseDetails;
@@ -21,6 +22,7 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServ
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CLAIMANT;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.DATE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_CIT_UI;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.MIGRATED_FROM_ECM;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PARTY_NAME;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Constants.MONTH_STRING_DATE_FORMAT;
 
@@ -78,10 +80,13 @@ public final class NocNotificationHelper {
                                                                         String linkToCitUI) {
         Map<String, String> personalisation = new ConcurrentHashMap<>();
 
-        addCommonValues(caseDetails.getCaseData(), personalisation);
+        CaseData caseData = caseDetails.getCaseData();
+        addCommonValues(caseData, personalisation);
         personalisation.put(PARTY_NAME, partyName);
         personalisation.put(CCD_ID, caseDetails.getCaseId());
         personalisation.put(LINK_TO_CIT_UI, linkToCitUI);
+        personalisation.put(MIGRATED_FROM_ECM,
+                StringUtils.isBlank(caseData.getMigratedFromEcm()) ? StringUtils.EMPTY : caseData.getMigratedFromEcm());
 
         return personalisation;
     }
@@ -114,6 +119,9 @@ public final class NocNotificationHelper {
             }
         }
 
+        personalisation.put(MIGRATED_FROM_ECM,
+                StringUtils.isBlank(caseData.getMigratedFromEcm()) ? StringUtils.EMPTY : caseData.getMigratedFromEcm());
+
         return personalisation;
     }
 
@@ -122,6 +130,8 @@ public final class NocNotificationHelper {
         personalisation.put(DATE, ReferralHelper.getNearestHearingToReferral(caseData, NOT_SET));
         personalisation.put(TRIBUNAL, isNullOrEmpty(caseData.getTribunalAndOfficeLocation()) ? UNKNOWN :
                 caseData.getTribunalAndOfficeLocation());
+        personalisation.put(MIGRATED_FROM_ECM,
+                StringUtils.isBlank(caseData.getMigratedFromEcm()) ? StringUtils.EMPTY : caseData.getMigratedFromEcm());
 
         return personalisation;
     }

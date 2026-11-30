@@ -35,6 +35,7 @@ public final class NotificationServiceConstants {
     public static final String SUBMITTED_DATE = "submittedDate";
     public static final String USER_NAME = "userName";
     public static final String NOT_PROVIDED = "Not provided";
+    public static final String MIGRATED_FROM_ECM = "migratedFromEcm";
 
     private NotificationServiceConstants() {
         // restrict instantiation

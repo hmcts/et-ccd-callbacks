@@ -183,23 +183,20 @@ public class Et1AiVettingService {
             return;
         }
         String managingOffice = caseDetails.getCaseData().getManagingOffice();
-        if (!isAiVettingEnabledForOffice(managingOffice)
-                || StringUtils.isBlank(aiGatewayProperties.getSubscriptionKey())) {
-            log.info("AI vetting is disabled (or LaunchDarkly et1VettingAi off for office '{}') "
-                    + "or subscription key missing; skipping background vetting.", managingOffice);
+        String caseId = caseDetails.getCaseId();
+        if (!canRunAiVetting(caseId, managingOffice, true)) {
             return;
         }
         if (UNASSIGNED_OFFICE.equalsIgnoreCase(managingOffice)) {
-            log.info("Managing office is Unassigned for case {}; skipping automatic ET1 vetting trigger.",
-                    caseDetails.getCaseId());
+            log.info("Managing office is Unassigned for case {}; skipping automatic ET1 vetting trigger.", caseId);
             return;
         }
         if (ccdClient == null || adminUserService == null) {
-            log.debug("CcdClient or AdminUserService unavailable; skipping automatic ET1 vetting trigger.");
+            log.warn("CcdClient or AdminUserService unavailable for case {}; skipping automatic ET1 vetting trigger.",
+                    caseId);
             return;
         }
 
-        String caseId = caseDetails.getCaseId();
         if (!inFlightAutoVets.add(caseId)) {
             log.info("Automated AI vetting already in progress for case {}, skipping duplicate trigger.", caseId);
             return;
@@ -225,12 +222,11 @@ public class Et1AiVettingService {
             return;
         }
         String managingOffice = caseDetails.getCaseData().getManagingOffice();
-        if (!isAiVettingEnabledForOffice(managingOffice)) {
-            log.info("AI vetting is disabled (or LaunchDarkly et1VettingAi off for office '{}').", managingOffice);
+        String caseId = caseDetails.getCaseId();
+        if (!canRunAiVetting(caseId, managingOffice, false)) {
             return;
         }
 
-        String caseId = caseDetails.getCaseId();
         if (StringUtils.isNotBlank(caseId)) {
             Et1AiVettingResult pendingResult = consumePendingAutoVetResult(caseId);
             if (pendingResult != null) {
@@ -246,11 +242,21 @@ public class Et1AiVettingService {
         });
     }
 
-    private boolean isAiVettingEnabledForOffice(String managingOffice) {
+    private boolean canRunAiVetting(String caseId, String managingOffice, boolean requireSubscriptionKey) {
         if (!aiGatewayProperties.isEnabled()) {
+            log.info("AI vetting disabled via ai.gateway.enabled=false (case {})", caseId);
             return false;
         }
-        return featureToggleService == null || featureToggleService.isEt1VettingAiEnabled(managingOffice);
+        if (featureToggleService != null && !featureToggleService.isEt1VettingAiEnabled(managingOffice)) {
+            log.info("LaunchDarkly flag et1VettingAi is off for managing office '{}' (case {})",
+                    managingOffice, caseId);
+            return false;
+        }
+        if (requireSubscriptionKey && StringUtils.isBlank(aiGatewayProperties.getSubscriptionKey())) {
+            log.info("AI Gateway subscriptionKey is missing/blank; skipping background vetting for case {}", caseId);
+            return false;
+        }
+        return true;
     }
 
     private void autoVetAndSubmitCase(CaseDetails submittedCaseDetails, String submissionUserToken) {

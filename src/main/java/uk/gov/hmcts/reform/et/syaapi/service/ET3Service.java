@@ -264,18 +264,17 @@ public class ET3Service {
         CaseDetails updatedCaseDetails = updateSubmittedCaseWithCaseDetailsForET3FormUpdates(authorisation,
                                                                                                startEventResponse);
         if (MODIFICATION_TYPE_SUBMIT.equals(et3Request.getRequestType())) {
-            sendUserInsightsEmail(selectedRespondent.getValue(), caseData.getMigratedFromEcm());
+            sendUserInsightsEmail(selectedRespondent.getValue());
         }
         return updatedCaseDetails;
     }
 
-    private void sendUserInsightsEmail(RespondentSumType respondent, String migratedFromEcm) {
+    private void sendUserInsightsEmail(RespondentSumType respondent) {
         try {
             notificationService.sendUserInsightsEmail(
                 respondent.getResponseRespondentEmail(),
                 respondent.getRespondentName(),
-                ET3,
-                migratedFromEcm
+                ET3
             );
         } catch (Exception e) {
             log.error("Failed to send ET3 user insights email", e);

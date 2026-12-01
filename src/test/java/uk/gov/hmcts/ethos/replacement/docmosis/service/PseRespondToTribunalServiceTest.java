@@ -940,7 +940,7 @@ class PseRespondToTribunalServiceTest {
 
         caseData.setClaimantNotificationCopyToOtherParty(YES);
         pseRespondToTribService.sendEmailsForClaimantResponse(caseDetails, AUTH_TOKEN);
-        verify(emailService).sendEmail(eq(TEMPLATE_ID), eq("respondentrep@test.com"), eq(Map.of(
+        verify(emailService).sendEmail(TEMPLATE_ID, "respondentrep@test.com", Map.of(
                 "claimant", "John Doe",
                 "respondents", "Jane Doe",
                 "respondentNames", "Jane Doe",
@@ -949,7 +949,7 @@ class PseRespondToTribunalServiceTest {
                 LINK_TO_EXUI, EXUI_URL + TEST_CASE_ID,
                 "exuiCaseDetailsLink", EXUI_URL + TEST_CASE_ID,
                 MIGRATED_FROM_ECM, expectedMigratedFromEcm
-        )));
+        ));
     }
 
     private static Stream<Arguments> migratedFromEcmArguments() {

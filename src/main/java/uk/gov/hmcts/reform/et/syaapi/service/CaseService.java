@@ -265,8 +265,7 @@ public class CaseService {
             notificationService.sendUserInsightsEmail(
                 submittedCaseData.getClaimantType().getClaimantEmailAddress(),
                 submittedCaseData.getClaimant(),
-                ET1,
-                submittedCaseData.getMigratedFromEcm()
+                ET1
             );
         } catch (Exception e) {
             log.error("Failed to send ET1 user insights email", e);

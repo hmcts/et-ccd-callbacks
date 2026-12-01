@@ -396,7 +396,7 @@ class TseClaimantRepReplyServiceTest {
                 expectedRespondentPersonalisation != null ? eq(RESPONDENT_EMAIL) : any(),
                 expectedRespondentPersonalisation != null ? eq(expectedRespondentPersonalisation) : any());
         verify(emailService)
-                .sendEmail(eq(ackEmailTemplate), eq(userDetails.getEmail()), eq(Collections.emptyMap()));
+                .sendEmail(ackEmailTemplate, userDetails.getEmail(), Collections.emptyMap());
     }
 
     private static Stream<Arguments> sendRespondingToTribunalEmails() {

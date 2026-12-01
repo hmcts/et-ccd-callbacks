@@ -36,6 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.times;
@@ -237,9 +238,10 @@ class ET3ServiceTest {
         InOrder notificationOrder = inOrder(notificationService);
         notificationOrder.verify(notificationService).sendEt3ConfirmationEmail(anyString(), any(), anyString());
         notificationOrder.verify(notificationService).sendUserInsightsEmail(
-            eq(et3Request.getRespondent().getValue().getResponseRespondentEmail()),
-            eq(et3Request.getRespondent().getValue().getRespondentName()),
-            eq("ET3")
+            et3Request.getRespondent().getValue().getResponseRespondentEmail(),
+            et3Request.getRespondent().getValue().getRespondentName(),
+            "ET3",
+            null
         );
     }
 
@@ -259,7 +261,7 @@ class ET3ServiceTest {
                                       eq(startEventResponse.getCaseDetails().getCaseTypeId())))
             .thenReturn(new CaseTestData().getCaseDetailsWithCaseData());
         doThrow(new RuntimeException("Gov Notify unavailable")).when(notificationService)
-            .sendUserInsightsEmail(anyString(), anyString(), anyString());
+            .sendUserInsightsEmail(anyString(), anyString(), anyString(), nullable(String.class));
 
         assertDoesNotThrow(() -> et3Service.modifyEt3Data(TestConstants.TEST_SERVICE_AUTH_TOKEN, et3Request));
     }

@@ -525,6 +525,8 @@ public class SendNotificationService {
         emailData.put(CASE_NUMBER, caseData.getEthosCaseReference());
         emailData.put(RESPONDENT_NAMES, caseData.getRespondent());
         emailData.put(HEARING_DATE, caseData.getTargetHearingDate());
+        emailData.put(MIGRATED_FROM_ECM, StringUtils.isBlank(caseData.getMigratedFromEcm())
+                ? StringUtils.EMPTY : caseData.getMigratedFromEcm());
         return emailData;
     }
 
@@ -536,6 +538,8 @@ public class SendNotificationService {
         emailData.put(RESPONDENT_NAMES, caseData.getRespondent());
         emailData.put(HEARING_DATE, caseData.getTargetHearingDate());
         emailData.put(LINK_TO_CITIZEN_HUB, emailService.getCitizenCaseLink(caseId));
+        emailData.put(MIGRATED_FROM_ECM, StringUtils.isBlank(caseData.getMigratedFromEcm())
+                ? StringUtils.EMPTY : caseData.getMigratedFromEcm());
         return emailData;
     }
 

@@ -73,6 +73,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.NO;
 import static uk.gov.hmcts.et.common.model.ccd.types.citizenhub.ClaimantTse.CY_ABBREVIATED_MONTHS_MAP;
@@ -200,7 +201,7 @@ class NotificationServiceTest {
     void shouldSendClaimantUserInsightsEmail() throws NotificationClientException {
         when(notificationsProperties.getClaimantUserInsightTemplateId()).thenReturn("claimant-user-insights");
 
-        notificationService.sendUserInsightsEmail("claimant@example.com", "Claimant Name", "ET1");
+        notificationService.sendUserInsightsEmail("claimant@example.com", "Claimant Name", "ET1", NO);
 
         verify(notificationClient).sendEmail(
             eq("claimant-user-insights"),
@@ -215,7 +216,7 @@ class NotificationServiceTest {
     void shouldSendRespondentUserInsightsEmail() throws NotificationClientException {
         when(notificationsProperties.getRespondentUserInsightTemplateId()).thenReturn("respondent-user-insights");
 
-        notificationService.sendUserInsightsEmail("respondent@example.com", "Respondent Name", "ET3");
+        notificationService.sendUserInsightsEmail("respondent@example.com", "Respondent Name", "ET3", NO);
 
         verify(notificationClient).sendEmail(
             eq("respondent-user-insights"),
@@ -232,7 +233,14 @@ class NotificationServiceTest {
         doThrow(new RuntimeException("Gov Notify unavailable")).when(notificationClient)
             .sendEmail(anyString(), anyString(), any(), anyString());
 
-        notificationService.sendUserInsightsEmail("claimant@example.com", "Claimant Name", "ET1");
+        notificationService.sendUserInsightsEmail("claimant@example.com", "Claimant Name", "ET1", NO);
+    }
+
+    @Test
+    void shouldNotSendUserInsightsEmailWhenMigratedFromEcm() {
+        notificationService.sendUserInsightsEmail("claimant@example.com", "Claimant Name", "ET1", YES);
+
+        verifyNoInteractions(notificationClient);
     }
 
     @SneakyThrows

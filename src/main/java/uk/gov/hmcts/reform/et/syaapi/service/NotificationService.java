@@ -314,7 +314,7 @@ public class NotificationService {
      * @return Gov notify email format
      */
     SendEmailResponse sendAcknowledgementEmailToClaimant(CoreEmailDetails details, ClaimantTse claimantApplication) {
-        if (Strings.CI.equals(YES, details.caseData().getMigratedFromEcm())) {
+        if (Strings.CI.equals(YES, details.caseData.getMigratedFromEcm())) {
             return null;
         }
         boolean isWelsh = isWelshLanguage(details.caseData());
@@ -334,7 +334,7 @@ public class NotificationService {
     void sendRespondentAppAcknowledgementEmailToRespondent(CoreEmailDetails details,
                                                            RespondentTse respondentApplication,
                                                            JSONObject documentJson) {
-        if (Strings.CI.equals(YES, details.caseData().getMigratedFromEcm())) {
+        if (Strings.CI.equals(YES, details.caseData.getMigratedFromEcm())) {
             return;
         }
         CaseData caseData = details.caseData();
@@ -366,7 +366,7 @@ public class NotificationService {
                                                            String applicantName,
                                                            JSONObject documentJson,
                                                            RespondentSumTypeItem respondent) {
-        if (Strings.CI.equals(YES, details.caseData().getMigratedFromEcm())) {
+        if (Strings.CI.equals(YES, details.caseData.getMigratedFromEcm())) {
             return;
         }
         Map<String, Boolean> emailAddressesMap =
@@ -383,7 +383,7 @@ public class NotificationService {
     private void prepareAndSendEmail(CoreEmailDetails details, RespondentSumTypeItem respondent,
                                      RespondentTse respondentApplication, String email, boolean isRespondent,
                                      String applicantName, JSONObject documentJson) {
-        if (Strings.CI.equals(YES, details.caseData().getMigratedFromEcm())) {
+        if (Strings.CI.equals(YES, details.caseData.getMigratedFromEcm())) {
             return;
         }
         boolean isWelsh = isWelshLanguage(respondent);
@@ -438,8 +438,8 @@ public class NotificationService {
         // citizenPortalLink
         String citizenPortalLink = getCitizenPortalLink(details.caseId(), isWelsh);
         parameters.put(SEND_EMAIL_PARAMS_CITIZEN_PORTAL_LINK_KEY, citizenPortalLink);
-        parameters.put(MIGRATED_FROM_ECM, StringUtils.isBlank(details.caseData().getMigratedFromEcm())
-                ? StringUtils.EMPTY : details.caseData().getMigratedFromEcm());
+        parameters.put(MIGRATED_FROM_ECM, StringUtils.isBlank(details.caseData.getMigratedFromEcm())
+                ? StringUtils.EMPTY : details.caseData.getMigratedFromEcm());
         return parameters;
     }
 
@@ -519,7 +519,7 @@ public class NotificationService {
     void sendAcknowledgementEmailToRespondents(CoreEmailDetails details,
                                                JSONObject documentJson,
                                                ClaimantTse claimantApplication) {
-        if (Strings.CI.equals(YES, details.caseData().getMigratedFromEcm())) {
+        if (Strings.CI.equals(YES, details.caseData.getMigratedFromEcm())) {
             return;
         }
         if (TYPE_C.equals(claimantApplication.getContactApplicationType())
@@ -544,8 +544,8 @@ public class NotificationService {
                                  Objects.requireNonNullElse(documentJson, ""));
         respondentParameters.put(SEND_EMAIL_PARAMS_EXUI_LINK_KEY,
                                  notificationsProperties.getExuiCaseDetailsLink() + details.caseId());
-        respondentParameters.put(MIGRATED_FROM_ECM, StringUtils.isBlank(details.caseData().getMigratedFromEcm())
-                ? StringUtils.EMPTY : details.caseData().getMigratedFromEcm());
+        respondentParameters.put(MIGRATED_FROM_ECM, StringUtils.isBlank(details.caseData.getMigratedFromEcm())
+                ? StringUtils.EMPTY : details.caseData.getMigratedFromEcm());
 
         String emailToRespondentTemplate = Stream.of(typeB).anyMatch(
             appType -> Objects.equals(appType, claimantApplication.getContactApplicationType()))
@@ -558,7 +558,7 @@ public class NotificationService {
     void sendRespondentAppAcknowledgementEmailToClaimant(CoreEmailDetails details,
                                                JSONObject documentJson,
                                                RespondentTse respondentTse) {
-        if (Strings.CI.equals(YES, details.caseData().getMigratedFromEcm())) {
+        if (Strings.CI.equals(YES, details.caseData.getMigratedFromEcm())) {
             return;
         }
         if (TYPE_C.equals(respondentTse.getContactApplicationType())
@@ -628,7 +628,7 @@ public class NotificationService {
                                                String applicationType,
                                                String copyToOtherParty,
                                                boolean isRespondingToRequestOrOrder) {
-        if (Strings.CI.equals(YES, details.caseData().getMigratedFromEcm())) {
+        if (Strings.CI.equals(YES, details.caseData.getMigratedFromEcm())) {
             return;
         }
         if (TYPE_C.equals(applicationType) || TYPE_C_RESPONDENT.equals(applicationType)) {
@@ -693,7 +693,7 @@ public class NotificationService {
     void sendRespondentResponseEmailToRespondent(CoreEmailDetails details, String applicationType,
                                                  String copyToOtherParty, boolean isRespondingToRequestOrOrder,
                                                  String respondingUserIdamId) {
-        if (Strings.CI.equals(YES, details.caseData().getMigratedFromEcm())) {
+        if (Strings.CI.equals(YES, details.caseData.getMigratedFromEcm())) {
             return;
         }
         if (TYPE_C.equals(applicationType) || TYPE_C_RESPONDENT.equals(applicationType)) {
@@ -728,7 +728,7 @@ public class NotificationService {
                                                     String applicationType, String emailAddress, String emailTemplate,
                                                     String respondingUserName, RespondentSumTypeItem respondent,
                                                     String respondingUserIdamId) {
-        if (Strings.CI.equals(YES, details.caseData().getMigratedFromEcm())) {
+        if (Strings.CI.equals(YES, details.caseData.getMigratedFromEcm())) {
             return;
         }
         Map<String, Object> emailParameters = prepareResponseEmailCommonParameters(details, applicationType);
@@ -747,8 +747,8 @@ public class NotificationService {
             ? getRespondentPortalLink(details.caseId(), respondent.getId(), false)
             : getRespondentRepPortalLink(details.caseId());
         emailParameters.put(SEND_EMAIL_PARAMS_CITIZEN_PORTAL_LINK_KEY, linkToCase);
-        emailParameters.put(MIGRATED_FROM_ECM, StringUtils.isBlank(details.caseData().getMigratedFromEcm())
-                ? StringUtils.EMPTY : details.caseData().getMigratedFromEcm());
+        emailParameters.put(MIGRATED_FROM_ECM, StringUtils.isBlank(details.caseData.getMigratedFromEcm())
+                ? StringUtils.EMPTY : details.caseData.getMigratedFromEcm());
         sendEmailToRespondent(emailAddress, emailTemplate, emailParameters, details.caseId);
     }
 
@@ -766,8 +766,8 @@ public class NotificationService {
             applicationType
         );
         emailParameters.put(SEND_EMAIL_PARAMS_HEARING_DATE_KEY, details.hearingDate);
-        emailParameters.put(MIGRATED_FROM_ECM, StringUtils.isBlank(details.caseData().getMigratedFromEcm())
-                ? StringUtils.EMPTY : details.caseData().getMigratedFromEcm());
+        emailParameters.put(MIGRATED_FROM_ECM, StringUtils.isBlank(details.caseData.getMigratedFromEcm())
+                ? StringUtils.EMPTY : details.caseData.getMigratedFromEcm());
         return emailParameters;
     }
 
@@ -865,6 +865,9 @@ public class NotificationService {
         String caseId,
         String copyToOtherParty
     ) {
+        if (Strings.CI.equals(YES, caseData.getMigratedFromEcm())) {
+            return;
+        }
         if (NO.equals(copyToOtherParty)) {
             log.info("Answered no for Rule 92, not sending email to claimant");
             return;
@@ -916,6 +919,9 @@ public class NotificationService {
      */
     void sendRespondentResponseEmailToClaimant(CoreEmailDetails details, String applicationType,
                                                String copyToOtherParty) {
+        if (Strings.CI.equals(YES, details.caseData.getMigratedFromEcm())) {
+            return;
+        }
         if (TYPE_C.equals(applicationType) || TYPE_C_RESPONDENT.equals(applicationType)
             || NO.equals(copyToOtherParty)) {
             log.info("Acknowledgement email not sent to claimants for this application type");
@@ -991,6 +997,9 @@ public class NotificationService {
                                    String caseId,
                                    Map<String, Object> tribunalParameters,
                                    String templateId) {
+        if (Strings.CI.equals(YES, caseData.getMigratedFromEcm())) {
+            return;
+        }
         String managingOffice = caseData.getManagingOffice();
         if (UNASSIGNED_OFFICE.equals(managingOffice) || isNullOrEmpty(managingOffice)) {
             log.info("Could not send email as no office has been assigned");
@@ -1040,6 +1049,9 @@ public class NotificationService {
 
     private void sendStoreConfirmationEmail(String emailToClaimantTemplate, CoreEmailDetails details,
                                             String shortText) {
+        if (Strings.CI.equals(YES, details.caseData.getMigratedFromEcm())) {
+            return;
+        }
         String claimantEmailAddress = details.caseData.getClaimantType().getClaimantEmailAddress();
         if (isBlank(claimantEmailAddress)) {
             log.info(NO_CLAIMANT_EMAIL_FOUND);
@@ -1259,6 +1271,9 @@ public class NotificationService {
     }
 
     public void sendEt3ConfirmationEmail(String email, CaseData caseData, String caseId) {
+        if (Strings.CI.equals(YES, caseData.getMigratedFromEcm())) {
+            return;
+        }
         Map<String, Object> parameters = new ConcurrentHashMap<>();
         parameters.put(SEND_EMAIL_PARAMS_CASE_NUMBER_KEY, caseData.getEthosCaseReference());
         parameters.put(SEND_EMAIL_PARAMS_CLAIMANT_TITLE, caseData.getClaimant());
@@ -1278,8 +1293,10 @@ public class NotificationService {
         }
     }
 
-    public void sendUserInsightsEmail(String email, String name, String source) {
-
+    public void sendUserInsightsEmail(String email, String name, String source, String migratedFromEcm) {
+        if (Strings.CI.equals(YES, migratedFromEcm)) {
+            return;
+        }
         try {
             Map<String, Object> parameters = new ConcurrentHashMap<>();
             parameters.put("name", name);

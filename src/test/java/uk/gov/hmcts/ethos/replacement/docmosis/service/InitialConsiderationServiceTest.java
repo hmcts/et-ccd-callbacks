@@ -100,6 +100,7 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.constants.InitialConsidera
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Constants.BEFORE_LABEL_ET1_IC;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Constants.BEFORE_LABEL_ET3_IC;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Constants.CASE_DETAILS_URL_PARTIAL;
+import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Constants.MONTH_STRING_DATE_FORMAT;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Constants.NOT_AVAILABLE_FOR_VIDEO_HEARINGS;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Constants.REFERRALS_PAGE_FRAGMENT_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.utils.InternalException.ERROR_MESSAGE;
@@ -111,7 +112,7 @@ class InitialConsiderationServiceTest {
     private static final LocalDate SECOND_FUTURE_HEARING_DATE = TODAY.plusDays(9);
     private static final DateTimeFormatter HEARING_DATE_TIME_FORMATTER = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
     private static final DateTimeFormatter HEARING_DATE_DISPLAY_FORMATTER =
-            DateTimeFormatter.ofPattern("d MMM uuuu", Locale.UK);
+            DateTimeFormatter.ofPattern(MONTH_STRING_DATE_FORMAT, Locale.UK);
     private static final String GIVE_DETAILS = "Give Details:";
 
     private static final String EXPECTED_HEARING_DETAILS_STRING = """
@@ -591,6 +592,12 @@ class InitialConsiderationServiceTest {
         String input = "CustomType";
         String result = InitialConsiderationService.getAdjustedHearingTypeName(input);
         assertEquals(input, result);
+    }
+
+    @Test
+    void getAdjustedHearingTypeName_shouldReturnDash_whenInputIsNull() {
+        String result = InitialConsiderationService.getAdjustedHearingTypeName(null);
+        assertEquals("-", result);
     }
 
     @Test
@@ -1654,6 +1661,51 @@ class InitialConsiderationServiceTest {
     }
 
     @Test
+    void clearOldValues_replacesPreviousNotListedAnswersWhenHearingIsNowListed() {
+        CaseData caseDataNowListed = new CaseData();
+        caseDataNowListed.setEtICCanProceed(YES);
+        caseDataNowListed.setEtICHearingAlreadyListed(NO);
+        caseDataNowListed.setEtICHearingNotListedList(new ArrayList<>(List.of("List for final hearing")));
+        caseDataNowListed.setEtICHearingNotListedListUpdated(new ArrayList<>(List.of("List for final hearing")));
+        EtICHearingListedAnswers previousAnswers = new EtICHearingListedAnswers();
+        previousAnswers.setEtICConvertPreliminaryGiveDetails("Old convert text");
+        caseDataNowListed.setEtICHearingListedAnswers(previousAnswers);
+        caseDataNowListed.setHearingCollection(List.of(
+                createHearingTypeItem("2030-08-01T10:00:00.000", "Listed", "Hearing", "Hours", "1")));
+
+        initialConsiderationService.clearOldValues(caseDataNowListed);
+
+        assertEquals(YES, caseDataNowListed.getEtICHearingAlreadyListed());
+        assertNull(caseDataNowListed.getEtICHearingNotListedList());
+        assertNull(caseDataNowListed.getEtICHearingNotListedListUpdated());
+        assertNull(caseDataNowListed.getEtICHearingListedAnswers());
+    }
+
+    @Test
+    void clearOldValues_clearsListedAnswersWhenHearingIsNoLongerListed() {
+        CaseData caseDataNoLongerListed = new CaseData();
+        caseDataNoLongerListed.setEtICCanProceed(YES);
+        caseDataNoLongerListed.setEtICHearingAlreadyListed(YES);
+        caseDataNoLongerListed.setEtICHearingNotListedList(new ArrayList<>(List.of("List for preliminary hearing")));
+        EtICHearingListedAnswers previousAnswers = new EtICHearingListedAnswers();
+        previousAnswers.setEtICConvertPreliminaryGiveDetails("Old convert text");
+        caseDataNoLongerListed.setEtICHearingListedAnswers(previousAnswers);
+        caseDataNoLongerListed.setHearingCollection(List.of(
+                createHearingTypeItem("2030-08-01T10:00:00.000", "Heard", "Hearing", "Hours", "1")));
+
+        initialConsiderationService.clearOldValues(caseDataNoLongerListed);
+
+        assertEquals(NO, caseDataNoLongerListed.getEtICHearingAlreadyListed());
+        assertNull(caseDataNoLongerListed.getEtICHearingListedAnswers());
+        assertEquals(List.of("List for preliminary hearing"), caseDataNoLongerListed.getEtICHearingNotListedList());
+    }
+
+    @Test
+    void clearOldValues_doesNothingWhenCaseDataIsNull() {
+        initialConsiderationService.clearOldValues(null);
+    }
+
+    @Test
     void setPartiesHearingPanelPreferenceDetails_shouldFormatPanelPreferencesCorrectly() {
         CaseData caseDataWithPanelPreferences = new CaseData();
         caseDataWithPanelPreferences.setClaimant("Test Claimant");
@@ -2644,6 +2696,33 @@ class InitialConsiderationServiceTest {
         caseDetails.setCaseTypeId(ENGLANDWALES_CASE_TYPE_ID);
         caseDetails.setCaseId("67890");
         caseDetails.setCaseData(caseDataWithNullUpload);
+
+        initialConsiderationService.initialiseInitialConsideration(caseDetails);
+
+        assertThat(caseDetails.getCaseData().getInitialConsiderationBeforeYouStart())
+                .contains(String.format(VIEW_ALL_DOCUMENTS, "67890"));
+    }
+
+    @Test
+    void initialiseInitialConsideration_shouldIncludeViewAllDocumentsLink_whenDocumentBinaryUrlIsNull_EW() {
+        List<DocumentTypeItem> documentCollection = new ArrayList<>();
+        DocumentTypeItem et1Document = new DocumentTypeItem();
+        et1Document.setValue(DocumentType.from(new UploadedDocumentType()));
+        et1Document.getValue().setDocumentType(ET1);
+        documentCollection.add(et1Document);
+
+        UploadedDocumentType uploadedDocument = new UploadedDocumentType();
+        uploadedDocument.setDocumentBinaryUrl(null);
+        DigitalCaseFileType digitalCaseFile = new DigitalCaseFileType();
+        digitalCaseFile.setUploadedDocument(uploadedDocument);
+
+        CaseData caseDataWithNullBinaryUrl = new CaseData();
+        caseDataWithNullBinaryUrl.setDocumentCollection(documentCollection);
+        caseDataWithNullBinaryUrl.setDigitalCaseFile(digitalCaseFile);
+        CaseDetails caseDetails = new CaseDetails();
+        caseDetails.setCaseTypeId(ENGLANDWALES_CASE_TYPE_ID);
+        caseDetails.setCaseId("67890");
+        caseDetails.setCaseData(caseDataWithNullBinaryUrl);
 
         initialConsiderationService.initialiseInitialConsideration(caseDetails);
 

@@ -546,7 +546,8 @@ class PseRespondToTribunalServiceTest {
 
         Map<String, String> expectedMap = Map.of(
             "caseNumber", "6000001/2023",
-                LINK_TO_EXUI, EXUI_URL + "1677174791076683"
+            LINK_TO_EXUI, EXUI_URL + "1677174791076683",
+            "migratedFromEcm", ""
         );
 
         pseRespondToTribService.sendAcknowledgeEmail(caseDetails, AUTH_TOKEN);
@@ -593,7 +594,8 @@ class PseRespondToTribunalServiceTest {
                 "claimant", "Claimant Name",
                 "respondents", "Respondent One, Respondent Two",
                 "hearingDate", "25 December 2023 12:00",
-                LINK_TO_EXUI, EXUI_URL + "1677174791076683"
+                LINK_TO_EXUI, EXUI_URL + "1677174791076683",
+                "migratedFromEcm", ""
         );
 
         pseRespondToTribService.sendAcknowledgeEmail(caseDetails, AUTH_TOKEN);
@@ -618,7 +620,8 @@ class PseRespondToTribunalServiceTest {
             "caseNumber", "6000001/2023",
             "claimant", "Claimant Name",
             "respondents", "Respondent One, Respondent Two",
-            LINK_TO_CITIZEN_HUB, CITIZEN_HUB_URL + "1677174791076683"
+            LINK_TO_CITIZEN_HUB, CITIZEN_HUB_URL + "1677174791076683",
+            "migratedFromEcm", ""
         );
 
         pseRespondToTribService.sendClaimantEmail(caseDetails);
@@ -645,7 +648,8 @@ class PseRespondToTribunalServiceTest {
                 "caseNumber", "6000001/2023",
                 "claimant", "Claimant Name",
                 "respondents", "Respondent One, Respondent Two",
-                LINK_TO_CITIZEN_HUB, CITIZEN_HUB_URL + TEST_CASE_ID + WELSH_LANGUAGE_PARAM
+                LINK_TO_CITIZEN_HUB, CITIZEN_HUB_URL + TEST_CASE_ID + WELSH_LANGUAGE_PARAM,
+                "migratedFromEcm", ""
         );
 
         pseRespondToTribService.sendClaimantEmail(caseDetails);
@@ -704,7 +708,8 @@ class PseRespondToTribunalServiceTest {
             "claimant", "Claimant Name",
             "respondents", "Respondent One, Respondent Two",
             "hearingDate", "25 December 2023 12:00",
-                LINK_TO_EXUI, EXUI_URL + "1677174791076683"
+            LINK_TO_EXUI, EXUI_URL + "1677174791076683",
+            "migratedFromEcm", ""
         );
 
         pseRespondToTribService.sendTribunalEmail(caseDetails, RESPONDENT_TITLE);
@@ -744,7 +749,8 @@ class PseRespondToTribunalServiceTest {
             "claimant", "Claimant Name",
             "respondents", "Respondent One",
             "hearingDate", "",
-                LINK_TO_EXUI, EXUI_URL + "1677174791076683"
+            LINK_TO_EXUI, EXUI_URL + "1677174791076683",
+            "migratedFromEcm", ""
         );
 
         pseRespondToTribService.sendTribunalEmail(caseDetails, RESPONDENT_TITLE);

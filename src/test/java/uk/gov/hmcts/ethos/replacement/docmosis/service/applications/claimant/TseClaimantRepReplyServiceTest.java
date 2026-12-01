@@ -58,6 +58,7 @@ import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.core.Is.is;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
@@ -93,8 +94,6 @@ class TseClaimantRepReplyServiceTest {
     @MockitoBean
     private TseService tseService;
     @MockitoBean
-    private ClaimantTellSomethingElseService claimantTellSomethingElseService;
-    @MockitoBean
     private DocumentManagementService documentManagementService;
     @MockitoBean
     private TseClaimantRepReplyService tseClaimantRepReplyService;
@@ -119,8 +118,7 @@ class TseClaimantRepReplyServiceTest {
     void setUp() throws IOException {
         emailService = spy(new EmailUtils());
         tseClaimantRepReplyService = new TseClaimantRepReplyService(tseService, documentManagementService,
-                tornadoService, featureToggleService, emailService, claimantTellSomethingElseService,
-                emailNotificationService, caseAccessService);
+                tornadoService, featureToggleService, emailService, emailNotificationService, caseAccessService);
 
         userDetails = HelperTest.getUserDetails();
         when(featureToggleService.isWorkAllocationEnabled()).thenReturn(true);
@@ -476,7 +474,7 @@ class TseClaimantRepReplyServiceTest {
         GenericTseApplicationTypeItem genericTseApplicationTypeItem = getGenericTseApplicationTypeItem(NO);
         caseData.setGenericTseApplicationCollection(List.of(genericTseApplicationTypeItem));
 
-        tseClaimantRepReplyService.claimantReplyToTse(caseDetails, caseData);
+        assertDoesNotThrow(() -> tseClaimantRepReplyService.claimantReplyToTse(caseDetails, caseData));
     }
 
     @Test

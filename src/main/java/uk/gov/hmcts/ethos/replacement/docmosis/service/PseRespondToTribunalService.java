@@ -41,6 +41,7 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServ
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.HEARING_DATE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_CITIZEN_HUB;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_EXUI;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.MIGRATED_FROM_ECM;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.RESPONDENTS;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.RESPONDENT_NAMES;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE;
@@ -214,7 +215,9 @@ public class PseRespondToTribunalService {
         CaseData caseData = caseDetails.getCaseData();
         return Map.of(
                 CASE_NUMBER, caseData.getEthosCaseReference(),
-                LINK_TO_EXUI,  emailService.getExuiCaseLink(caseDetails.getCaseId())
+                LINK_TO_EXUI,  emailService.getExuiCaseLink(caseDetails.getCaseId()),
+                MIGRATED_FROM_ECM, StringUtils.isBlank(caseData.getMigratedFromEcm())
+                        ? StringUtils.EMPTY : caseData.getMigratedFromEcm()
         );
     }
 
@@ -230,7 +233,9 @@ public class PseRespondToTribunalService {
                 CLAIMANT, caseData.getClaimant(),
                 RESPONDENTS, getRespondentNames(caseData),
                 HEARING_DATE, getHearingDate(caseData, sendNotificationType),
-                LINK_TO_EXUI, emailService.getExuiCaseLink(caseDetails.getCaseId())
+                LINK_TO_EXUI, emailService.getExuiCaseLink(caseDetails.getCaseId()),
+                MIGRATED_FROM_ECM, StringUtils.isBlank(caseData.getMigratedFromEcm())
+                        ? StringUtils.EMPTY : caseData.getMigratedFromEcm()
         );
     }
 
@@ -269,7 +274,9 @@ public class PseRespondToTribunalService {
                 CASE_NUMBER, caseData.getEthosCaseReference(),
                 CLAIMANT, caseData.getClaimant(),
                 RESPONDENTS, getRespondentNames(caseData),
-                LINK_TO_CITIZEN_HUB, linkToCitizenHub
+                LINK_TO_CITIZEN_HUB, linkToCitizenHub,
+                MIGRATED_FROM_ECM, StringUtils.isBlank(caseData.getMigratedFromEcm())
+                        ? StringUtils.EMPTY : caseData.getMigratedFromEcm()
         );
     }
 
@@ -312,7 +319,9 @@ public class PseRespondToTribunalService {
                 CLAIMANT, caseData.getClaimant(),
                 RESPONDENTS, getRespondentNames(caseData),
                 HEARING_DATE, getHearingDate(caseData, sendNotificationType),
-                LINK_TO_EXUI, emailService.getExuiCaseLink(caseDetails.getCaseId())
+                LINK_TO_EXUI, emailService.getExuiCaseLink(caseDetails.getCaseId()),
+                MIGRATED_FROM_ECM, StringUtils.isBlank(caseData.getMigratedFromEcm())
+                        ? StringUtils.EMPTY : caseData.getMigratedFromEcm()
         );
     }
 
@@ -385,7 +394,9 @@ public class PseRespondToTribunalService {
                 CASE_NUMBER, caseDetails.getCaseData().getEthosCaseReference(),
                 HEARING_DATE, getNearestHearingToReferral(caseDetails.getCaseData(), "Not set"),
                 LINK_TO_EXUI, emailService.getExuiCaseLink(caseDetails.getCaseId()),
-                EXUI_CASE_DETAILS_LINK, emailService.getExuiCaseLink(caseDetails.getCaseId())
+                EXUI_CASE_DETAILS_LINK, emailService.getExuiCaseLink(caseDetails.getCaseId()),
+                MIGRATED_FROM_ECM, StringUtils.isBlank(caseDetails.getCaseData().getMigratedFromEcm())
+                        ? StringUtils.EMPTY : caseDetails.getCaseData().getMigratedFromEcm()
         );
     }
 

@@ -136,7 +136,9 @@ class NocNotificationHelperTest {
     void testAddCommonEmailValues() {
         Map<String, String> claimantPersonalisation =
             NocNotificationHelper.addCommonEmailValues(caseData);
-        assertThat(claimantPersonalisation).hasSize(LoggerTestUtils.INTEGER_THREE);
+        assertThat(claimantPersonalisation)
+                .hasSize(LoggerTestUtils.INTEGER_FOUR)
+                .containsEntry(FIELD_MIGRATED_FROM_ECM, "");
         for (String value : claimantPersonalisation.values()) {
             assertThat(value).isNotNull();
         }
@@ -146,10 +148,34 @@ class NocNotificationHelperTest {
     void testBuildRespondentPersonalisation() {
         Map<String, String> claimantPersonalisation =
             NocNotificationHelper.buildNoCPersonalisation(caseDetails, respondentSumType.getRespondentName());
-        assertThat(claimantPersonalisation).hasSize(LoggerTestUtils.INTEGER_SEVEN);
+        assertThat(claimantPersonalisation)
+                .hasSize(LoggerTestUtils.INTEGER_SEVEN)
+                .containsEntry(FIELD_HEARING_DATE, HEARING_DATE);
         for (String value : claimantPersonalisation.values()) {
             assertThat(value).isNotNull();
         }
+    }
+
+    @Test
+    void testBuildRespondentPersonalisation_noFutureHearingDate() {
+        caseData.setHearingCollection(new ArrayList<>());
+        Map<String, String> personalisation =
+            NocNotificationHelper.buildNoCPersonalisation(caseDetails, respondentSumType.getRespondentName());
+        assertThat(personalisation)
+                .hasSize(LoggerTestUtils.INTEGER_SEVEN)
+                .containsEntry(FIELD_HEARING_DATE, NOT_SET);
+    }
+
+    @Test
+    void testBuildRespondentPersonalisation_invalidHearingDateFormat() {
+        caseData.getHearingCollection().getFirst().getValue()
+                .getHearingDateCollection().getFirst().getValue()
+                .setListedDate("2029-11-25T12:11:00");
+        Map<String, String> personalisation =
+            NocNotificationHelper.buildNoCPersonalisation(caseDetails, respondentSumType.getRespondentName());
+        assertThat(personalisation)
+                .hasSize(LoggerTestUtils.INTEGER_SEVEN)
+                .containsEntry(FIELD_HEARING_DATE, NOT_SET);
     }
 
     @Test

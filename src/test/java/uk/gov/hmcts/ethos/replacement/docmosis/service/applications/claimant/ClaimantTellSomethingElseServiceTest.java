@@ -581,6 +581,7 @@ class ClaimantTellSomethingElseServiceTest {
         content.put("claimant", caseData.getClaimant());
         content.put("respondentNames", getRespondentNames(caseData));
         content.put("exuiCaseDetailsLink", "exuiUrl669718251103419");
+        content.put("migratedFromEcm", "");
         return content;
     }
 

@@ -364,7 +364,9 @@ public final class TseHelper {
                 CLAIMANT, caseData.getClaimant(),
                 RESPONDENTS, Helper.getRespondentNames(caseData),
                 SHORT_TEXT, selectedApplication.getType(),
-                LINK_TO_EXUI, exuiUrl
+                LINK_TO_EXUI, exuiUrl,
+                MIGRATED_FROM_ECM,
+                StringUtils.isBlank(caseData.getMigratedFromEcm()) ? StringUtils.EMPTY : caseData.getMigratedFromEcm()
         );
     }
 

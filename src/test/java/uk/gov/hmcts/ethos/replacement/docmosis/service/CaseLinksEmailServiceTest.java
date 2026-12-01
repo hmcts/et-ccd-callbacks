@@ -59,12 +59,14 @@ class CaseLinksEmailServiceTest {
 
         claimantPersonalisation = Map.of(
                 "caseNumber", "12345/6789",
-                "linkToManageCase", "To manage your case, go to citizenUrl/1234");
+                "linkToManageCase", "To manage your case, go to citizenUrl/1234",
+                "migratedFromEcm", "");
 
         repPersonalisation = Map.of(
                 "caseTitle", "Claimant LastName vs Respondent, Respondent Unrepresented, Respondent Represented",
                 "caseNumber", "12345/6789",
-                "linkToManageCase", "manageCase/1234");
+                "linkToManageCase", "manageCase/1234",
+                "migratedFromEcm", "");
 
         RespondentSumType respondentSumType = new RespondentSumType();
         respondentSumType.setRespondentName(RESPONDENT_NAME);

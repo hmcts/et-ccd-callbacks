@@ -2,6 +2,7 @@ package uk.gov.hmcts.ethos.replacement.docmosis.service.applications.respondent;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.json.JSONObject;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -60,6 +61,7 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServ
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.HEARING_DATE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_CITIZEN_HUB;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_DOCUMENT;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.MIGRATED_FROM_ECM;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.NOT_SET;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.NOT_SET_CY;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.RESPONDENT_NAMES;
@@ -222,7 +224,9 @@ public class RespondentTellSomethingElseService {
             CASE_NUMBER, caseData.getEthosCaseReference(),
             CLAIMANT, caseData.getClaimant(),
             RESPONDENT_NAMES, getRespondentNames(caseData),
-            EXUI_CASE_DETAILS_LINK, emailService.getExuiCaseLink(caseDetails.getCaseId())
+            EXUI_CASE_DETAILS_LINK, emailService.getExuiCaseLink(caseDetails.getCaseId()),
+            MIGRATED_FROM_ECM, StringUtils.isBlank(caseData.getMigratedFromEcm())
+                        ? StringUtils.EMPTY : caseData.getMigratedFromEcm()
         );
     }
 
@@ -235,7 +239,9 @@ public class RespondentTellSomethingElseService {
             HEARING_DATE, getNearestHearingToReferral(caseData, NOT_SET),
             SHORT_TEXT, caseData.getResTseSelectApplication(),
             EXUI_CASE_DETAILS_LINK, emailService.getExuiCaseLink(detail.getCaseId()),
-            APPLICANT_NAME, "You"
+            APPLICANT_NAME, "You",
+            MIGRATED_FROM_ECM, StringUtils.isBlank(caseData.getMigratedFromEcm())
+                        ? StringUtils.EMPTY : caseData.getMigratedFromEcm()
         );
     }
 
@@ -335,7 +341,9 @@ public class RespondentTellSomethingElseService {
                 SHORT_TEXT, shortText,
                 DATE_PLUS_7, datePlus7,
                 LINK_TO_DOCUMENT, documentJson,
-                LINK_TO_CITIZEN_HUB, citizenPortalLink
+                LINK_TO_CITIZEN_HUB, citizenPortalLink,
+                MIGRATED_FROM_ECM, StringUtils.isBlank(caseData.getMigratedFromEcm())
+                        ? StringUtils.EMPTY : caseData.getMigratedFromEcm()
         );
     }
 

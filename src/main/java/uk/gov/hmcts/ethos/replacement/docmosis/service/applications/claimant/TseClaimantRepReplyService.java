@@ -1,8 +1,8 @@
 package uk.gov.hmcts.ethos.replacement.docmosis.service.applications.claimant;
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.io.FilenameUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.util.ObjectUtils;
@@ -48,6 +48,7 @@ import static uk.gov.hmcts.ecm.common.model.helper.Constants.WAITING_FOR_THE_TRI
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_NUMBER;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_CITIZEN_HUB;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.MIGRATED_FROM_ECM;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.TSEConstants.CLAIMANT_REP_TITLE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Constants.DOCGEN_ERROR;
@@ -60,14 +61,12 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.service.TornadoService.TSE
 
 @Service
 @RequiredArgsConstructor
-@Slf4j
 public class TseClaimantRepReplyService {
     private final TseService tseService;
     private final DocumentManagementService documentManagementService;
     private final TornadoService tornadoService;
     private final FeatureToggleService featureToggleService;
     private final EmailService emailService;
-    private final ClaimantTellSomethingElseService claimantTseService;
     private final EmailNotificationService emailNotificationService;
     private final CaseAccessService caseAccessService;
 
@@ -79,8 +78,6 @@ public class TseClaimantRepReplyService {
     private String acknowledgementRule92NoEmailTemplateId;
     @Value("${template.tse.claimant-rep.respond.claimant-rep.rule-92-yes}")
     private String acknowledgementRule92YesEmailTemplateId;
-    @Value("${template.tse.claimant-rep.reply-to-tribunal.tribunal}")
-    private String replyToTribunalEmailToTribunalTemplateId;
     @Value("${template.tse.claimant-rep.reply-to-tribunal.respondent}")
     private String replyToTribunalEmailToClaimantTemplateId;
     @Value("${template.tse.claimant-rep.reply-to-tribunal.claimant-rep.rule-92-yes}")
@@ -292,6 +289,9 @@ public class TseClaimantRepReplyService {
             personalisation.put(LINK_TO_CITIZEN_HUB, isNotBlank(respondentId)
                     ? emailService.getSyrCaseLink(caseDetails.getCaseId(), respondentId)
                     : emailService.getCitizenCaseLink(caseDetails.getCaseId()));
+            personalisation.put(MIGRATED_FROM_ECM,
+                    StringUtils.isBlank(caseData.getMigratedFromEcm())
+                            ? StringUtils.EMPTY : caseData.getMigratedFromEcm());
             emailService.sendEmail(replyToTribunalEmailToClaimantTemplateId, respondentEmail, personalisation);
         });
     }

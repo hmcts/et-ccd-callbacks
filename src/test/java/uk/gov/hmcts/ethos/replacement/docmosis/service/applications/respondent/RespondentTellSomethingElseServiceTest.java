@@ -372,7 +372,8 @@ class RespondentTellSomethingElseServiceTest {
             "caseNumber", caseData.getEthosCaseReference(),
             "claimant", caseData.getClaimant(),
             "respondentNames", getRespondentNames(caseData),
-            "exuiCaseDetailsLink", "exuiUrl669718251103419"
+            "exuiCaseDetailsLink", "exuiUrl669718251103419",
+            "migratedFromEcm", ""
         );
 
         respondentTellSomethingElseService.sendAcknowledgeEmail(caseDetails, AUTH_TOKEN, anyList());
@@ -752,6 +753,7 @@ class RespondentTellSomethingElseServiceTest {
         personalisation.put("hearingDate", "Not set");
         personalisation.put("shortText", selectedApplication);
         personalisation.put("exuiCaseDetailsLink", "exuiUrl669718251103419");
+        personalisation.put("migratedFromEcm", "");
         return personalisation;
     }
 

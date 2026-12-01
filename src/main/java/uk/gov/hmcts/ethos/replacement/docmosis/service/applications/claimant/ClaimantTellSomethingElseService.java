@@ -99,8 +99,6 @@ public class ClaimantTellSomethingElseService {
     private String tseClaimantRepToRespAcknowledgeTypeATemplateId;
     @Value("${template.tse.claimant-rep.application.respondent-type-b}")
     private String tseClaimantRepToRespAcknowledgeTypeBTemplateId;
-    @Value("${template.tse.claimant-rep.application.tribunal}")
-    private String tseClaimantRepNewApplicationTemplateId;
     @Value("${template.tse.claimant-rep.application.cyRespondent-type-a}")
     private String cyTseClaimantToRespondentTypeATemplateId;
     @Value("${template.tse.claimant-rep.application.cyRespondent-type-b}")
@@ -213,7 +211,9 @@ public class ClaimantTellSomethingElseService {
                 CASE_NUMBER, caseData.getEthosCaseReference(),
                 CLAIMANT, caseData.getClaimant(),
                 RESPONDENT_NAMES, getRespondentNames(caseData),
-                EXUI_CASE_DETAILS_LINK, emailService.getExuiCaseLink(caseDetails.getCaseId())
+                EXUI_CASE_DETAILS_LINK, emailService.getExuiCaseLink(caseDetails.getCaseId()),
+                MIGRATED_FROM_ECM,
+                StringUtils.isBlank(caseData.getMigratedFromEcm()) ? StringUtils.EMPTY : caseData.getMigratedFromEcm()
         );
     }
 

@@ -57,7 +57,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
@@ -74,7 +73,6 @@ import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 import static uk.gov.hmcts.reform.et.syaapi.constants.DocumentCategoryConstants.ET1_PDF_DOC_CATEGORY;
 import static uk.gov.hmcts.reform.et.syaapi.constants.EtSyaConstants.DRAFT_EVENT_TYPE;
 import static uk.gov.hmcts.reform.et.syaapi.constants.EtSyaConstants.ENGLAND_CASE_TYPE;
-import static uk.gov.hmcts.reform.et.syaapi.constants.EtSyaConstants.ET1;
 import static uk.gov.hmcts.reform.et.syaapi.constants.EtSyaConstants.ET1_ONLINE_SUBMISSION;
 import static uk.gov.hmcts.reform.et.syaapi.constants.EtSyaConstants.JURISDICTION_ID;
 import static uk.gov.hmcts.reform.et.syaapi.constants.EtSyaConstants.SCOTLAND_CASE_TYPE;
@@ -435,17 +433,16 @@ class CaseServiceTest {
         InOrder notificationOrder = inOrder(notificationService);
         notificationOrder.verify(notificationService).sendSubmitCaseConfirmationEmail(any(), any(), any(), any());
         notificationOrder.verify(notificationService).sendUserInsightsEmail(
-            submittedCaseData.getClaimantType().getClaimantEmailAddress(),
-            submittedCaseData.getClaimant(),
-            ET1,
-            submittedCaseData.getMigratedFromEcm()
+            eq(submittedCaseData.getClaimantType().getClaimantEmailAddress()),
+            eq(submittedCaseData.getClaimant()),
+            eq("ET1")
         );
     }
 
     @Test
     void submitCaseContinuesWhenUserInsightsEmailFails() {
         doThrow(new RuntimeException("Gov Notify unavailable")).when(notificationService)
-            .sendUserInsightsEmail(anyString(), anyString(), anyString(), nullable(String.class));
+            .sendUserInsightsEmail(anyString(), anyString(), anyString());
 
         assertDoesNotThrow(() -> caseService.submitCase(TEST_SERVICE_AUTH_TOKEN, caseTestData.getCaseRequest()));
     }

@@ -9,7 +9,6 @@ import uk.gov.hmcts.et.common.model.ccd.CaseData;
 import uk.gov.hmcts.et.common.model.ccd.items.HearingTypeItem;
 import uk.gov.hmcts.et.common.model.ccd.items.RepresentedTypeRItem;
 import uk.gov.hmcts.et.common.model.ccd.items.RespondentSumTypeItem;
-import uk.gov.hmcts.et.common.model.ccd.types.ClaimantIndType;
 import uk.gov.hmcts.et.common.model.ccd.types.Organisation;
 import uk.gov.hmcts.et.common.model.ccd.types.RepresentedTypeC;
 import uk.gov.hmcts.et.common.model.ccd.types.RepresentedTypeR;
@@ -21,10 +20,8 @@ import java.text.SimpleDateFormat;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Date;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -33,15 +30,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.NO;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
-import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.MIGRATED_FROM_ECM;
 import static uk.gov.hmcts.reform.et.syaapi.constants.EtSyaConstants.ET1;
 import static uk.gov.hmcts.reform.et.syaapi.constants.EtSyaConstants.NOT_SET;
-import static uk.gov.hmcts.reform.et.syaapi.constants.EtSyaConstants.SEND_EMAIL_PARAMS_CASE_ID;
-import static uk.gov.hmcts.reform.et.syaapi.constants.EtSyaConstants.SEND_EMAIL_PARAMS_CASE_NUMBER_KEY;
-import static uk.gov.hmcts.reform.et.syaapi.constants.EtSyaConstants.SEND_EMAIL_PARAMS_CLAIMANT_TITLE;
-import static uk.gov.hmcts.reform.et.syaapi.constants.EtSyaConstants.SEND_EMAIL_PARAMS_RESPONDENT_NAME;
-import static uk.gov.hmcts.reform.et.syaapi.constants.EtSyaConstants.SEND_EMAIL_PARAMS_SHORTTEXT_KEY;
-import static uk.gov.hmcts.reform.et.syaapi.constants.EtSyaConstants.SEND_EMAIL_PARAMS_SUBJECTLINE_KEY;
 import static uk.gov.hmcts.reform.et.syaapi.helper.NotificationsHelper.MY_HMCTS;
 
 class NotificationHelperTest {
@@ -303,59 +293,5 @@ class NotificationHelperTest {
 
         RespondentSumTypeItem result = NotificationsHelper.getCurrentRespondent(caseData, "idam-123");
         assertThat(result).isNull();
-    }
-
-    @ParameterizedTest
-    @MethodSource("migratedFromEcmArguments")
-    void shouldAddCommonParametersFromCaseData(String migratedFromEcm, String expectedMigratedFromEcm) {
-        ClaimantIndType claimantIndType = new ClaimantIndType();
-        claimantIndType.setClaimantFirstNames("John");
-        claimantIndType.setClaimantLastName("Smith");
-        RespondentSumType respondent = new RespondentSumType();
-        respondent.setRespondentName("Test Respondent");
-        RespondentSumTypeItem respondentItem = new RespondentSumTypeItem();
-        respondentItem.setValue(respondent);
-
-        CaseData caseData = new CaseData();
-        caseData.setClaimantIndType(claimantIndType);
-        caseData.setEthosCaseReference("12345/2025");
-        caseData.setRespondentCollection(List.of(respondentItem));
-        caseData.setMigratedFromEcm(migratedFromEcm);
-
-        Map<String, Object> parameters = new HashMap<>();
-        NotificationsHelper.addCommonParameters(parameters, caseData, "123456");
-
-        assertThat(parameters)
-            .containsEntry(SEND_EMAIL_PARAMS_CLAIMANT_TITLE, "John Smith")
-            .containsEntry(SEND_EMAIL_PARAMS_RESPONDENT_NAME, "Test Respondent")
-            .containsEntry(SEND_EMAIL_PARAMS_CASE_ID, "123456")
-            .containsEntry(SEND_EMAIL_PARAMS_CASE_NUMBER_KEY, "12345/2025")
-            .containsEntry(SEND_EMAIL_PARAMS_SUBJECTLINE_KEY, "12345/2025")
-            .containsEntry(MIGRATED_FROM_ECM, expectedMigratedFromEcm);
-    }
-
-    private static Stream<Arguments> migratedFromEcmArguments() {
-        return Stream.of(
-            Arguments.of(null, ""),
-            Arguments.of("   ", ""),
-            Arguments.of(YES, YES),
-            Arguments.of(NO, NO)
-        );
-    }
-
-    @Test
-    void shouldAddCommonParametersWithShortText() {
-        Map<String, Object> parameters = new HashMap<>();
-        NotificationsHelper.addCommonParameters(
-            parameters, "John Smith", "Test Respondent", "123456", "12345/2025", "Subject", "Short text"
-        );
-
-        assertThat(parameters)
-            .containsEntry(SEND_EMAIL_PARAMS_CLAIMANT_TITLE, "John Smith")
-            .containsEntry(SEND_EMAIL_PARAMS_RESPONDENT_NAME, "Test Respondent")
-            .containsEntry(SEND_EMAIL_PARAMS_CASE_ID, "123456")
-            .containsEntry(SEND_EMAIL_PARAMS_CASE_NUMBER_KEY, "12345/2025")
-            .containsEntry(SEND_EMAIL_PARAMS_SUBJECTLINE_KEY, "Subject")
-            .containsEntry(SEND_EMAIL_PARAMS_SHORTTEXT_KEY, "Short text");
     }
 }

@@ -26,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.ACCEPTED_STATE;
+import static uk.gov.hmcts.ecm.common.model.helper.Constants.NO;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 import static uk.gov.hmcts.ecm.common.model.helper.DocumentConstants.ACAS_CERTIFICATE;
 import static uk.gov.hmcts.ecm.common.model.helper.DocumentConstants.CLAIM_ACCEPTED;
@@ -142,6 +143,39 @@ public class UploadDocumentHelperTest {
         );
 
         assertThat(actual, is(expected));
+    }
+
+    @ParameterizedTest
+    @MethodSource("migratedFromEcmArguments")
+    void buildPersonalisationForCaseRejection_withMigratedFromEcm(String migratedFromEcm,
+                                                                  String expectedMigratedFromEcm) {
+        caseData.setMigratedFromEcm(migratedFromEcm);
+        Map<String, String> expected = buildPersonalisation("F");
+        expected.put(MIGRATED_FROM_ECM, expectedMigratedFromEcm);
+
+        Map<String, String> actual = UploadDocumentHelper.buildPersonalisationForCaseRejection(
+                caseDetails.getCaseData(),
+                "link"
+        );
+
+        assertThat(actual, is(expected));
+    }
+
+    private static Stream<Arguments> migratedFromEcmArguments() {
+        return Stream.of(
+                Arguments.of(null, ""),
+                Arguments.of("   ", ""),
+                Arguments.of(YES, YES),
+                Arguments.of(NO, NO)
+        );
+    }
+
+    @Test
+    void convertLegacyDocsToNewDocNaming_whenCollectionIsNull_initialisesEmptyList() {
+        caseData.setDocumentCollection(null);
+        UploadDocumentHelper.convertLegacyDocsToNewDocNaming(caseData);
+        assertNotNull(caseData.getDocumentCollection());
+        assertTrue(caseData.getDocumentCollection().isEmpty());
     }
 
     @ParameterizedTest

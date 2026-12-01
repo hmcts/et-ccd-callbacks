@@ -92,6 +92,7 @@ import static uk.gov.hmcts.et.common.model.ccd.types.citizenhub.ClaimantTse.CY_M
 import static uk.gov.hmcts.et.common.model.ccd.types.citizenhub.ClaimantTse.CY_RESPONDENT_APP_TYPE_MAP;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.APPLICANT_NAME;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.ENGLISH_LANGUAGE;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.MIGRATED_FROM_ECM;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE_PARAM;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.TSEConstants.RESPONDENT_REP_TITLE;
@@ -379,6 +380,74 @@ class RespondentTellSomethingElseServiceTest {
         respondentTellSomethingElseService.sendAcknowledgeEmail(caseDetails, AUTH_TOKEN, anyList());
 
         verify(emailService).sendEmail(TEMPLATE_ID_C, LEGAL_REP_EMAIL, expectedPersonalisation);
+    }
+
+    @ParameterizedTest
+    @MethodSource("acknowledgeMigratedFromEcmArguments")
+    void sendAcknowledgeEmail_withMigratedFromEcm(String selectedApplication,
+                                                  String rule92Selection,
+                                                  String migratedFromEcm,
+                                                  String expectedTemplateId,
+                                                  String expectedMigratedFromEcm) {
+        CaseData caseData = createCaseData(selectedApplication, rule92Selection);
+        caseData.setMigratedFromEcm(migratedFromEcm);
+        CaseDetails caseDetails = new CaseDetails();
+        caseDetails.setCaseData(caseData);
+        caseDetails.setCaseId(CASE_ID);
+
+        respondentTellSomethingElseService.sendAcknowledgeEmail(caseDetails, AUTH_TOKEN, List.of());
+
+        Map<String, String> expectedPersonalisation;
+        if (TSE_APP_ORDER_A_WITNESS_TO_ATTEND_TO_GIVE_EVIDENCE.equals(selectedApplication)) {
+            expectedPersonalisation = Map.of(
+                "caseNumber", caseData.getEthosCaseReference(),
+                "claimant", caseData.getClaimant(),
+                "respondentNames", getRespondentNames(caseData),
+                "exuiCaseDetailsLink", "exuiUrl669718251103419",
+                MIGRATED_FROM_ECM, expectedMigratedFromEcm
+            );
+        } else {
+            expectedPersonalisation = createPersonalisation(caseData, selectedApplication);
+            expectedPersonalisation.put(APPLICANT_NAME, "You");
+            expectedPersonalisation.put(MIGRATED_FROM_ECM, expectedMigratedFromEcm);
+        }
+        verify(emailService).sendEmail(expectedTemplateId, LEGAL_REP_EMAIL, expectedPersonalisation);
+    }
+
+    private static Stream<Arguments> acknowledgeMigratedFromEcmArguments() {
+        return Stream.of(
+                Arguments.of(TSE_APP_ORDER_A_WITNESS_TO_ATTEND_TO_GIVE_EVIDENCE, NO, null, TEMPLATE_ID_C, ""),
+                Arguments.of(TSE_APP_ORDER_A_WITNESS_TO_ATTEND_TO_GIVE_EVIDENCE, NO, YES, TEMPLATE_ID_C, YES),
+                Arguments.of(TSE_APP_AMEND_RESPONSE, I_DO_WANT_TO_COPY, "   ", TEMPLATE_ID_A, ""),
+                Arguments.of(TSE_APP_AMEND_RESPONSE, I_DO_WANT_TO_COPY, YES, TEMPLATE_ID_A, YES)
+        );
+    }
+
+    @ParameterizedTest
+    @MethodSource("claimantEmailMigratedFromEcmArguments")
+    void sendClaimantEmail_withMigratedFromEcm(String migratedFromEcm,
+                                               String expectedMigratedFromEcm) throws IOException {
+        CaseData caseData = createCaseDataWithHearing(TSE_APP_AMEND_RESPONSE);
+        caseData.setMigratedFromEcm(migratedFromEcm);
+        CaseDetails caseDetails = new CaseDetails();
+        caseDetails.setCaseData(caseData);
+        caseDetails.setCaseId(CASE_ID);
+
+        when(tornadoService.generateEventDocumentBytes(any(), any(), any())).thenReturn(new byte[] {});
+
+        respondentTellSomethingElseService.sendClaimantEmail(caseDetails, new ArrayList<>());
+
+        verify(emailService).sendEmail(eq(TEMPLATE_ID_A), any(), personalisationCaptor.capture());
+        assertThat(personalisationCaptor.getValue().get(MIGRATED_FROM_ECM), is(expectedMigratedFromEcm));
+    }
+
+    private static Stream<Arguments> claimantEmailMigratedFromEcmArguments() {
+        return Stream.of(
+                Arguments.of(null, ""),
+                Arguments.of("   ", ""),
+                Arguments.of(YES, YES),
+                Arguments.of(NO, NO)
+        );
     }
 
     @Test

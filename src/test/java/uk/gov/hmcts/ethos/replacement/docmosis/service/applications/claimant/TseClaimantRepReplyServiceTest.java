@@ -31,6 +31,7 @@ import uk.gov.hmcts.et.common.model.ccd.types.Organisation;
 import uk.gov.hmcts.et.common.model.ccd.types.RepresentedTypeR;
 import uk.gov.hmcts.et.common.model.ccd.types.RespondentSumType;
 import uk.gov.hmcts.et.common.model.ccd.types.TseRespondType;
+import uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants;
 import uk.gov.hmcts.ethos.replacement.docmosis.helpers.HelperTest;
 import uk.gov.hmcts.ethos.replacement.docmosis.helpers.applications.TseHelper;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.CaseAccessService;
@@ -69,6 +70,7 @@ import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.ENGLANDWALES_CASE_TYPE_ID;
@@ -81,6 +83,8 @@ import static uk.gov.hmcts.ecm.common.model.helper.Constants.UPDATED;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 import static uk.gov.hmcts.ecm.common.model.helper.DocumentConstants.CASE_MANAGEMENT;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.ENGLISH_LANGUAGE;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_CITIZEN_HUB;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.MIGRATED_FROM_ECM;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.TSEConstants.CLAIMANT_REP_TITLE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.utils.DocumentTypeItemUtil.createSupportingMaterial;
 import static uk.gov.hmcts.ethos.replacement.docmosis.utils.TseApplicationUtil.getGenericTseApplicationTypeItem;
@@ -106,6 +110,10 @@ class TseClaimantRepReplyServiceTest {
 
     private static final String REPLY_TO_APP_ACK_TEMPLATE_YES = "replyToAppAckTemplateYes";
     private static final String REPLY_TO_APP_ACK_TEMPLATE_NO = "replyToAppAckTemplateNo";
+    private static final String REPLY_TO_TRIB_EMAIL_TEMPLATE = "replyToTribEmailTemplate";
+    private static final String REPLY_TO_TRIB_ACK_TEMPLATE_YES = "replyToTribAckTemplateYes";
+    private static final String REPLY_TO_TRIB_ACK_TEMPLATE_NO = "replyToTribAckTemplateNo";
+    private static final String RESPONDENT_EMAIL = "respondent@gmail.com";
     private static final String CASE_NUMBER = "9876";
 
     private EmailService emailService;
@@ -351,6 +359,89 @@ class TseClaimantRepReplyServiceTest {
 
         verify(emailService)
                 .sendEmail(eq(ackEmailTemplate), eq(userDetails.getEmail()), any());
+    }
+
+    @ParameterizedTest
+    @MethodSource("sendRespondingToTribunalEmails")
+    void sendRespondingToTribunalEmails(String rule92,
+                                        String migratedFromEcm,
+                                        Map<String, String> respondentEmails,
+                                        VerificationMode respondentEmailVerification,
+                                        Map<String, String> expectedRespondentPersonalisation,
+                                        String ackEmailTemplate) {
+        caseData.setTseResponseCopyToOtherParty(rule92);
+        caseData.setMigratedFromEcm(migratedFromEcm);
+
+        CaseDetails caseDetails = new CaseDetails();
+        caseDetails.setCaseId("caseId");
+        caseDetails.setCaseData(caseData);
+
+        ReflectionTestUtils.setField(tseClaimantRepReplyService,
+                "replyToTribunalEmailToClaimantTemplateId", REPLY_TO_TRIB_EMAIL_TEMPLATE);
+        ReflectionTestUtils.setField(tseClaimantRepReplyService,
+                "replyToTribunalAckEmailToLRRule92YesTemplateId", REPLY_TO_TRIB_ACK_TEMPLATE_YES);
+        ReflectionTestUtils.setField(tseClaimantRepReplyService,
+                "replyToTribunalAckEmailToLRRule92NoTemplateId", REPLY_TO_TRIB_ACK_TEMPLATE_NO);
+
+        when(emailNotificationService.getRespondentsAndRepsEmailAddresses(any(), any()))
+                .thenReturn(respondentEmails);
+        when(emailNotificationService.getCaseClaimantSolicitorEmails(any()))
+                .thenReturn(List.of(userDetails.getEmail()));
+
+        tseClaimantRepReplyService.sendRespondingToTribunalEmails(caseDetails);
+
+        verify(caseAccessService).getCaseUserAssignmentsById("caseId");
+        verify(emailService, respondentEmailVerification).sendEmail(
+                eq(REPLY_TO_TRIB_EMAIL_TEMPLATE),
+                expectedRespondentPersonalisation != null ? eq(RESPONDENT_EMAIL) : any(),
+                expectedRespondentPersonalisation != null ? eq(expectedRespondentPersonalisation) : any());
+        verify(emailService)
+                .sendEmail(eq(ackEmailTemplate), eq(userDetails.getEmail()), eq(Collections.emptyMap()));
+    }
+
+    private static Stream<Arguments> sendRespondingToTribunalEmails() {
+        return Stream.of(
+                Arguments.of(
+                        YES,
+                        null,
+                        Map.of(RESPONDENT_EMAIL, "respId"),
+                        times(1),
+                        Map.of(
+                                NotificationServiceConstants.CASE_NUMBER, CASE_NUMBER,
+                                LINK_TO_CITIZEN_HUB, "syrUrlcaseId/respId",
+                                MIGRATED_FROM_ECM, ""
+                        ),
+                        REPLY_TO_TRIB_ACK_TEMPLATE_YES
+                ),
+                Arguments.of(
+                        YES,
+                        YES,
+                        Map.of(RESPONDENT_EMAIL, ""),
+                        times(1),
+                        Map.of(
+                                NotificationServiceConstants.CASE_NUMBER, CASE_NUMBER,
+                                LINK_TO_CITIZEN_HUB, "citizenUrlcaseId",
+                                MIGRATED_FROM_ECM, YES
+                        ),
+                        REPLY_TO_TRIB_ACK_TEMPLATE_YES
+                ),
+                Arguments.of(
+                        YES,
+                        NO,
+                        Collections.emptyMap(),
+                        never(),
+                        null,
+                        REPLY_TO_TRIB_ACK_TEMPLATE_YES
+                ),
+                Arguments.of(
+                        NO,
+                        null,
+                        Map.of(RESPONDENT_EMAIL, "respId"),
+                        never(),
+                        null,
+                        REPLY_TO_TRIB_ACK_TEMPLATE_NO
+                )
+        );
     }
 
     @Test

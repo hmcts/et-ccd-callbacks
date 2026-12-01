@@ -47,6 +47,7 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.core.Is.is;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.NO;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.OPEN_STATE;
@@ -55,8 +56,14 @@ import static uk.gov.hmcts.ecm.common.model.helper.Constants.TSE_APP_POSTPONE_A_
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.UPDATED;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 import static uk.gov.hmcts.et.common.model.ccd.types.citizenhub.ClaimantTse.CY_RESPONDING_TO_APP_TYPE_MAP;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_NUMBER;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CLAIMANT;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.ENGLISH_LANGUAGE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_DOCUMENT;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_EXUI;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.MIGRATED_FROM_ECM;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.RESPONDENTS;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.SHORT_TEXT;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE_PARAM;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.applications.TseHelper.getClaimantRepSelectedApplicationType;
@@ -445,6 +452,74 @@ class TseHelperTest {
             }
             assertEquals(entry.getValue(), actual.get(entry.getKey()));
         }
+    }
+
+    @ParameterizedTest
+    @MethodSource("personalisationForAcknowledgementArguments")
+    void getPersonalisationForAcknowledgement(boolean isClaimantRep,
+                                              DynamicValueType selectedApp,
+                                              String migratedFromEcm,
+                                              String expectedShortText,
+                                              String expectedMigratedFromEcm) {
+        GenericTseApplicationType secondApplication = TseApplicationBuilder.builder()
+                .withApplicant(RESPONDENT_TITLE)
+                .withDate("13 December 2022")
+                .withDue("20 December 2022")
+                .withType(TSE_APP_POSTPONE_A_HEARING)
+                .withCopyToOtherPartyYesOrNo(YES)
+                .withDetails("Text")
+                .withNumber("2")
+                .withResponsesCount("0")
+                .withStatus(OPEN_STATE)
+                .build();
+        GenericTseApplicationTypeItem secondItem = new GenericTseApplicationTypeItem();
+        secondItem.setId(UUID.randomUUID().toString());
+        secondItem.setValue(secondApplication);
+        caseData.setGenericTseApplicationCollection(List.of(genericTseApplicationTypeItem, secondItem));
+
+        caseData.setClaimantRepRespondSelectApplication(TseHelper.populateClaimantRepSelectApplication(caseData));
+        caseData.setTseRespondSelectApplication(TseHelper.populateRespondentSelectApplication(caseData));
+        if (isClaimantRep) {
+            caseData.getClaimantRepRespondSelectApplication().setValue(selectedApp);
+            caseData.getTseRespondSelectApplication().setValue(DynamicValueType.create("2", ""));
+        } else {
+            caseData.getTseRespondSelectApplication().setValue(selectedApp);
+            caseData.getClaimantRepRespondSelectApplication().setValue(SELECT_APPLICATION);
+        }
+        caseData.setMigratedFromEcm(migratedFromEcm);
+
+        CaseDetails caseDetails = new CaseDetails();
+        caseDetails.setCaseId("CaseId");
+        caseDetails.setCaseData(caseData);
+
+        if (expectedShortText == null) {
+            assertThrows(AssertionError.class,
+                    () -> TseHelper.getPersonalisationForAcknowledgement(caseDetails, "exuiUrlCaseId", isClaimantRep));
+            return;
+        }
+
+        Map<String, Object> actual = TseHelper.getPersonalisationForAcknowledgement(
+                caseDetails, "exuiUrlCaseId", isClaimantRep);
+
+        Map<String, Object> expected = Map.of(
+                CASE_NUMBER, "1234",
+                CLAIMANT, "First Last",
+                RESPONDENTS, "Respondent Name",
+                SHORT_TEXT, expectedShortText,
+                LINK_TO_EXUI, "exuiUrlCaseId",
+                MIGRATED_FROM_ECM, expectedMigratedFromEcm
+        );
+        assertEquals(expected, actual);
+    }
+
+    private static Stream<Arguments> personalisationForAcknowledgementArguments() {
+        return Stream.of(
+                Arguments.of(true, SELECT_APPLICATION, null, "Withdraw my claim", ""),
+                Arguments.of(false, DynamicValueType.create("2", ""), YES, TSE_APP_POSTPONE_A_HEARING, YES),
+                Arguments.of(true, SELECT_APPLICATION, "   ", "Withdraw my claim", ""),
+                Arguments.of(false, DynamicValueType.create("2", ""), NO, TSE_APP_POSTPONE_A_HEARING, NO),
+                Arguments.of(false, DynamicValueType.create("99", ""), null, null, null)
+        );
     }
 
     @Nested

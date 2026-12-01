@@ -45,7 +45,7 @@ spring:
       max-lifetime: ${ET_COS_DB_MAX_LIFETIME:300000}
       pool-name: ${ET_COS_DB_POOL_NAME:et-cos-db-pool}
   config:
-    import: optional:configtree:/mnt/secrets/et-cos/,optional:configtree:/mnt/secrets/et/
+    import: optional:configtree:/mnt/secrets/et-cos/,optional:configtree:/mnt/secrets/et/,optional:configtree:/mnt/secrets/sps-ai-kv-stg/,optional:configtree:/mnt/secrets/sps-ai-kv-prod/
   jms:
     servicebus:
       enabled: true

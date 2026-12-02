@@ -1,0 +1,211 @@
+# HMCTS AI Gateway — Architecture & Implementation Guide
+
+This guide explains how `et-ccd-callbacks` integrates with the **HMCTS AI Gateway** end to end—covering Entra ID + Key Vault authentication, shared vs BYO Azure OpenAI backends and two-layer content filtering, Spring Boot client design, bounded async threading, attachment extraction, and production observability.
+
+**ET1 AI Vetting** is used throughout as the concrete reference implementation, but the gateway client, attachment extractor, and executor pattern apply to any AI feature added to this service.
+
+---
+
+## 1. High-Level Architecture
+
+All traffic between `et-cos` and Azure OpenAI stays on private HMCTS networks and passes through the central **HMCTS AI Gateway** (private Azure Application Gateway + Azure API Management). Services never hold Azure OpenAI API keys directly.
+
+```mermaid
+flowchart LR
+    subgraph AKS["AKS Cluster (e.g. cft-demo / cft-aat / cft-prod)"]
+        Pod["et-cos (Spring Boot)"]
+        CSI["Key Vault CSI Driver<br/>/mnt/secrets/sps-ai-kv-stg/"]
+        MI["Workload Identity<br/>(e.g. et-demo-mi / et-aat-mi)"]
+        Pod --> CSI
+        Pod --> MI
+    end
+
+    Entra["Microsoft Entra ID<br/>(v2 Bearer Token)"]
+    KV["Shared AI Key Vault<br/>(sps-ai-kv-stg / sps-ai-kv-prod)"]
+    DNS["Azure Private DNS<br/>(staging.platform.hmcts.net)"]
+
+    subgraph AIGW["HMCTS AI Gateway (sps-ai)"]
+        AppGW["Private App Gateway"]
+        APIM["Azure APIM<br/>JWT + Sub Key + Quotas +<br/>Content Safety (Layer 1)"]
+        AppGW --> APIM
+    end
+
+    subgraph OpenAI["Azure OpenAI Backend"]
+        Shared["Shared Foundry<br/>(destination: shared)"]
+        BYO["Team BYO OpenAI<br/>(destination: byo)<br/>RAI Policy (Layer 2)"]
+    end
+
+    MI -->|"api://<client-id>/.default"| Entra
+    CSI -->|"RBAC: Key Vault Secrets User"| KV
+    Pod -.->|"Resolve private FQDN"| DNS
+    Pod -->|"HTTPS + Bearer JWT +<br/>Ocp-Apim-Subscription-Key"| AppGW
+    APIM -->|"APIM Managed Identity<br/>(Cognitive Services User)"| Shared
+    APIM -->|"Private Endpoint +<br/>APIM Managed Identity"| BYO
+```
+
+### Example Asynchronous Flow (ET1 AI Vetting)
+
+```mermaid
+sequenceDiagram
+    participant CCD as CCD / ExUI
+    participant Pod as et-cos (Tomcat HTTP Thread)
+    participant Pool as aiVettingTaskExecutor (Bounded Pool)
+    participant Entra as Microsoft Entra ID
+    participant APIM as HMCTS AI Gateway (APIM)
+    participant AOAI as BYO Azure OpenAI
+
+    CCD->>Pod: Case submission callback
+    Pod->>Pool: CompletableFuture.runAsync (non-blocking)
+    Pod-->>CCD: 200 OK (immediate response)
+    Pool->>Entra: Acquire Entra v2 token (DefaultAzureCredential)
+    Entra-->>Pool: Bearer JWT (aud = gateway client ID)
+    Pool->>APIM: POST /ai/platform/v1/chat/completions<br/>(Bearer JWT + Ocp-Apim-Subscription-Key)
+    APIM->>APIM: Validate JWT oid/groups, subscription key, RPM/TPM quotas
+    APIM->>AOAI: Forward via Private Endpoint (APIM Managed Identity)
+    AOAI-->>APIM: Structured JSON completion
+    APIM-->>Pool: 200 OK + JSON response
+    Pool->>CCD: System-account update (startEvent + submitEvent)
+```
+
+---
+
+## 2. Authentication & Secret Management
+
+Every request to the AI Gateway requires **two credentials**:
+
+1. **Entra ID Bearer Token (`Authorization: Bearer <jwt>`)**
+   - Acquired at runtime using `DefaultAzureCredentialBuilder().build()` (`azure-identity`) with scope `api://<AI_GATEWAY_CLIENT_ID>/.default` (see [`AiGatewayClient.java`](../src/main/java/uk/gov/hmcts/ethos/replacement/docmosis/service/ai/AiGatewayClient.java)).
+   - In AKS, `DefaultAzureCredential` authenticates automatically via **Azure Workload Identity** (e.g. `et-demo-mi`, `et-aat-mi`).
+   - APIM validates the token's `aud` (the gateway app registration client ID configured via `AI_GATEWAY_CLIENT_ID`) and checks that the caller's `oid` (or `groups` claim) is listed under `accessType.service-principal.ids` in `hmcts/platform-ai-gateway-infra` (`environments/<env>/ai-gateway-onboarding.yaml`).
+
+2. **APIM Subscription Key (`Ocp-Apim-Subscription-Key`)**
+   - Created automatically by `hmcts/platform-ai-gateway-infra` in the shared AI Key Vault (`sps-ai-kv-stg` for non-prod, `sps-ai-kv-prod` for prod) as `apim-subscription-<app>-<service>`.
+   - Onboarding grants each listed Managed Identity **Key Vault Secrets User** RBAC on that secret.
+
+### Mounting the Secret in AKS + Spring Boot
+
+The HMCTS `java` Helm chart mounts Key Vault secrets as **CSI volume files** rather than container environment variables, so two pieces of configuration are required:
+
+1. **Flux HelmRelease (`hmcts/cnp-flux-config`)** — mount the shared vault with `excludeEnvironmentSuffix: true` so Helm does not append `-demo`/`-aat` to `sps-ai-kv-stg`:
+   ```yaml
+   keyVaults:
+     sps-ai-kv-stg:
+       excludeEnvironmentSuffix: true
+       secrets:
+         - name: apim-subscription-et-cos-et1-vetting-eu
+           alias: AI_GATEWAY_SUBSCRIPTION_KEY
+   ```
+   This mounts the secret file at `/mnt/secrets/sps-ai-kv-stg/AI_GATEWAY_SUBSCRIPTION_KEY`.
+
+2. **Spring Boot `spring.config.import` ([`application.yaml`](../src/main/resources/application.yaml))** — import the mounted configtree directories:
+   ```yaml
+   spring:
+     config:
+       import: optional:configtree:/mnt/secrets/et-cos/,optional:configtree:/mnt/secrets/et/,optional:configtree:/mnt/secrets/sps-ai-kv-stg/,optional:configtree:/mnt/secrets/sps-ai-kv-prod/
+   ```
+   Using `optional:configtree:` ensures environments where those vaults are not mounted (local CFTLib, preview, etc.) start up cleanly.
+
+> **Gotcha:** If `/mnt/secrets/sps-ai-kv-stg/` is omitted from `spring.config.import`, the pod will still reach `1/1 Running` (because the CSI volume mounts cleanly), but `${AI_GATEWAY_SUBSCRIPTION_KEY:}` will resolve to an empty string.
+
+---
+
+## 3. Shared vs BYO Backends & Two-Layer Content Filtering
+
+Services onboarded to the AI Gateway specify either `destination.type: shared` or `destination.type: byo` in `ai-gateway-onboarding.yaml`:
+
+| Aspect | Shared Foundry (`destination.type: shared`) | Bring Your Own (`destination.type: byo`) |
+| :--- | :--- | :--- |
+| **Azure OpenAI Resource** | Managed centrally in `platform-ai-gateway-infra` | Owned by the team (e.g. `hmcts/et-shared-infrastructure`, `openai.tf`) |
+| **Model / Region / TPM** | Restricted to centrally deployed models | Team chooses models, TPM capacity, and region |
+| **APIM → OpenAI Auth** | Managed centrally | Team grants APIM's Managed Identity `Cognitive Services User`; gateway manages the Private Endpoint |
+| **Layer 1: APIM Content Safety** | Controlled by `chatContentSafety` in `ai-gateway-onboarding.yaml` | Controlled by `chatContentSafety` in `ai-gateway-onboarding.yaml` |
+| **Layer 2: Azure OpenAI RAI Policy** | When `chatContentSafety.enabled: false`, APIM injects `x-policy-id` to select the shared Foundry's relaxed RAI policy | APIM strips `x-policy-id` and does **not** re-add it; team **must** attach a custom `azurerm_cognitive_account_rai_policy` to their own deployment |
+
+### Example: Why Both Layers Are Required for ET1 Claims
+
+Employment Tribunal claims legitimately contain allegations of harassment, discrimination, violence, or self-harm, which Azure OpenAI's default `Microsoft.DefaultV2` filter blocks:
+
+1. **Layer 1 (APIM)**: Set `chatContentSafety: enabled: false` in `hmcts/platform-ai-gateway-infra` (`environments/stg/ai-gateway-onboarding.yaml`).
+2. **Layer 2 (BYO Azure OpenAI)**: Create an `azurerm_cognitive_account_rai_policy` (`base_policy_name = "Microsoft.DefaultV2"`, `mode = "Asynchronous_filter"`) in `hmcts/et-shared-infrastructure` (`openai.tf`) disabling `Hate`, `Sexual`, `Violence`, and `Selfharm` while keeping `Jailbreak` (Prompt) and `Protected Material Text` (Completion) enabled and blocking, and bind `rai_policy_name` on the deployment.
+   - *HMCTS Jenkins Terraform whitelist*: `azurerm_cognitive_account_rai_policy` must be whitelisted for the infrastructure repo in `hmcts/cnp-jenkins-config` (`terraform-infra-approvals/<repo>.json`).
+
+---
+
+## 4. Application Implementation
+
+The AI integration in `et-ccd-callbacks` is structured into reusable components under `config/ai/` and `service/ai/`:
+
+### 4.1 Configuration (`AiGatewayProperties`)
+[`AiGatewayProperties.java`](../src/main/java/uk/gov/hmcts/ethos/replacement/docmosis/config/ai/AiGatewayProperties.java) binds `ai.gateway.*` from [`application.yaml`](../src/main/resources/application.yaml):
+
+| Property | Default | Purpose |
+| :--- | :--- | :--- |
+| `enabled` | `false` | Master kill-switch (paired with LaunchDarkly feature flags for gradual rollout) |
+| `baseUrl` / `apiVersion` / `model` | `2024-10-21` / `gpt-6.2-sol` | Gateway URL, API version, and target model deployment |
+| `connectTimeoutMs` / `readTimeoutMs` | `10,000` / `90,000` | HTTP timeouts for LLM completions |
+| `maxRetries` | `2` | Retries on `429` (rate limit) and `5xx` with linear backoff (`1s`, `2s`) |
+| `maxAttachmentCount` / `maxAttachmentBytes` / `maxTotalAttachmentBytes` | `10` / `15 MB` / `25 MB` | Hard caps protecting pod heap and token budgets |
+| `maxExtractedCharsPerDocument` | `60,000` | Caps extracted text per document |
+| `executorCorePoolSize` / `executorMaxPoolSize` / `executorQueueCapacity` / `executorShutdownWaitSeconds` | `4` / `4` / `50` / `30` | Bounds background concurrency, queue depth, and graceful shutdown |
+
+### 4.2 Gateway HTTP Client (`AiGatewayClient`)
+[`AiGatewayClient.java`](../src/main/java/uk/gov/hmcts/ethos/replacement/docmosis/service/ai/AiGatewayClient.java):
+- Acquires and caches Entra ID v2 tokens via `DefaultAzureCredential`.
+- Sends Chat Completions requests with a static `system` prompt first (enabling Azure OpenAI prompt prefix caching) and `response_format: { "type": "json_object" }` for structured JSON output.
+- Retries transient `429` and `5xx` responses; fails open (logs and returns `null`) on permanent errors so core case-management flows are never blocked.
+
+### 4.3 Multi-Format Document Extraction (`AiAttachmentExtractor`)
+[`AiAttachmentExtractor.java`](../src/main/java/uk/gov/hmcts/ethos/replacement/docmosis/service/ai/AiAttachmentExtractor.java) converts uploaded documents into LLM content parts with strict memory caps:
+- **PDFs**: Extracts AcroForm fields and text via Apache PDFBox; falls back to `100 DPI` page rasterisation capped at **8 pages** and **1.5 MB** total image bytes for scanned PDFs.
+- **Office & text formats**: Extracts text from `.docx`, `.xlsx`, `.pptx`, legacy `.doc`/`.xls`/`.ppt`, `.rtf`, `.csv`, and `.txt` (truncated at `maxExtractedCharsPerDocument`).
+- **Images**: Sends PNG/JPEG/WebP/GIF directly as base64 `image_url` parts and converts BMP/TIFF to PNG.
+
+### 4.4 Bounded Asynchronous Threading (`AiVettingExecutorConfig`)
+LLM calls are high-latency blocking I/O. Running them on Tomcat request threads or Spring Boot's shared `applicationTaskExecutor` (which has an unbounded queue and is shared with other async services such as `AcasCaseService`) risks thread starvation and unbounded heap growth.
+
+[`AiVettingExecutorConfig.java`](../src/main/java/uk/gov/hmcts/ethos/replacement/docmosis/config/ai/AiVettingExecutorConfig.java) defines a dedicated **`aiVettingTaskExecutor`**:
+- **Bounded pool & queue**: `4` worker threads (`ai-vetting-*`) and a bounded queue of `50` tasks per pod.
+- **Non-blocking backpressure (`AbortPolicy`)**: Never uses `CallerRunsPolicy` (which would push slow LLM calls onto Tomcat HTTP threads). Instead, [`Et1AiVettingService.java`](../src/main/java/uk/gov/hmcts/ethos/replacement/docmosis/service/ai/Et1AiVettingService.java) catches `RejectedExecutionException`, cleans up `inFlightAutoVets`, increments `et.ai.vetting.executor.rejected`, and logs a warning.
+- **Graceful shutdown**: `waitForTasksToCompleteOnShutdown = true` with a `30s` await window.
+- **Cross-pod caching (ET1 Vetting example)**: Background results are persisted in PostgreSQL (`ai_vetting_pending_result`, 10-minute TTL) so any replica handling a subsequent CCD callback can consume the pre-computed result.
+
+---
+
+## 5. Observability & Production Monitoring
+
+Low-cardinality, PII-free **Micrometer** metrics (`MeterRegistry`) are emitted automatically to **Azure Application Insights** (`customMetrics`) and **Dynatrace** (`dynatrace-operator`), and are also queryable on the internal Actuator endpoint at `/metrics` (for example `/metrics/et.ai.vetting.executor.queued` or `/metrics/et.ai.gateway.request.duration`):
+
+| Metric | Type | Tags | Purpose |
+| :--- | :--- | :--- | :--- |
+| `et.ai.vetting.executor.active` | Gauge | — | Active AI worker threads |
+| `et.ai.vetting.executor.pool.size` | Gauge | — | Current executor pool size |
+| `et.ai.vetting.executor.queued` | Gauge | — | Queued tasks waiting for a worker |
+| `et.ai.vetting.executor.queue.capacity` | Gauge | — | Configured max queue depth |
+| `et.ai.vetting.executor.rejected` | Counter | — | Tasks dropped due to full queue (alert if `> 0`) |
+| `et.ai.vetting.runs` | Counter | `outcome` (`success`/`empty`/`error`) | End-to-end background job outcomes |
+| `et.ai.vetting.duration` | Timer | `outcome` | End-to-end background vetting + CCD submission latency |
+| `et.ai.gateway.request.duration` | Timer | `model`, `outcome` | AI Gateway HTTP latency (including retries) |
+| `et.ai.gateway.retries` | Counter | `model`, `reason` (`429`/`5xx`) | Rate-limit (`429`) and upstream `5xx` retry volume |
+
+### Example App Insights KQL Queries
+
+```kusto
+// Executor saturation, retries, and latency
+customMetrics
+| where name startswith "et.ai."
+| summarize avg(value), max(value), sum(valueCount) by name, tostring(customDimensions), bin(timestamp, 1m)
+| order by timestamp desc
+```
+
+```kusto
+// Structured timing and queue-rejection logs (PII-free: caseId & durationMs only)
+traces
+| where message has_any (
+    "AI Gateway call succeeded",
+    "AI vetting executor queue is full",
+    "Successfully triggered and submitted ET1 Vetting",
+    "Failed to automatically trigger ET1 Vetting"
+  )
+| project timestamp, severityLevel, message
+| order by timestamp desc
+```

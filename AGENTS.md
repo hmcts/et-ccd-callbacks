@@ -163,7 +163,7 @@ et-ccd-callbacks/
 ├── et-shared-test-library/                   # Reusable Playwright page objects, fixtures, and API factories
 ├── config/                                   # checkstyle/checkstyle.xml, pmd/ruleset*.xml, owasp/suppressions.xml
 ├── bin/                                      # Local CFTLib, DB, WA, preview, and standalone task shell scripts
-└── docs/                                     # Local CFTLib, Work Allocation, Docmosis, and Preview setup guides
+└── docs/                                     # Local CFTLib, Work Allocation, Docmosis, Preview, and AI Gateway guides
 ```
 
 > **Note on `syaapi`**: [`src/main/java/uk/gov/hmcts/reform/et/syaapi/`](src/main/java/uk/gov/hmcts/reform/et/syaapi/) is the live Citizen (`SYA`) and Respondent (`SYR`) portal API. The standalone `et-sya-api` repository is archived—never use it as a reference.
@@ -195,6 +195,7 @@ et-ccd-callbacks/
   - Never log case PII (party names, addresses, emails, phone numbers, document contents) or bearer tokens; log the `ethosCaseReference` or CCD `caseId` only.
   - Never return stack traces or raw case data in CCD `errors` or `warnings` collections; return clear user-facing validation messages.
 - **Feature Flags**: When gating behaviour behind `FeatureToggleService` (LaunchDarkly), write unit tests covering **both** flag-on and flag-off paths.
+- **HMCTS AI Gateway**: See [`docs/ai-gateway.md`](docs/ai-gateway.md) before modifying AI Gateway clients, Key Vault configtree imports, bounded async executors (`aiVettingTaskExecutor`), or Micrometer AI metrics.
 - **Cross-Jurisdiction CCD JSON Parity & Apostrophes**:
   - When a field, event, or label applies to both **England & Wales** and **Scotland** (or **Admin**), update all applicable jurisdiction JSON trees under `ccd-definitions/jurisdictions/{admin,england-wales,scotland}/json/`.
   - Copy display text and fixed-list labels character-for-character across jurisdictions: ASCII apostrophe `'` (`U+0027`) and typographic apostrophe `’` (`U+2019`) are distinct characters and cause subtle UI/test mismatches if mixed.

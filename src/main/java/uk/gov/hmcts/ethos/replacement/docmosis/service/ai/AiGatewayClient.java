@@ -6,6 +6,8 @@ import com.azure.core.credential.TokenRequestContext;
 import com.azure.identity.DefaultAzureCredentialBuilder;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,6 +28,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 @Slf4j
 @Component
@@ -42,20 +45,22 @@ public class AiGatewayClient {
     private final RestTemplate restTemplate;
     private final ObjectMapper objectMapper;
     private final TokenCredential tokenCredential;
+    private final MeterRegistry meterRegistry;
 
     @Autowired
     public AiGatewayClient(AiGatewayProperties properties,
                            AiAttachmentExtractor attachmentExtractor,
-                           ObjectMapper objectMapper) {
+                           ObjectMapper objectMapper,
+                           @Autowired(required = false) MeterRegistry meterRegistry) {
         this(properties, attachmentExtractor, buildRestTemplate(properties), objectMapper,
-                new DefaultAzureCredentialBuilder().build());
+                new DefaultAzureCredentialBuilder().build(), meterRegistry);
     }
 
     AiGatewayClient(AiGatewayProperties properties,
                     RestTemplate restTemplate,
                     ObjectMapper objectMapper,
                     TokenCredential tokenCredential) {
-        this(properties, new AiAttachmentExtractor(properties), restTemplate, objectMapper, tokenCredential);
+        this(properties, new AiAttachmentExtractor(properties), restTemplate, objectMapper, tokenCredential, null);
     }
 
     AiGatewayClient(AiGatewayProperties properties,
@@ -63,11 +68,21 @@ public class AiGatewayClient {
                     RestTemplate restTemplate,
                     ObjectMapper objectMapper,
                     TokenCredential tokenCredential) {
+        this(properties, attachmentExtractor, restTemplate, objectMapper, tokenCredential, null);
+    }
+
+    AiGatewayClient(AiGatewayProperties properties,
+                    AiAttachmentExtractor attachmentExtractor,
+                    RestTemplate restTemplate,
+                    ObjectMapper objectMapper,
+                    TokenCredential tokenCredential,
+                    MeterRegistry meterRegistry) {
         this.properties = properties;
         this.attachmentExtractor = attachmentExtractor;
         this.restTemplate = restTemplate;
         this.objectMapper = objectMapper;
         this.tokenCredential = tokenCredential;
+        this.meterRegistry = meterRegistry;
     }
 
     /**
@@ -145,24 +160,79 @@ public class AiGatewayClient {
 
     private String executeWithRetry(String url, HttpEntity<Map<String, Object>> entity) {
         int maxAttempts = Math.max(1, properties.getMaxRetries() + 1);
-        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
-            try {
-                ResponseEntity<String> response = restTemplate.exchange(url, HttpMethod.POST, entity, String.class);
-                if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
-                    return extractTextFromResponse(response.getBody());
-                }
-                log.error("AI Gateway returned non-success response: status={}", response.getStatusCode());
-                return null;
-            } catch (HttpClientErrorException.TooManyRequests | HttpServerErrorException ex) {
-                if (attempt == maxAttempts) {
-                    log.error("AI Gateway request failed after {} attempts: {}", attempt, ex.getMessage());
+        long startNanos = System.nanoTime();
+        String outcome = "error";
+        try {
+            for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+                try {
+                    ResponseEntity<String> response = restTemplate.exchange(url, HttpMethod.POST, entity, String.class);
+                    if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
+                        outcome = "success";
+                        long durationMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos);
+                        log.info("AI Gateway call succeeded (model={}, attempt={}/{}, durationMs={})",
+                                properties.getModel(), attempt, maxAttempts, durationMs);
+                        return extractTextFromResponse(response.getBody());
+                    }
+                    outcome = "non_2xx";
+                    log.error("AI Gateway returned non-success response: status={}", response.getStatusCode());
                     return null;
+                } catch (HttpClientErrorException.TooManyRequests ex) {
+                    outcome = "rate_limited";
+                    if (!shouldRetryTransientError(attempt, maxAttempts, outcome, "429", ex)) {
+                        return null;
+                    }
+                } catch (HttpServerErrorException ex) {
+                    outcome = "server_error";
+                    if (!shouldRetryTransientError(attempt, maxAttempts, outcome, "5xx", ex)) {
+                        return null;
+                    }
+                } catch (HttpClientErrorException ex) {
+                    outcome = "client_error";
+                    throw ex;
                 }
-                log.warn("AI Gateway transient error (attempt {}/{}): {}", attempt, maxAttempts, ex.getMessage());
-                sleepBackoff(attempt);
             }
+            return null;
+        } finally {
+            recordRequestMetric(outcome, System.nanoTime() - startNanos);
         }
-        return null;
+    }
+
+    private boolean shouldRetryTransientError(int attempt,
+                                              int maxAttempts,
+                                              String outcome,
+                                              String retryReason,
+                                              Exception ex) {
+        if (attempt == maxAttempts) {
+            log.error("AI Gateway request failed after {} attempts (outcome={}): {}",
+                    attempt, outcome, ex.getMessage());
+            return false;
+        }
+        recordRetryMetric(retryReason);
+        log.warn("AI Gateway transient error (attempt {}/{}, outcome={}): {}",
+                attempt, maxAttempts, outcome, ex.getMessage());
+        sleepBackoff(attempt);
+        return true;
+    }
+
+    private void recordRequestMetric(String outcome, long durationNanos) {
+        if (meterRegistry == null) {
+            return;
+        }
+        String model = StringUtils.defaultIfBlank(properties.getModel(), "unknown");
+        Timer.builder("et.ai.gateway.request.duration")
+                .description("Duration of HMCTS AI Gateway Chat Completions requests")
+                .tag("model", model)
+                .tag("outcome", outcome)
+                .register(meterRegistry)
+                .record(durationNanos, TimeUnit.NANOSECONDS);
+    }
+
+    private void recordRetryMetric(String reason) {
+        if (meterRegistry == null) {
+            return;
+        }
+        String model = StringUtils.defaultIfBlank(properties.getModel(), "unknown");
+        meterRegistry.counter("et.ai.gateway.retries", "model", model, "reason", reason).increment();
     }
 
     private void sleepBackoff(int attempt) {

@@ -23,4 +23,8 @@ public class AiGatewayProperties {
     private long maxTotalAttachmentBytes = 25L * 1024 * 1024;
     private int maxAttachmentCount = 10;
     private int maxExtractedCharsPerDocument = 60_000;
+    private int executorCorePoolSize = 4;
+    private int executorMaxPoolSize = 4;
+    private int executorQueueCapacity = 50;
+    private int executorShutdownWaitSeconds = 30;
 }

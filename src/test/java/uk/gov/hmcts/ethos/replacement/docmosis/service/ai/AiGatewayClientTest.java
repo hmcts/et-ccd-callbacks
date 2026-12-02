@@ -5,6 +5,7 @@ import com.azure.core.credential.TokenCredential;
 import com.azure.core.credential.TokenRequestContext;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
@@ -481,5 +482,32 @@ class AiGatewayClientTest {
             ImageIO.write(image, "bmp", out);
             return out.toByteArray();
         }
+    }
+
+    @Test
+    void generateContent_recordsRetryAndDurationMetricsOnRateLimitThenSuccess() {
+        SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
+        AiGatewayClient clientWithMetrics = new AiGatewayClient(
+                properties,
+                new AiAttachmentExtractor(properties),
+                restTemplate,
+                objectMapper,
+                tokenCredential,
+                meterRegistry
+        );
+
+        String responseBody = "{\"choices\":[{\"message\":{\"content\":\"{\\\"ok\\\":true}\"}}]}";
+        when(restTemplate.exchange(eq(EXPECTED_URL), eq(HttpMethod.POST), any(HttpEntity.class), eq(String.class)))
+                .thenThrow(HttpClientErrorException.create(
+                        HttpStatus.TOO_MANY_REQUESTS, "Too Many Requests", HttpHeaders.EMPTY, null, null))
+                .thenReturn(ResponseEntity.ok(responseBody));
+
+        String result = clientWithMetrics.generateContent("system", "prompt", List.of());
+
+        assertThat(result).isEqualTo("{\"ok\":true}");
+        assertThat(meterRegistry.counter("et.ai.gateway.retries", "model", "gpt-4.1-mini", "reason", "429").count())
+                .isEqualTo(1.0);
+        assertThat(meterRegistry.timer("et.ai.gateway.request.duration", "model", "gpt-4.1-mini", "outcome", "success")
+                .count()).isEqualTo(1L);
     }
 }

@@ -3,6 +3,8 @@ package uk.gov.hmcts.ethos.replacement.docmosis.service.ai;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -30,6 +32,7 @@ import uk.gov.hmcts.et.common.model.ccd.types.DocumentType;
 import uk.gov.hmcts.et.common.model.ccd.types.RespondentSumType;
 import uk.gov.hmcts.et.common.model.ccd.types.VettingJurisdictionCodesType;
 import uk.gov.hmcts.ethos.replacement.docmosis.config.ai.AiGatewayProperties;
+import uk.gov.hmcts.ethos.replacement.docmosis.config.ai.AiVettingExecutorConfig;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.AiDocumentAttachment;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.AiVettingPendingResult;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.Et1AiVettingResult;
@@ -55,6 +58,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ForkJoinPool;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeUnit;
 
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.EMPLOYMENT;
 import static uk.gov.hmcts.ecm.common.model.helper.DocumentConstants.ACAS_CERTIFICATE;
@@ -103,6 +108,7 @@ public class Et1AiVettingService {
     private final TaskExecutor taskExecutor;
     private final AiVettingPendingResultRepository pendingResultRepository;
     private final FeatureToggleService featureToggleService;
+    private final MeterRegistry meterRegistry;
     private final Set<String> inFlightAutoVets = ConcurrentHashMap.newKeySet();
     private final ConcurrentMap<String, Et1AiVettingResult> pendingAutoVetResults = new ConcurrentHashMap<>();
 
@@ -144,6 +150,23 @@ public class Et1AiVettingService {
                 ccdClient, adminUserService, jpaVenueService, taskExecutor, pendingResultRepository, null);
     }
 
+    public Et1AiVettingService(
+            AiGatewayProperties aiGatewayProperties,
+            AiGatewayClient aiGatewayClient,
+            Et1VettingPromptBuilder promptBuilder,
+            Et1DocumentReaderService documentReaderService,
+            ObjectMapper objectMapper,
+            CcdClient ccdClient,
+            AdminUserService adminUserService,
+            JpaVenueService jpaVenueService,
+            TaskExecutor taskExecutor,
+            AiVettingPendingResultRepository pendingResultRepository,
+            FeatureToggleService featureToggleService) {
+        this(aiGatewayProperties, aiGatewayClient, promptBuilder, documentReaderService, objectMapper,
+                ccdClient, adminUserService, jpaVenueService, taskExecutor, pendingResultRepository,
+                featureToggleService, null);
+    }
+
     @Autowired
     public Et1AiVettingService(
             AiGatewayProperties aiGatewayProperties,
@@ -154,9 +177,11 @@ public class Et1AiVettingService {
             @Autowired(required = false) CcdClient ccdClient,
             @Autowired(required = false) AdminUserService adminUserService,
             @Autowired(required = false) JpaVenueService jpaVenueService,
-            @Autowired(required = false) @Qualifier("applicationTaskExecutor") TaskExecutor taskExecutor,
+            @Autowired(required = false) @Qualifier(AiVettingExecutorConfig.AI_VETTING_TASK_EXECUTOR)
+            TaskExecutor taskExecutor,
             @Autowired(required = false) AiVettingPendingResultRepository pendingResultRepository,
-            @Autowired(required = false) FeatureToggleService featureToggleService) {
+            @Autowired(required = false) FeatureToggleService featureToggleService,
+            @Autowired(required = false) MeterRegistry meterRegistry) {
         this.aiGatewayProperties = aiGatewayProperties;
         this.aiGatewayClient = aiGatewayClient;
         this.promptBuilder = promptBuilder;
@@ -168,6 +193,7 @@ public class Et1AiVettingService {
         this.taskExecutor = taskExecutor;
         this.pendingResultRepository = pendingResultRepository;
         this.featureToggleService = featureToggleService;
+        this.meterRegistry = meterRegistry;
     }
 
     /**
@@ -206,8 +232,17 @@ public class Et1AiVettingService {
         Executor executor = taskExecutor != null ? taskExecutor : ForkJoinPool.commonPool();
 
         log.info("Scheduling background automated AI ET1 vetting for case {}", caseId);
-        CompletableFuture.runAsync(() -> autoVetAndSubmitCase(caseDetails, resolvedToken), executor)
-                .whenComplete((res, ex) -> inFlightAutoVets.remove(caseId));
+        try {
+            CompletableFuture.runAsync(() -> autoVetAndSubmitCase(caseDetails, resolvedToken), executor)
+                    .whenComplete((res, ex) -> inFlightAutoVets.remove(caseId));
+        } catch (RejectedExecutionException ex) {
+            inFlightAutoVets.remove(caseId);
+            if (meterRegistry != null) {
+                meterRegistry.counter("et.ai.vetting.executor.rejected").increment();
+            }
+            log.warn("AI vetting executor queue is full; rejecting background vetting for case {}: {}",
+                    caseId, ex.getMessage());
+        }
     }
 
     /**
@@ -267,12 +302,15 @@ public class Et1AiVettingService {
             return;
         }
 
+        long startNanos = System.nanoTime();
+        String outcome = "error";
         try {
             String adminToken = adminUserService.getAdminUserToken();
             String docToken = StringUtils.isNotBlank(submissionUserToken) ? submissionUserToken : adminToken;
 
             Optional<Et1AiVettingResult> maybeResult = runAiVetting(submittedCaseDetails, docToken);
             if (maybeResult.isEmpty()) {
+                outcome = "empty";
                 log.warn("AI vetting produced no result for case {}; skipping automatic ET1 vetting submission.",
                         caseId);
                 return;
@@ -305,14 +343,32 @@ public class Et1AiVettingService {
                         .eventDescription("ET1 vetting triggered and submitted automatically using system account")
                         .build();
                 ccdClient.submitEventForCase(submitParams);
-                log.info("Successfully triggered and submitted ET1 Vetting event via system account for case {}",
-                        caseId);
+                outcome = "success";
+                long durationMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos);
+                log.info("Successfully triggered and submitted ET1 Vetting event via system account for case {} "
+                        + "in {} ms", caseId, durationMs);
             } finally {
                 clearPendingAutoVetResult(caseId);
             }
         } catch (Exception ex) {
-            log.error("Failed to automatically trigger ET1 Vetting for case {}: {}", caseId, ex.getMessage(), ex);
+            long durationMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos);
+            log.error("Failed to automatically trigger ET1 Vetting for case {} after {} ms: {}",
+                    caseId, durationMs, ex.getMessage(), ex);
+        } finally {
+            recordAutoVetMetrics(outcome, System.nanoTime() - startNanos);
         }
+    }
+
+    private void recordAutoVetMetrics(String outcome, long durationNanos) {
+        if (meterRegistry == null) {
+            return;
+        }
+        meterRegistry.counter("et.ai.vetting.runs", "outcome", outcome).increment();
+        Timer.builder("et.ai.vetting.duration")
+                .description("End-to-end duration of background AI ET1 vetting and CCD submission")
+                .tag("outcome", outcome)
+                .register(meterRegistry)
+                .record(durationNanos, TimeUnit.NANOSECONDS);
     }
 
     private void savePendingAutoVetResult(String caseId, Et1AiVettingResult result) {

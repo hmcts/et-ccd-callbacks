@@ -1,6 +1,7 @@
 package uk.gov.hmcts.ethos.replacement.docmosis.service.ai;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -8,6 +9,8 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.core.task.SyncTaskExecutor;
+import org.springframework.core.task.TaskExecutor;
+import org.springframework.core.task.TaskRejectedException;
 import uk.gov.hmcts.ecm.common.client.CcdClient;
 import uk.gov.hmcts.ecm.common.client.CcdSubmitEventParams;
 import uk.gov.hmcts.ecm.common.model.helper.TribunalOffice;
@@ -539,5 +542,98 @@ class Et1AiVettingServiceTest {
         assertThat(data.getEt1HearingVenues().getValue().getCode()).isEqualTo("LEEDS_ET");
         assertThat(data.getEt1VettingAcasCertGeneralNote())
                 .contains("No ACAS Certificate document is attached");
+    }
+
+    @Test
+    void vetClaimInBackground_whenExecutorRejects_cleansUpInFlightAndRecordsMetric() {
+        AiGatewayProperties properties = new AiGatewayProperties();
+        properties.setEnabled(true);
+        properties.setSubscriptionKey("test-key");
+
+        SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
+        TaskExecutor rejectingExecutor = task -> {
+            throw new TaskRejectedException("Queue full");
+        };
+
+        Et1AiVettingService serviceWithMetrics = new Et1AiVettingService(
+                properties,
+                aiGatewayClient,
+                new Et1VettingPromptBuilder(),
+                documentReaderService,
+                objectMapper,
+                ccdClient,
+                adminUserService,
+                jpaVenueService,
+                rejectingExecutor,
+                pendingResultRepository,
+                featureToggleService,
+                meterRegistry
+        );
+
+        CaseDetails submittedCase = CaseDataBuilder.builder()
+                .withEthosCaseReference("6000011/2026")
+                .withManagingOffice("Leeds")
+                .buildAsCaseDetails(ENGLANDWALES_CASE_TYPE_ID);
+        submittedCase.setCaseId(CASE_ID);
+
+        serviceWithMetrics.vetClaimInBackground(submittedCase, ADMIN_TOKEN);
+        serviceWithMetrics.vetClaimInBackground(submittedCase, ADMIN_TOKEN);
+
+        assertThat(meterRegistry.counter("et.ai.vetting.executor.rejected").count()).isEqualTo(2.0);
+    }
+
+    @Test
+    void vetClaimInBackground_recordsDurationAndSuccessRunMetrics() throws Exception {
+        CaseDetails submittedCase = CaseDataBuilder.builder()
+                .withEthosCaseReference("6000012/2026")
+                .withManagingOffice("Leeds")
+                .buildAsCaseDetails(ENGLANDWALES_CASE_TYPE_ID);
+        submittedCase.setCaseId(CASE_ID);
+
+        String aiJson = """
+                {
+                  "canServeClaim": {"canServe": "Yes"},
+                  "confidence": "HIGH",
+                  "executiveSummaryMarkdown": "Summary"
+                }
+                """;
+        when(adminUserService.getAdminUserToken()).thenReturn(ADMIN_TOKEN);
+        when(documentReaderService.findClaimDocumentAttachments(any(CaseData.class), anyString()))
+                .thenReturn(List.of());
+        when(aiGatewayClient.generateContent(anyString(), anyString(), anyList())).thenReturn(aiJson);
+
+        CaseDetails eventCaseDetails = CaseDataBuilder.builder()
+                .withEthosCaseReference("6000012/2026")
+                .withManagingOffice("Leeds")
+                .buildAsCaseDetails(ENGLANDWALES_CASE_TYPE_ID);
+        eventCaseDetails.setCaseId(CASE_ID);
+        CCDRequest startedRequest = new CCDRequest();
+        startedRequest.setCaseDetails(eventCaseDetails);
+        when(ccdClient.startEventForCase(ADMIN_TOKEN, ENGLANDWALES_CASE_TYPE_ID, "EMPLOYMENT", CASE_ID, "et1Vetting"))
+                .thenReturn(startedRequest);
+
+        AiGatewayProperties properties = new AiGatewayProperties();
+        properties.setEnabled(true);
+        properties.setSubscriptionKey("test-key");
+        SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
+        Et1AiVettingService serviceWithMetrics = new Et1AiVettingService(
+                properties,
+                aiGatewayClient,
+                new Et1VettingPromptBuilder(),
+                documentReaderService,
+                objectMapper,
+                ccdClient,
+                adminUserService,
+                jpaVenueService,
+                new SyncTaskExecutor(),
+                pendingResultRepository,
+                featureToggleService,
+                meterRegistry
+        );
+
+        serviceWithMetrics.vetClaimInBackground(submittedCase, ADMIN_TOKEN);
+
+        assertThat(meterRegistry.counter("et.ai.vetting.runs", "outcome", "success").count()).isEqualTo(1.0);
+        assertThat(meterRegistry.timer("et.ai.vetting.duration", "outcome", "success").count()).isEqualTo(1L);
     }
 }

@@ -14,6 +14,18 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class AiVettingExecutorConfigTest {
 
     @Test
+    void applicationTaskExecutor_configuresDefaultPool() {
+        AiVettingExecutorConfig config = new AiVettingExecutorConfig();
+        ThreadPoolTaskExecutor executor = config.applicationTaskExecutor();
+        try {
+            assertThat(executor.getCorePoolSize()).isEqualTo(8);
+            assertThat(executor.getThreadNamePrefix()).isEqualTo("task-");
+        } finally {
+            executor.shutdown();
+        }
+    }
+
+    @Test
     void aiVettingTaskExecutor_configuresBoundedPoolAndRegistersMetrics() {
         AiGatewayProperties properties = new AiGatewayProperties();
         properties.setExecutorCorePoolSize(2);

@@ -95,7 +95,7 @@ public final class PseHelper {
                 new String[] {"Name", sendNotificationType.getSendNotificationFullName()},
                 new String[] {"Who made the judgment?", sendNotificationType.getSendNotificationWhoMadeJudgement()},
                 new String[] {"Full name", sendNotificationType.getSendNotificationFullName2()},
-                new String[] {"Which notification is required?",
+                new String[] {"Group claims notification type",
                     sendNotificationType.getSendNotificationGroupClaims()},
                 new String[] {"Who made the order?", sendNotificationType.getSendNotificationGroupClaimsMadeBy()},
                 new String[] {"Full name", sendNotificationType.getSendNotificationFullName3()},

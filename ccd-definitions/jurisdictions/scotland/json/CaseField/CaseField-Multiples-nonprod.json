@@ -277,7 +277,7 @@
   {
     "CaseTypeID": "ET_Scotland_Multiple",
     "ID": "sendNotificationGroupClaims",
-    "Label": "Which notification is required?",
+    "Label": "Group claims notification type",
     "FieldType": "FixedRadioList",
     "FieldTypeParameter": "fl_sendNotificationGroupClaims",
     "SecurityClassification": "Public"
@@ -323,7 +323,7 @@
   {
     "CaseTypeID": "ET_Scotland",
     "ID": "sendNotificationGroupClaims",
-    "Label": "Which notification is required?",
+    "Label": "Group claims notification type",
     "FieldType": "FixedRadioList",
     "FieldTypeParameter": "fl_sendNotificationGroupClaims",
     "SecurityClassification": "Public"

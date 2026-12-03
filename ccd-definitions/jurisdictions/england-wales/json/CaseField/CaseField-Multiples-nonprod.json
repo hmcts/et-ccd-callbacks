@@ -286,7 +286,7 @@
   {
     "CaseTypeID": "ET_EnglandWales_Multiple",
     "ID": "sendNotificationGroupClaims",
-    "Label": "Which notification is required?",
+    "Label": "Group claims notification type",
     "FieldType": "FixedRadioList",
     "FieldTypeParameter": "fl_sendNotificationGroupClaims",
     "SecurityClassification": "Public",
@@ -335,7 +335,7 @@
   {
     "CaseTypeID": "ET_EnglandWales",
     "ID": "sendNotificationGroupClaims",
-    "Label": "Which notification is required?",
+    "Label": "Group claims notification type",
     "FieldType": "FixedRadioList",
     "FieldTypeParameter": "fl_sendNotificationGroupClaims",
     "SecurityClassification": "Public",

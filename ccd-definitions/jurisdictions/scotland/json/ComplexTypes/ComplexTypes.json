@@ -7955,7 +7955,7 @@
     "ID": "sendNotificationCollection",
     "ListElementCode": "sendNotificationGroupClaims",
     "FieldType": "Text",
-    "ElementLabel": "Which notification is required",
+    "ElementLabel": "Group claims notification type",
     "SecurityClassification": "Public",
     "DisplayOrder": 12
   },

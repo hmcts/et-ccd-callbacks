@@ -249,6 +249,7 @@ public class AiGatewayClient {
     private String extractTextFromResponse(String responseBody) {
         try {
             JsonNode rootNode = objectMapper.readTree(responseBody);
+            recordTokenUsageMetrics(rootNode.path("usage"));
             JsonNode choices = rootNode.path("choices");
             if (choices.isArray() && !choices.isEmpty()) {
                 JsonNode contentNode = choices.get(0).path("message").path("content");
@@ -261,6 +262,34 @@ public class AiGatewayClient {
         } catch (Exception ex) {
             log.error("Failed to parse AI Gateway response JSON: {}", ex.getMessage(), ex);
             return null;
+        }
+    }
+
+    private void recordTokenUsageMetrics(JsonNode usageNode) {
+        if (usageNode == null || usageNode.isMissingNode() || usageNode.isNull()) {
+            return;
+        }
+        long promptTokens = usageNode.path("prompt_tokens").asLong(0L);
+        long completionTokens = usageNode.path("completion_tokens").asLong(0L);
+        long cachedTokens = usageNode.path("prompt_tokens_details").path("cached_tokens").asLong(0L);
+        long reasoningTokens = usageNode.path("completion_tokens_details").path("reasoning_tokens").asLong(0L);
+        String model = StringUtils.defaultIfBlank(properties.getModel(), "unknown");
+
+        log.info("AI Gateway token usage (model={}, prompt={}, cached={}, completion={}, reasoning={})",
+                model, promptTokens, cachedTokens, completionTokens, reasoningTokens);
+
+        if (meterRegistry == null) {
+            return;
+        }
+        incrementTokenCounter(model, "prompt", promptTokens);
+        incrementTokenCounter(model, "completion", completionTokens);
+        incrementTokenCounter(model, "cached", cachedTokens);
+        incrementTokenCounter(model, "reasoning", reasoningTokens);
+    }
+
+    private void incrementTokenCounter(String model, String type, long tokens) {
+        if (tokens > 0) {
+            meterRegistry.counter("et.ai.gateway.tokens", "model", model, "type", type).increment(tokens);
         }
     }
 

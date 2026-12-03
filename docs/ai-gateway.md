@@ -49,22 +49,26 @@ flowchart LR
 sequenceDiagram
     participant CCD as CCD / ExUI
     participant Pod as et-cos (Tomcat HTTP Thread)
-    participant Pool as aiVettingTaskExecutor (Bounded Pool)
+    participant DB as PostgreSQL (ai_vetting_queue)
+    participant Pool as AiVettingQueueProcessor + aiVettingTaskExecutor
     participant Entra as Microsoft Entra ID
     participant APIM as HMCTS AI Gateway (APIM)
     participant AOAI as BYO Azure OpenAI
 
     CCD->>Pod: Case submission callback
-    Pod->>Pool: CompletableFuture.runAsync (non-blocking)
+    Pod->>DB: INSERT PENDING job (case_reference PK, zero PII)
     Pod-->>CCD: 200 OK (immediate response)
+    Pool->>DB: Poll claimable jobs & atomically lockJob (PROCESSING)
+    Pool->>CCD: Retrieve fresh CaseDetails (system account)
     Pool->>Entra: Acquire Entra v2 token (DefaultAzureCredential)
     Entra-->>Pool: Bearer JWT (aud = gateway client ID)
     Pool->>APIM: POST /ai/platform/v1/chat/completions<br/>(Bearer JWT + Ocp-Apim-Subscription-Key)
     APIM->>APIM: Validate JWT oid/groups, subscription key, RPM/TPM quotas
     APIM->>AOAI: Forward via Private Endpoint (APIM Managed Identity)
-    AOAI-->>APIM: Structured JSON completion
+    AOAI-->>APIM: Structured JSON completion + usage
     APIM-->>Pool: 200 OK + JSON response
     Pool->>CCD: System-account update (startEvent + submitEvent)
+    Pool->>DB: Mark job COMPLETED (or retry/FAILED)
 ```
 
 ---
@@ -142,11 +146,14 @@ The AI integration in `et-ccd-callbacks` is structured into reusable components 
 | :--- | :--- | :--- |
 | `enabled` | `false` | Master kill-switch (paired with LaunchDarkly feature flags for gradual rollout) |
 | `baseUrl` / `apiVersion` / `model` | `2024-10-21` / `gpt-6.2-sol` | Gateway URL, API version, and target model deployment |
+| `temperature` / `reasoningEffort` | unset | Optional sampling temperature or reasoning effort (`low`, `medium`, `high`, `minimal`) |
 | `connectTimeoutMs` / `readTimeoutMs` | `10,000` / `90,000` | HTTP timeouts for LLM completions |
 | `maxRetries` | `2` | Retries on `429` (rate limit) and `5xx` with linear backoff (`1s`, `2s`) |
 | `maxAttachmentCount` / `maxAttachmentBytes` / `maxTotalAttachmentBytes` | `10` / `15 MB` / `25 MB` | Hard caps protecting pod heap and token budgets |
 | `maxExtractedCharsPerDocument` | `60,000` | Caps extracted text per document |
-| `executorCorePoolSize` / `executorMaxPoolSize` / `executorQueueCapacity` / `executorShutdownWaitSeconds` | `4` / `4` / `50` / `30` | Bounds background concurrency, queue depth, and graceful shutdown |
+| `executorCorePoolSize` / `executorMaxPoolSize` / `executorQueueCapacity` / `executorShutdownWaitSeconds` | `4` / `4` / `50` / `30` | Bounds background worker concurrency, queue depth, and graceful shutdown |
+| `queueEnabled` / `queuePollIntervalMs` / `queueBatchSize` / `queueLockDurationMinutes` / `queueMaxRetries` | `true` / `5,000` / `4` / `5` / `3` | PostgreSQL queue polling, batch size, stale-lock recovery, and retry cap |
+| `queueRetentionDays` / `cleanupIntervalMs` | `7` / `3,600,000` | Retention window and hourly purge schedule for aged queue & expired cache rows |
 
 ### 4.2 Gateway HTTP Client (`AiGatewayClient`)
 [`AiGatewayClient.java`](../src/main/java/uk/gov/hmcts/ethos/replacement/docmosis/service/ai/AiGatewayClient.java):
@@ -160,14 +167,16 @@ The AI integration in `et-ccd-callbacks` is structured into reusable components 
 - **Office & text formats**: Extracts text from `.docx`, `.xlsx`, `.pptx`, legacy `.doc`/`.xls`/`.ppt`, `.rtf`, `.csv`, and `.txt` (truncated at `maxExtractedCharsPerDocument`).
 - **Images**: Sends PNG/JPEG/WebP/GIF directly as base64 `image_url` parts and converts BMP/TIFF to PNG.
 
-### 4.4 Bounded Asynchronous Threading (`AiVettingExecutorConfig`)
-LLM calls are high-latency blocking I/O. Running them on Tomcat request threads or Spring Boot's shared `applicationTaskExecutor` (which has an unbounded queue and is shared with other async services such as `AcasCaseService`) risks thread starvation and unbounded heap growth.
+### 4.4 DB-Backed Queue, Bounded Threading & Cleanup
 
-[`AiVettingExecutorConfig.java`](../src/main/java/uk/gov/hmcts/ethos/replacement/docmosis/config/ai/AiVettingExecutorConfig.java) defines a dedicated **`aiVettingTaskExecutor`**:
-- **Bounded pool & queue**: `4` worker threads (`ai-vetting-*`) and a bounded queue of `50` tasks per pod.
-- **Non-blocking backpressure (`AbortPolicy`)**: Never uses `CallerRunsPolicy` (which would push slow LLM calls onto Tomcat HTTP threads). Instead, [`Et1AiVettingService.java`](../src/main/java/uk/gov/hmcts/ethos/replacement/docmosis/service/ai/Et1AiVettingService.java) catches `RejectedExecutionException`, cleans up `inFlightAutoVets`, increments `et.ai.vetting.executor.rejected`, and logs a warning.
-- **Graceful shutdown**: `waitForTasksToCompleteOnShutdown = true` with a `30s` await window.
-- **Cross-pod caching (ET1 Vetting example)**: Background results are persisted in PostgreSQL (`ai_vetting_pending_result`, 10-minute TTL) so any replica handling a subsequent CCD callback can consume the pre-computed result.
+LLM calls are high-latency blocking I/O. Running them on Tomcat request threads or an in-memory-only queue risks thread starvation, unbounded heap growth, or dropped jobs on pod restarts.
+
+Background AI vetting uses a **PostgreSQL-backed queue** (`public.ai_vetting_queue`, created in [`V025__CreateAiVettingQueue.sql`](../src/main/resources/db/migration/V025__CreateAiVettingQueue.sql)) paired with a dedicated bounded worker pool:
+
+- **Enqueueing (`Et1AiVettingService`)**: `vetClaimInBackground()` writes a lightweight `PENDING` row (`case_reference` primary key + `case_type_id`, zero PII) and returns immediately. The primary key enforces cross-pod deduplication on duplicate triggers or CCD callback retries.
+- **Polling & Atomic Locking (`AiVettingQueueProcessor`)**: [`AiVettingQueueProcessor.java`](../src/main/java/uk/gov/hmcts/ethos/replacement/docmosis/service/ai/AiVettingQueueProcessor.java) polls `ai_vetting_queue` every `5s`, atomically locks claimable rows (`PENDING` or expired `PROCESSING` locks) **before** dispatching to `aiVettingTaskExecutor`, and executes the AI Gateway call outside any DB transaction (so HikariCP connections are never held open during LLM I/O). If the executor rejects a task, `releaseLock()` immediately returns the row to `PENDING` for the next poll.
+- **Dedicated Bounded Executor (`AiVettingExecutorConfig`)**: [`AiVettingExecutorConfig.java`](../src/main/java/uk/gov/hmcts/ethos/replacement/docmosis/config/ai/AiVettingExecutorConfig.java) defines `aiVettingTaskExecutor` (`4` `ai-vetting-*` worker threads, `50` queue capacity, `AbortPolicy`, `30s` graceful shutdown) alongside `@Primary applicationTaskExecutor` so `AcasCaseService` and other async work are completely isolated.
+- **Cross-Pod Result Cache & Cleanup (`AiVettingCleanupJob`)**: During CCD `et1Vetting` submission, the computed result is cached briefly in `public.ai_vetting_pending_result` (`10`-minute TTL, [`V024__CreateAiVettingPendingResult.sql`](../src/main/resources/db/migration/V024__CreateAiVettingPendingResult.sql)) so any replica handling `aboutToStart` can consume it. [`AiVettingCleanupJob.java`](../src/main/java/uk/gov/hmcts/ethos/replacement/docmosis/service/ai/AiVettingCleanupJob.java) runs hourly to purge expired pending results and `COMPLETED`/`FAILED` queue rows older than `7` days.
 
 ---
 
@@ -181,11 +190,15 @@ Low-cardinality, PII-free **Micrometer** metrics (`MeterRegistry`) are emitted a
 | `et.ai.vetting.executor.pool.size` | Gauge | — | Current executor pool size |
 | `et.ai.vetting.executor.queued` | Gauge | — | Queued tasks waiting for a worker |
 | `et.ai.vetting.executor.queue.capacity` | Gauge | — | Configured max queue depth |
-| `et.ai.vetting.executor.rejected` | Counter | — | Tasks dropped due to full queue (alert if `> 0`) |
+| `et.ai.vetting.executor.rejected` | Counter | — | Tasks deferred because the executor queue was full |
+| `et.ai.vetting.queue.enqueued` | Counter | — | Jobs enqueued into `ai_vetting_queue` |
+| `et.ai.vetting.queue.jobs` | Counter | `outcome` (`completed`/`retried`/`failed`) | DB queue worker outcomes |
+| `et.ai.vetting.cleanup.deleted` | Counter | `table` (`pending_result`/`queue`) | Rows purged by the hourly cleanup job |
 | `et.ai.vetting.runs` | Counter | `outcome` (`success`/`empty`/`error`) | End-to-end background job outcomes |
 | `et.ai.vetting.duration` | Timer | `outcome` | End-to-end background vetting + CCD submission latency |
 | `et.ai.gateway.request.duration` | Timer | `model`, `outcome` | AI Gateway HTTP latency (including retries) |
 | `et.ai.gateway.retries` | Counter | `model`, `reason` (`429`/`5xx`) | Rate-limit (`429`) and upstream `5xx` retry volume |
+| `et.ai.gateway.tokens` | Counter | `model`, `type` (`prompt`/`completion`/`cached`/`reasoning`) | Token consumption & prompt prefix-cache hits |
 
 ### Example App Insights KQL Queries
 

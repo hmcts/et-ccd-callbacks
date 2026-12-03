@@ -8,9 +8,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.core.task.SyncTaskExecutor;
-import org.springframework.core.task.TaskExecutor;
-import org.springframework.core.task.TaskRejectedException;
 import uk.gov.hmcts.ecm.common.client.CcdClient;
 import uk.gov.hmcts.ecm.common.client.CcdSubmitEventParams;
 import uk.gov.hmcts.ecm.common.model.helper.TribunalOffice;
@@ -18,6 +15,7 @@ import uk.gov.hmcts.et.common.model.bulk.types.DynamicValueType;
 import uk.gov.hmcts.et.common.model.ccd.CCDRequest;
 import uk.gov.hmcts.et.common.model.ccd.CaseData;
 import uk.gov.hmcts.et.common.model.ccd.CaseDetails;
+import uk.gov.hmcts.et.common.model.ccd.SubmitEvent;
 import uk.gov.hmcts.et.common.model.ccd.items.DocumentTypeItem;
 import uk.gov.hmcts.et.common.model.ccd.items.RespondentSumTypeItem;
 import uk.gov.hmcts.et.common.model.ccd.types.DocumentType;
@@ -25,8 +23,10 @@ import uk.gov.hmcts.et.common.model.ccd.types.RespondentSumType;
 import uk.gov.hmcts.et.common.model.ccd.types.UploadedDocumentType;
 import uk.gov.hmcts.ethos.replacement.docmosis.config.ai.AiGatewayProperties;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.AiVettingPendingResult;
+import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.AiVettingQueueJob;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.Et1AiVettingResult;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.repository.ai.AiVettingPendingResultRepository;
+import uk.gov.hmcts.ethos.replacement.docmosis.domain.repository.ai.AiVettingQueueRepository;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.AdminUserService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.FeatureToggleService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.referencedata.jpaservice.JpaVenueService;
@@ -67,6 +67,8 @@ class Et1AiVettingServiceTest {
     @Mock
     private AiVettingPendingResultRepository pendingResultRepository;
     @Mock
+    private AiVettingQueueRepository queueRepository;
+    @Mock
     private FeatureToggleService featureToggleService;
 
     private ObjectMapper objectMapper;
@@ -92,19 +94,22 @@ class Et1AiVettingServiceTest {
                 ccdClient,
                 adminUserService,
                 jpaVenueService,
-                new SyncTaskExecutor(),
                 pendingResultRepository,
-                featureToggleService
+                featureToggleService,
+                null,
+                queueRepository
         );
     }
 
     @Test
-    void vetClaimInBackground_persistsResultInDbAndConsumesDuringStartEvent() throws Exception {
+    void processQueuedCase_persistsResultInDbAndConsumesDuringStartEvent() throws Exception {
         CaseDetails submittedCase = CaseDataBuilder.builder()
                 .withEthosCaseReference("6000001/2026")
                 .withManagingOffice("Leeds")
                 .buildAsCaseDetails(ENGLANDWALES_CASE_TYPE_ID);
-        submittedCase.setCaseId(CASE_ID);
+        SubmitEvent submitEvent = new SubmitEvent();
+        submitEvent.setCaseId(CASE_REFERENCE);
+        submitEvent.setCaseData(submittedCase.getCaseData());
 
         String aiJson = """
                 {
@@ -114,6 +119,8 @@ class Et1AiVettingServiceTest {
                 }
                 """;
         when(adminUserService.getAdminUserToken()).thenReturn(ADMIN_TOKEN);
+        when(ccdClient.retrieveCase(ADMIN_TOKEN, ENGLANDWALES_CASE_TYPE_ID, "EMPLOYMENT", CASE_ID))
+                .thenReturn(submitEvent);
         when(documentReaderService.findClaimDocumentAttachments(any(CaseData.class), anyString()))
                 .thenReturn(List.of());
         when(aiGatewayClient.generateContent(anyString(), anyString(), anyList())).thenReturn(aiJson);
@@ -143,8 +150,9 @@ class Et1AiVettingServiceTest {
                     return ccdRequest;
                 });
 
-        aiVettingService.vetClaimInBackground(submittedCase, "Bearer user-token");
+        boolean succeeded = aiVettingService.processQueuedCase(CASE_REFERENCE, ENGLANDWALES_CASE_TYPE_ID);
 
+        assertThat(succeeded).isTrue();
         verify(pendingResultRepository).deleteByExpiresAtBefore(any(Instant.class));
         verify(aiGatewayClient, times(1)).generateContent(anyString(), anyString(), anyList());
         verify(ccdClient).submitEventForCase(any(CcdSubmitEventParams.class));
@@ -419,11 +427,17 @@ class Et1AiVettingServiceTest {
         aiVettingService.vetClaimInBackground(noTypeCase, "Bearer user-token");
 
         when(adminUserService.getAdminUserToken()).thenReturn(ADMIN_TOKEN);
+        SubmitEvent submitEvent = new SubmitEvent();
+        submitEvent.setCaseId(CASE_REFERENCE);
+        submitEvent.setCaseData(caseDetails.getCaseData());
+        when(ccdClient.retrieveCase(ADMIN_TOKEN, ENGLANDWALES_CASE_TYPE_ID, "EMPLOYMENT", CASE_ID))
+                .thenReturn(submitEvent);
         when(documentReaderService.findClaimDocumentAttachments(any(CaseData.class), anyString()))
                 .thenReturn(List.of());
         when(aiGatewayClient.generateContent(anyString(), anyString(), anyList())).thenReturn(null);
-        aiVettingService.vetClaimInBackground(caseDetails, "Bearer user-token");
+        boolean succeeded = aiVettingService.processQueuedCase(CASE_REFERENCE, ENGLANDWALES_CASE_TYPE_ID);
 
+        assertThat(succeeded).isFalse();
         verify(ccdClient, never()).submitEventForCase(any(CcdSubmitEventParams.class));
     }
 
@@ -545,50 +559,14 @@ class Et1AiVettingServiceTest {
     }
 
     @Test
-    void vetClaimInBackground_whenExecutorRejects_cleansUpInFlightAndRecordsMetric() {
-        AiGatewayProperties properties = new AiGatewayProperties();
-        properties.setEnabled(true);
-        properties.setSubscriptionKey("test-key");
-
-        SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
-        TaskExecutor rejectingExecutor = task -> {
-            throw new TaskRejectedException("Queue full");
-        };
-
-        Et1AiVettingService serviceWithMetrics = new Et1AiVettingService(
-                properties,
-                aiGatewayClient,
-                new Et1VettingPromptBuilder(),
-                documentReaderService,
-                objectMapper,
-                ccdClient,
-                adminUserService,
-                jpaVenueService,
-                rejectingExecutor,
-                pendingResultRepository,
-                featureToggleService,
-                meterRegistry
-        );
-
-        CaseDetails submittedCase = CaseDataBuilder.builder()
-                .withEthosCaseReference("6000011/2026")
-                .withManagingOffice("Leeds")
-                .buildAsCaseDetails(ENGLANDWALES_CASE_TYPE_ID);
-        submittedCase.setCaseId(CASE_ID);
-
-        serviceWithMetrics.vetClaimInBackground(submittedCase, ADMIN_TOKEN);
-        serviceWithMetrics.vetClaimInBackground(submittedCase, ADMIN_TOKEN);
-
-        assertThat(meterRegistry.counter("et.ai.vetting.executor.rejected").count()).isEqualTo(2.0);
-    }
-
-    @Test
-    void vetClaimInBackground_recordsDurationAndSuccessRunMetrics() throws Exception {
+    void processQueuedCase_recordsDurationAndSuccessRunMetrics() throws Exception {
         CaseDetails submittedCase = CaseDataBuilder.builder()
                 .withEthosCaseReference("6000012/2026")
                 .withManagingOffice("Leeds")
                 .buildAsCaseDetails(ENGLANDWALES_CASE_TYPE_ID);
-        submittedCase.setCaseId(CASE_ID);
+        SubmitEvent submitEvent = new SubmitEvent();
+        submitEvent.setCaseId(CASE_REFERENCE);
+        submitEvent.setCaseData(submittedCase.getCaseData());
 
         String aiJson = """
                 {
@@ -598,6 +576,8 @@ class Et1AiVettingServiceTest {
                 }
                 """;
         when(adminUserService.getAdminUserToken()).thenReturn(ADMIN_TOKEN);
+        when(ccdClient.retrieveCase(ADMIN_TOKEN, ENGLANDWALES_CASE_TYPE_ID, "EMPLOYMENT", CASE_ID))
+                .thenReturn(submitEvent);
         when(documentReaderService.findClaimDocumentAttachments(any(CaseData.class), anyString()))
                 .thenReturn(List.of());
         when(aiGatewayClient.generateContent(anyString(), anyString(), anyList())).thenReturn(aiJson);
@@ -625,15 +605,97 @@ class Et1AiVettingServiceTest {
                 ccdClient,
                 adminUserService,
                 jpaVenueService,
-                new SyncTaskExecutor(),
                 pendingResultRepository,
                 featureToggleService,
-                meterRegistry
+                meterRegistry,
+                queueRepository
         );
 
-        serviceWithMetrics.vetClaimInBackground(submittedCase, ADMIN_TOKEN);
+        boolean succeeded = serviceWithMetrics.processQueuedCase(CASE_REFERENCE, ENGLANDWALES_CASE_TYPE_ID);
 
+        assertThat(succeeded).isTrue();
         assertThat(meterRegistry.counter("et.ai.vetting.runs", "outcome", "success").count()).isEqualTo(1.0);
         assertThat(meterRegistry.timer("et.ai.vetting.duration", "outcome", "success").count()).isEqualTo(1L);
+    }
+
+    @Test
+    void vetClaimInBackground_enqueuesJobWhenQueueRepositoryPresent() {
+        AiGatewayProperties properties = new AiGatewayProperties();
+        properties.setEnabled(true);
+        properties.setSubscriptionKey("test-key");
+        properties.setQueueEnabled(true);
+        SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
+
+        when(queueRepository.existsById(CASE_REFERENCE)).thenReturn(false);
+
+        Et1AiVettingService queuedService = new Et1AiVettingService(
+                properties,
+                aiGatewayClient,
+                new Et1VettingPromptBuilder(),
+                documentReaderService,
+                objectMapper,
+                ccdClient,
+                adminUserService,
+                jpaVenueService,
+                pendingResultRepository,
+                featureToggleService,
+                meterRegistry,
+                queueRepository
+        );
+
+        CaseDetails submittedCase = CaseDataBuilder.builder()
+                .withEthosCaseReference("6000013/2026")
+                .withManagingOffice("Leeds")
+                .buildAsCaseDetails(ENGLANDWALES_CASE_TYPE_ID);
+        submittedCase.setCaseId(CASE_ID);
+
+        queuedService.vetClaimInBackground(submittedCase, ADMIN_TOKEN);
+
+        ArgumentCaptor<AiVettingQueueJob> captor = ArgumentCaptor.forClass(AiVettingQueueJob.class);
+        verify(queueRepository).save(captor.capture());
+        assertThat(captor.getValue().getCaseReference()).isEqualTo(CASE_REFERENCE);
+        assertThat(captor.getValue().getCaseTypeId()).isEqualTo(ENGLANDWALES_CASE_TYPE_ID);
+        assertThat(meterRegistry.counter("et.ai.vetting.queue.enqueued").count()).isEqualTo(1.0);
+        verify(aiGatewayClient, never()).generateContent(anyString(), anyString(), anyList());
+    }
+
+    @Test
+    void processQueuedCase_retrievesCaseVetsAndSubmitsEvent() throws Exception {
+        CaseDetails retrievedCase = CaseDataBuilder.builder()
+                .withEthosCaseReference("6000014/2026")
+                .withManagingOffice("Leeds")
+                .buildAsCaseDetails(ENGLANDWALES_CASE_TYPE_ID);
+        SubmitEvent submitEvent = new SubmitEvent();
+        submitEvent.setCaseId(CASE_REFERENCE);
+        submitEvent.setCaseData(retrievedCase.getCaseData());
+
+        String aiJson = """
+                {
+                  "canServeClaim": {"canServe": "Yes"},
+                  "confidence": "HIGH",
+                  "executiveSummaryMarkdown": "Summary"
+                }
+                """;
+        when(adminUserService.getAdminUserToken()).thenReturn(ADMIN_TOKEN);
+        when(ccdClient.retrieveCase(ADMIN_TOKEN, ENGLANDWALES_CASE_TYPE_ID, "EMPLOYMENT", CASE_ID))
+                .thenReturn(submitEvent);
+        when(documentReaderService.findClaimDocumentAttachments(any(CaseData.class), anyString()))
+                .thenReturn(List.of());
+        when(aiGatewayClient.generateContent(anyString(), anyString(), anyList())).thenReturn(aiJson);
+
+        CaseDetails eventCaseDetails = CaseDataBuilder.builder()
+                .withEthosCaseReference("6000014/2026")
+                .withManagingOffice("Leeds")
+                .buildAsCaseDetails(ENGLANDWALES_CASE_TYPE_ID);
+        eventCaseDetails.setCaseId(CASE_ID);
+        CCDRequest startedRequest = new CCDRequest();
+        startedRequest.setCaseDetails(eventCaseDetails);
+        when(ccdClient.startEventForCase(ADMIN_TOKEN, ENGLANDWALES_CASE_TYPE_ID, "EMPLOYMENT", CASE_ID, "et1Vetting"))
+                .thenReturn(startedRequest);
+
+        boolean succeeded = aiVettingService.processQueuedCase(CASE_REFERENCE, ENGLANDWALES_CASE_TYPE_ID);
+
+        assertThat(succeeded).isTrue();
+        verify(ccdClient).submitEventForCase(any(CcdSubmitEventParams.class));
     }
 }

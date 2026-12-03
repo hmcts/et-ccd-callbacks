@@ -526,4 +526,43 @@ class AiGatewayClientTest {
         verify(restTemplate).exchange(eq(EXPECTED_URL), eq(HttpMethod.POST), captor.capture(), eq(String.class));
         assertThat(captor.getValue().getBody()).containsEntry("reasoning_effort", "low");
     }
+
+    @Test
+    void generateContent_recordsTokenUsageMetricsWhenUsagePresent() {
+        SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
+        AiGatewayClient clientWithMetrics = new AiGatewayClient(
+                properties,
+                new AiAttachmentExtractor(properties),
+                restTemplate,
+                objectMapper,
+                tokenCredential,
+                meterRegistry
+        );
+
+        String responseBody = """
+                {
+                  "choices": [{"message": {"content": "{\\"ok\\":true}"}}],
+                  "usage": {
+                    "prompt_tokens": 12000,
+                    "completion_tokens": 900,
+                    "prompt_tokens_details": {"cached_tokens": 4500},
+                    "completion_tokens_details": {"reasoning_tokens": 350}
+                  }
+                }
+                """;
+        when(restTemplate.exchange(eq(EXPECTED_URL), eq(HttpMethod.POST), any(HttpEntity.class), eq(String.class)))
+                .thenReturn(ResponseEntity.ok(responseBody));
+
+        String result = clientWithMetrics.generateContent("system", "prompt", List.of());
+
+        assertThat(result).isEqualTo("{\"ok\":true}");
+        assertThat(meterRegistry.counter("et.ai.gateway.tokens", "model", "gpt-4.1-mini", "type", "prompt").count())
+                .isEqualTo(12_000.0);
+        assertThat(meterRegistry.counter("et.ai.gateway.tokens", "model", "gpt-4.1-mini", "type", "completion").count())
+                .isEqualTo(900.0);
+        assertThat(meterRegistry.counter("et.ai.gateway.tokens", "model", "gpt-4.1-mini", "type", "cached").count())
+                .isEqualTo(4_500.0);
+        assertThat(meterRegistry.counter("et.ai.gateway.tokens", "model", "gpt-4.1-mini", "type", "reasoning").count())
+                .isEqualTo(350.0);
+    }
 }

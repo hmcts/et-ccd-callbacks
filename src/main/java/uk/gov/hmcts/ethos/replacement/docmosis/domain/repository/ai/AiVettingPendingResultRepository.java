@@ -9,5 +9,5 @@ import java.time.Instant;
 public interface AiVettingPendingResultRepository extends JpaRepository<AiVettingPendingResult, Long> {
 
     @Transactional
-    void deleteByExpiresAtBefore(Instant cutoff);
+    long deleteByExpiresAtBefore(Instant cutoff);
 }

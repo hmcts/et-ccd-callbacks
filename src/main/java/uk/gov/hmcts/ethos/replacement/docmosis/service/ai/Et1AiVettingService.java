@@ -9,13 +9,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.core.task.TaskExecutor;
-import org.springframework.http.HttpHeaders;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
-import org.springframework.web.context.request.RequestAttributes;
-import org.springframework.web.context.request.RequestContextHolder;
-import org.springframework.web.context.request.ServletRequestAttributes;
 import uk.gov.hmcts.ecm.common.client.CcdClient;
 import uk.gov.hmcts.ecm.common.client.CcdSubmitEventParams;
 import uk.gov.hmcts.ecm.common.model.helper.TribunalOffice;
@@ -24,6 +19,7 @@ import uk.gov.hmcts.et.common.model.bulk.types.DynamicValueType;
 import uk.gov.hmcts.et.common.model.ccd.CCDRequest;
 import uk.gov.hmcts.et.common.model.ccd.CaseData;
 import uk.gov.hmcts.et.common.model.ccd.CaseDetails;
+import uk.gov.hmcts.et.common.model.ccd.SubmitEvent;
 import uk.gov.hmcts.et.common.model.ccd.items.DocumentTypeItem;
 import uk.gov.hmcts.et.common.model.ccd.items.JurCodesTypeItem;
 import uk.gov.hmcts.et.common.model.ccd.items.RespondentSumTypeItem;
@@ -32,11 +28,13 @@ import uk.gov.hmcts.et.common.model.ccd.types.DocumentType;
 import uk.gov.hmcts.et.common.model.ccd.types.RespondentSumType;
 import uk.gov.hmcts.et.common.model.ccd.types.VettingJurisdictionCodesType;
 import uk.gov.hmcts.ethos.replacement.docmosis.config.ai.AiGatewayProperties;
-import uk.gov.hmcts.ethos.replacement.docmosis.config.ai.AiVettingExecutorConfig;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.AiDocumentAttachment;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.AiVettingPendingResult;
+import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.AiVettingQueueJob;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.Et1AiVettingResult;
+import uk.gov.hmcts.ethos.replacement.docmosis.domain.messagequeue.QueueMessageStatus;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.repository.ai.AiVettingPendingResultRepository;
+import uk.gov.hmcts.ethos.replacement.docmosis.domain.repository.ai.AiVettingQueueRepository;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.AdminUserService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.FeatureToggleService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.referencedata.jpaservice.JpaVenueService;
@@ -53,12 +51,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
-import java.util.concurrent.Executor;
-import java.util.concurrent.ForkJoinPool;
-import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.EMPLOYMENT;
@@ -105,11 +99,10 @@ public class Et1AiVettingService {
     private final CcdClient ccdClient;
     private final AdminUserService adminUserService;
     private final JpaVenueService jpaVenueService;
-    private final TaskExecutor taskExecutor;
     private final AiVettingPendingResultRepository pendingResultRepository;
     private final FeatureToggleService featureToggleService;
     private final MeterRegistry meterRegistry;
-    private final Set<String> inFlightAutoVets = ConcurrentHashMap.newKeySet();
+    private final AiVettingQueueRepository queueRepository;
     private final ConcurrentMap<String, Et1AiVettingResult> pendingAutoVetResults = new ConcurrentHashMap<>();
 
     public Et1AiVettingService(AiGatewayProperties aiGatewayProperties,
@@ -118,53 +111,7 @@ public class Et1AiVettingService {
                                Et1DocumentReaderService documentReaderService,
                                ObjectMapper objectMapper) {
         this(aiGatewayProperties, aiGatewayClient, promptBuilder, documentReaderService, objectMapper,
-                null, null, null, null, null, null);
-    }
-
-    public Et1AiVettingService(
-            AiGatewayProperties aiGatewayProperties,
-            AiGatewayClient aiGatewayClient,
-            Et1VettingPromptBuilder promptBuilder,
-            Et1DocumentReaderService documentReaderService,
-            ObjectMapper objectMapper,
-            CcdClient ccdClient,
-            AdminUserService adminUserService,
-            JpaVenueService jpaVenueService,
-            TaskExecutor taskExecutor) {
-        this(aiGatewayProperties, aiGatewayClient, promptBuilder, documentReaderService, objectMapper,
-                ccdClient, adminUserService, jpaVenueService, taskExecutor, null, null);
-    }
-
-    public Et1AiVettingService(
-            AiGatewayProperties aiGatewayProperties,
-            AiGatewayClient aiGatewayClient,
-            Et1VettingPromptBuilder promptBuilder,
-            Et1DocumentReaderService documentReaderService,
-            ObjectMapper objectMapper,
-            CcdClient ccdClient,
-            AdminUserService adminUserService,
-            JpaVenueService jpaVenueService,
-            TaskExecutor taskExecutor,
-            AiVettingPendingResultRepository pendingResultRepository) {
-        this(aiGatewayProperties, aiGatewayClient, promptBuilder, documentReaderService, objectMapper,
-                ccdClient, adminUserService, jpaVenueService, taskExecutor, pendingResultRepository, null);
-    }
-
-    public Et1AiVettingService(
-            AiGatewayProperties aiGatewayProperties,
-            AiGatewayClient aiGatewayClient,
-            Et1VettingPromptBuilder promptBuilder,
-            Et1DocumentReaderService documentReaderService,
-            ObjectMapper objectMapper,
-            CcdClient ccdClient,
-            AdminUserService adminUserService,
-            JpaVenueService jpaVenueService,
-            TaskExecutor taskExecutor,
-            AiVettingPendingResultRepository pendingResultRepository,
-            FeatureToggleService featureToggleService) {
-        this(aiGatewayProperties, aiGatewayClient, promptBuilder, documentReaderService, objectMapper,
-                ccdClient, adminUserService, jpaVenueService, taskExecutor, pendingResultRepository,
-                featureToggleService, null);
+                null, null, null, null, null, null, null);
     }
 
     @Autowired
@@ -177,11 +124,10 @@ public class Et1AiVettingService {
             @Autowired(required = false) CcdClient ccdClient,
             @Autowired(required = false) AdminUserService adminUserService,
             @Autowired(required = false) JpaVenueService jpaVenueService,
-            @Autowired(required = false) @Qualifier(AiVettingExecutorConfig.AI_VETTING_TASK_EXECUTOR)
-            TaskExecutor taskExecutor,
             @Autowired(required = false) AiVettingPendingResultRepository pendingResultRepository,
             @Autowired(required = false) FeatureToggleService featureToggleService,
-            @Autowired(required = false) MeterRegistry meterRegistry) {
+            @Autowired(required = false) MeterRegistry meterRegistry,
+            @Autowired(required = false) AiVettingQueueRepository queueRepository) {
         this.aiGatewayProperties = aiGatewayProperties;
         this.aiGatewayClient = aiGatewayClient;
         this.promptBuilder = promptBuilder;
@@ -190,10 +136,10 @@ public class Et1AiVettingService {
         this.ccdClient = ccdClient;
         this.adminUserService = adminUserService;
         this.jpaVenueService = jpaVenueService;
-        this.taskExecutor = taskExecutor;
         this.pendingResultRepository = pendingResultRepository;
         this.featureToggleService = featureToggleService;
         this.meterRegistry = meterRegistry;
+        this.queueRepository = queueRepository;
     }
 
     /**
@@ -223,25 +169,81 @@ public class Et1AiVettingService {
             return;
         }
 
-        if (!inFlightAutoVets.add(caseId)) {
-            log.info("Automated AI vetting already in progress for case {}, skipping duplicate trigger.", caseId);
+        if (queueRepository == null || !aiGatewayProperties.isQueueEnabled()) {
+            log.warn("AI vetting DB queue is unavailable or disabled for case {}; skipping automatic trigger.", caseId);
             return;
         }
+        enqueueVettingJob(caseDetails);
+    }
 
-        String resolvedToken = StringUtils.isNotBlank(userToken) ? userToken : resolveRequestAuthToken();
-        Executor executor = taskExecutor != null ? taskExecutor : ForkJoinPool.commonPool();
-
-        log.info("Scheduling background automated AI ET1 vetting for case {}", caseId);
+    /**
+     * Executes AI vetting for a queued case by fetching the latest case data from CCD using
+     * the system account, running AI vetting, and submitting the {@code et1Vetting} event.
+     *
+     * @param caseReference numeric CCD case reference
+     * @param caseTypeId CCD case type ID (e.g. {@code ET_EnglandWales}, {@code ET_Scotland})
+     * @return {@code true} if the case was vetted and submitted (or intentionally skipped as disabled/unassigned),
+     *     {@code false} if vetting/submission failed and should be retried
+     */
+    public boolean processQueuedCase(long caseReference, String caseTypeId) {
+        String caseId = String.valueOf(caseReference);
+        if (StringUtils.isBlank(caseTypeId) || ccdClient == null || adminUserService == null) {
+            log.warn("Missing caseTypeId or CCD/Admin client for queued case {}; cannot process.", caseId);
+            return false;
+        }
         try {
-            CompletableFuture.runAsync(() -> autoVetAndSubmitCase(caseDetails, resolvedToken), executor)
-                    .whenComplete((res, ex) -> inFlightAutoVets.remove(caseId));
-        } catch (RejectedExecutionException ex) {
-            inFlightAutoVets.remove(caseId);
-            if (meterRegistry != null) {
-                meterRegistry.counter("et.ai.vetting.executor.rejected").increment();
+            String adminToken = adminUserService.getAdminUserToken();
+            SubmitEvent submitEvent = ccdClient.retrieveCase(adminToken, caseTypeId, EMPLOYMENT, caseId);
+            if (submitEvent == null || submitEvent.getCaseData() == null) {
+                log.warn("CCD returned no case data when retrieving queued case {}", caseId);
+                return false;
             }
-            log.warn("AI vetting executor queue is full; rejecting background vetting for case {}: {}",
-                    caseId, ex.getMessage());
+            CaseData caseData = submitEvent.getCaseData();
+            String managingOffice = caseData.getManagingOffice();
+            if (!canRunAiVetting(caseId, managingOffice, true)
+                    || UNASSIGNED_OFFICE.equalsIgnoreCase(managingOffice)) {
+                log.info("Skipping queued AI vetting for case {} (disabled or unassigned office).", caseId);
+                return true;
+            }
+            CaseDetails caseDetails = new CaseDetails();
+            caseDetails.setCaseId(caseId);
+            caseDetails.setCaseTypeId(caseTypeId);
+            caseDetails.setJurisdiction(EMPLOYMENT);
+            caseDetails.setCaseData(caseData);
+            return autoVetAndSubmitCase(caseDetails, adminToken);
+        } catch (Exception ex) {
+            log.error("Failed to retrieve or process queued case {}: {}", caseId, ex.getMessage(), ex);
+            return false;
+        }
+    }
+
+    private void enqueueVettingJob(CaseDetails caseDetails) {
+        String caseId = caseDetails.getCaseId();
+        String caseTypeId = caseDetails.getCaseTypeId();
+        Long caseReference = parseCaseReference(caseId);
+        if (caseReference == null || StringUtils.isBlank(caseTypeId)) {
+            log.warn("Cannot enqueue AI vetting job for case {}: invalid caseReference or blank caseTypeId", caseId);
+            return;
+        }
+        if (queueRepository.existsById(caseReference)) {
+            log.info("AI vetting queue job already exists for case {}, skipping duplicate enqueue.", caseId);
+            return;
+        }
+        try {
+            AiVettingQueueJob job = AiVettingQueueJob.builder()
+                    .caseReference(caseReference)
+                    .caseTypeId(caseTypeId)
+                    .status(QueueMessageStatus.PENDING)
+                    .createdAt(Instant.now())
+                    .retryCount(0)
+                    .build();
+            queueRepository.save(job);
+            if (meterRegistry != null) {
+                meterRegistry.counter("et.ai.vetting.queue.enqueued").increment();
+            }
+            log.info("Enqueued background automated AI ET1 vetting job for case {}", caseId);
+        } catch (DataIntegrityViolationException ex) {
+            log.info("AI vetting queue job concurrently enqueued for case {}, skipping duplicate.", caseId);
         }
     }
 
@@ -294,12 +296,12 @@ public class Et1AiVettingService {
         return true;
     }
 
-    private void autoVetAndSubmitCase(CaseDetails submittedCaseDetails, String submissionUserToken) {
+    private boolean autoVetAndSubmitCase(CaseDetails submittedCaseDetails, String submissionUserToken) {
         String caseId = submittedCaseDetails.getCaseId();
         String caseTypeId = submittedCaseDetails.getCaseTypeId();
         if (StringUtils.isBlank(caseTypeId)) {
             log.warn("Missing caseTypeId for case {}; cannot trigger ET1 vetting event.", caseId);
-            return;
+            return false;
         }
 
         long startNanos = System.nanoTime();
@@ -313,7 +315,7 @@ public class Et1AiVettingService {
                 outcome = "empty";
                 log.warn("AI vetting produced no result for case {}; skipping automatic ET1 vetting submission.",
                         caseId);
-                return;
+                return false;
             }
 
             Et1AiVettingResult result = maybeResult.get();
@@ -324,7 +326,7 @@ public class Et1AiVettingService {
                 CaseDetails eventCaseDetails = ccdRequest.getCaseDetails();
                 if (eventCaseDetails == null || eventCaseDetails.getCaseData() == null) {
                     log.warn("CCD returned empty case details when starting et1Vetting for case {}", caseId);
-                    return;
+                    return false;
                 }
 
                 CaseData eventCaseData = eventCaseDetails.getCaseData();
@@ -347,6 +349,7 @@ public class Et1AiVettingService {
                 long durationMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos);
                 log.info("Successfully triggered and submitted ET1 Vetting event via system account for case {} "
                         + "in {} ms", caseId, durationMs);
+                return true;
             } finally {
                 clearPendingAutoVetResult(caseId);
             }
@@ -354,6 +357,7 @@ public class Et1AiVettingService {
             long durationMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos);
             log.error("Failed to automatically trigger ET1 Vetting for case {} after {} ms: {}",
                     caseId, durationMs, ex.getMessage(), ex);
+            return false;
         } finally {
             recordAutoVetMetrics(outcome, System.nanoTime() - startNanos);
         }
@@ -481,14 +485,6 @@ public class Et1AiVettingService {
             return Optional.empty();
         }
         return Optional.of(objectMapper.treeToValue(root, Et1AiVettingResult.class));
-    }
-
-    private String resolveRequestAuthToken() {
-        RequestAttributes attrs = RequestContextHolder.getRequestAttributes();
-        if (attrs instanceof ServletRequestAttributes servletAttrs) {
-            return servletAttrs.getRequest().getHeader(HttpHeaders.AUTHORIZATION);
-        }
-        return null;
     }
 
     private void applyVettingResult(CaseData caseData, Et1AiVettingResult result) {

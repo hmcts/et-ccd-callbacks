@@ -28,4 +28,11 @@ public class AiGatewayProperties {
     private int executorMaxPoolSize = 4;
     private int executorQueueCapacity = 50;
     private int executorShutdownWaitSeconds = 30;
+    private boolean queueEnabled = true;
+    private long queuePollIntervalMs = 5_000L;
+    private int queueBatchSize = 4;
+    private int queueLockDurationMinutes = 5;
+    private int queueMaxRetries = 3;
+    private int queueRetentionDays = 7;
+    private long cleanupIntervalMs = 3_600_000L;
 }

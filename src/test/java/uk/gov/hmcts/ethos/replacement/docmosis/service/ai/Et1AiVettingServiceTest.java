@@ -23,7 +23,6 @@ import uk.gov.hmcts.et.common.model.ccd.types.RespondentSumType;
 import uk.gov.hmcts.et.common.model.ccd.types.UploadedDocumentType;
 import uk.gov.hmcts.ethos.replacement.docmosis.config.ai.AiGatewayProperties;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.AiVettingPendingResult;
-import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.AiVettingQueueJob;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.Et1AiVettingResult;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.repository.ai.AiVettingPendingResultRepository;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.repository.ai.AiVettingQueueRepository;
@@ -626,7 +625,8 @@ class Et1AiVettingServiceTest {
         properties.setQueueEnabled(true);
         SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
 
-        when(queueRepository.existsById(CASE_REFERENCE)).thenReturn(false);
+        when(queueRepository.enqueueIfAbsent(eq(CASE_REFERENCE), eq(ENGLANDWALES_CASE_TYPE_ID), any(Instant.class)))
+                .thenReturn(1);
 
         Et1AiVettingService queuedService = new Et1AiVettingService(
                 properties,
@@ -651,10 +651,7 @@ class Et1AiVettingServiceTest {
 
         queuedService.vetClaimInBackground(submittedCase, ADMIN_TOKEN);
 
-        ArgumentCaptor<AiVettingQueueJob> captor = ArgumentCaptor.forClass(AiVettingQueueJob.class);
-        verify(queueRepository).save(captor.capture());
-        assertThat(captor.getValue().getCaseReference()).isEqualTo(CASE_REFERENCE);
-        assertThat(captor.getValue().getCaseTypeId()).isEqualTo(ENGLANDWALES_CASE_TYPE_ID);
+        verify(queueRepository).enqueueIfAbsent(eq(CASE_REFERENCE), eq(ENGLANDWALES_CASE_TYPE_ID), any(Instant.class));
         assertThat(meterRegistry.counter("et.ai.vetting.queue.enqueued").count()).isEqualTo(1.0);
         verify(aiGatewayClient, never()).generateContent(anyString(), anyString(), anyList());
     }
@@ -667,8 +664,7 @@ class Et1AiVettingServiceTest {
         properties.setQueueEnabled(true);
         SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
 
-        when(queueRepository.existsById(CASE_REFERENCE)).thenReturn(false);
-        when(queueRepository.save(any(AiVettingQueueJob.class)))
+        when(queueRepository.enqueueIfAbsent(eq(CASE_REFERENCE), eq(ENGLANDWALES_CASE_TYPE_ID), any(Instant.class)))
                 .thenThrow(new RuntimeException("Simulated DB connection failure"));
 
         Et1AiVettingService queuedService = new Et1AiVettingService(

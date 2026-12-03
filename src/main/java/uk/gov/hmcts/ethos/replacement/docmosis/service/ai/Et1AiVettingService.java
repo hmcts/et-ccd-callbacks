@@ -9,7 +9,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.ecm.common.client.CcdClient;
 import uk.gov.hmcts.ecm.common.client.CcdSubmitEventParams;
@@ -30,9 +29,7 @@ import uk.gov.hmcts.et.common.model.ccd.types.VettingJurisdictionCodesType;
 import uk.gov.hmcts.ethos.replacement.docmosis.config.ai.AiGatewayProperties;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.AiDocumentAttachment;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.AiVettingPendingResult;
-import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.AiVettingQueueJob;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.Et1AiVettingResult;
-import uk.gov.hmcts.ethos.replacement.docmosis.domain.messagequeue.QueueMessageStatus;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.repository.ai.AiVettingPendingResultRepository;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.repository.ai.AiVettingQueueRepository;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.AdminUserService;
@@ -226,24 +223,15 @@ public class Et1AiVettingService {
             return;
         }
         try {
-            if (queueRepository.existsById(caseReference)) {
+            int inserted = queueRepository.enqueueIfAbsent(caseReference, caseTypeId, Instant.now());
+            if (inserted > 0) {
+                if (meterRegistry != null) {
+                    meterRegistry.counter("et.ai.vetting.queue.enqueued").increment();
+                }
+                log.info("Enqueued background automated AI ET1 vetting job for case {}", caseId);
+            } else {
                 log.info("AI vetting queue job already exists for case {}, skipping duplicate enqueue.", caseId);
-                return;
             }
-            AiVettingQueueJob job = AiVettingQueueJob.builder()
-                    .caseReference(caseReference)
-                    .caseTypeId(caseTypeId)
-                    .status(QueueMessageStatus.PENDING)
-                    .createdAt(Instant.now())
-                    .retryCount(0)
-                    .build();
-            queueRepository.save(job);
-            if (meterRegistry != null) {
-                meterRegistry.counter("et.ai.vetting.queue.enqueued").increment();
-            }
-            log.info("Enqueued background automated AI ET1 vetting job for case {}", caseId);
-        } catch (DataIntegrityViolationException ex) {
-            log.info("AI vetting queue job concurrently enqueued for case {}, skipping duplicate.", caseId);
         } catch (Exception ex) {
             if (meterRegistry != null) {
                 meterRegistry.counter("et.ai.vetting.queue.enqueue_failed").increment();

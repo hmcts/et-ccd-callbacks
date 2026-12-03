@@ -15,6 +15,17 @@ import java.util.List;
 @Repository
 public interface AiVettingQueueRepository extends JpaRepository<AiVettingQueueJob, Long> {
 
+    @Modifying
+    @Transactional
+    @Query(value = "INSERT INTO public.ai_vetting_queue "
+                   + "(case_reference, case_type_id, status, created_at, retry_count) "
+                   + "VALUES (:caseReference, :caseTypeId, 'PENDING', :createdAt, 0) "
+                   + "ON CONFLICT (case_reference) DO NOTHING",
+           nativeQuery = true)
+    int enqueueIfAbsent(@Param("caseReference") Long caseReference,
+                        @Param("caseTypeId") String caseTypeId,
+                        @Param("createdAt") Instant createdAt);
+
     @Query("SELECT j FROM AiVettingQueueJob j "
            + "WHERE (j.status = "
            + "uk.gov.hmcts.ethos.replacement.docmosis.domain.messagequeue.QueueMessageStatus.PENDING "

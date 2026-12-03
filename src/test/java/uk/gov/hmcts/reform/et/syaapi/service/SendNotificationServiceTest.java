@@ -7,6 +7,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import uk.gov.hmcts.ecm.common.helpers.UtilHelper;
 import uk.gov.hmcts.et.common.model.ccd.CaseData;
 import uk.gov.hmcts.et.common.model.ccd.items.GenericTypeItem;
 import uk.gov.hmcts.et.common.model.ccd.items.ListTypeItem;
@@ -24,6 +25,7 @@ import uk.gov.hmcts.reform.et.syaapi.service.utils.ResourceLoader;
 import uk.gov.hmcts.reform.idam.client.IdamClient;
 import uk.gov.hmcts.reform.idam.client.models.UserInfo;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
@@ -39,9 +41,12 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.CLAIMANT_TITLE;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.GROUP_CLAIMS;
+import static uk.gov.hmcts.ecm.common.model.helper.Constants.NOT_STARTED_YET;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.NOT_VIEWED_YET;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.SUBMITTED;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.VIEWED;
+import static uk.gov.hmcts.ethos.replacement.docmosis.domain.notifications.NotificationViews.CONSIDERING_CLAIMS_TOGETHER;
+import static uk.gov.hmcts.ethos.replacement.docmosis.domain.notifications.NotificationViews.RESPONSE_OPTIONAL;
 import static uk.gov.hmcts.reform.et.syaapi.enums.CaseEvent.UPDATE_NOTIFICATION_RESPONSE;
 import static uk.gov.hmcts.reform.et.syaapi.enums.CaseEvent.UPDATE_NOTIFICATION_STATE;
 import static uk.gov.hmcts.reform.et.syaapi.service.utils.TestConstants.NO;
@@ -227,11 +232,14 @@ class SendNotificationServiceTest {
     }
 
     @Test
-    void shouldUpdateSubmittedGroupClaimsSendNotification() {
-        SendNotificationStateUpdateRequest request = testData.getSendNotificationStateUpdateRequest();
-
-        StartEventResponse updateCaseEventResponse = updateCaseEventResponseSubmittedNotificationNoResponses();
+    void shouldUpdateExpiredConsideringClaimsTogetherSendNotificationToViewed() {
+        StartEventResponse updateCaseEventResponse = updateCaseEventResponseNoNotificationResponses();
+        updateNotificationField(updateCaseEventResponse, "notificationState", RESPONSE_OPTIONAL);
         addNotificationSubject(updateCaseEventResponse, List.of(GROUP_CLAIMS));
+        updateNotificationField(updateCaseEventResponse, "sendNotificationGroupClaims", CONSIDERING_CLAIMS_TOGETHER);
+        updateNotificationField(
+            updateCaseEventResponse, "date", UtilHelper.formatCurrentDate(LocalDate.now().minusDays(8)));
+        SendNotificationStateUpdateRequest request = testData.getSendNotificationStateUpdateRequest();
         when(caseService.startUpdate(
             TEST_SERVICE_AUTH_TOKEN,
             request.getCaseId(),
@@ -248,6 +256,86 @@ class SendNotificationServiceTest {
         SendNotificationTypeItem notification = data.getSendNotificationCollection().getFirst();
         assertEquals(ID, notification.getId());
         assertEquals(VIEWED, notification.getValue().getNotificationState());
+    }
+
+    @Test
+    void shouldKeepConsideringClaimsTogetherSendNotificationResponseOptionalWithinSevenDays() {
+        StartEventResponse updateCaseEventResponse = updateCaseEventResponseNoNotificationResponses();
+        updateNotificationField(updateCaseEventResponse, "notificationState", RESPONSE_OPTIONAL);
+        addNotificationSubject(updateCaseEventResponse, List.of(GROUP_CLAIMS));
+        updateNotificationField(updateCaseEventResponse, "sendNotificationGroupClaims", CONSIDERING_CLAIMS_TOGETHER);
+        updateNotificationField(
+            updateCaseEventResponse, "date", UtilHelper.formatCurrentDate(LocalDate.now().minusDays(7)));
+        SendNotificationStateUpdateRequest request = testData.getSendNotificationStateUpdateRequest();
+        when(caseService.startUpdate(
+            TEST_SERVICE_AUTH_TOKEN,
+            request.getCaseId(),
+            request.getCaseTypeId(),
+            UPDATE_NOTIFICATION_STATE
+        )).thenReturn(updateCaseEventResponse);
+
+        sendNotificationService.updateSendNotificationState(TEST_SERVICE_AUTH_TOKEN, request);
+
+        ArgumentCaptor<CaseData> argumentCaptor = ArgumentCaptor.forClass(CaseData.class);
+        verify(caseDetailsConverter).caseDataContent(any(), argumentCaptor.capture());
+        CaseData data = argumentCaptor.getValue();
+
+        SendNotificationTypeItem notification = data.getSendNotificationCollection().getFirst();
+        assertEquals(ID, notification.getId());
+        assertEquals(RESPONSE_OPTIONAL, notification.getValue().getNotificationState());
+    }
+
+    @Test
+    void shouldKeepLegacyConsideringClaimsTogetherSendNotificationNotStartedWithinSevenDays() {
+        StartEventResponse updateCaseEventResponse = updateCaseEventResponseNoNotificationResponses();
+        updateNotificationField(updateCaseEventResponse, "notificationState", NOT_STARTED_YET);
+        addNotificationSubject(updateCaseEventResponse, List.of(GROUP_CLAIMS));
+        updateNotificationField(updateCaseEventResponse, "sendNotificationGroupClaims", CONSIDERING_CLAIMS_TOGETHER);
+        updateNotificationField(
+            updateCaseEventResponse, "date", UtilHelper.formatCurrentDate(LocalDate.now().minusDays(7)));
+        SendNotificationStateUpdateRequest request = testData.getSendNotificationStateUpdateRequest();
+        when(caseService.startUpdate(
+            TEST_SERVICE_AUTH_TOKEN,
+            request.getCaseId(),
+            request.getCaseTypeId(),
+            UPDATE_NOTIFICATION_STATE
+        )).thenReturn(updateCaseEventResponse);
+
+        sendNotificationService.updateSendNotificationState(TEST_SERVICE_AUTH_TOKEN, request);
+
+        ArgumentCaptor<CaseData> argumentCaptor = ArgumentCaptor.forClass(CaseData.class);
+        verify(caseDetailsConverter).caseDataContent(any(), argumentCaptor.capture());
+        CaseData data = argumentCaptor.getValue();
+
+        SendNotificationTypeItem notification = data.getSendNotificationCollection().getFirst();
+        assertEquals(ID, notification.getId());
+        assertEquals(NOT_STARTED_YET, notification.getValue().getNotificationState());
+    }
+
+    @Test
+    void shouldNotUpdateSubmittedConsideringClaimsTogetherSendNotification() {
+        StartEventResponse updateCaseEventResponse = updateCaseEventResponseSubmittedNotificationNoResponses();
+        addNotificationSubject(updateCaseEventResponse, List.of(GROUP_CLAIMS));
+        updateNotificationField(updateCaseEventResponse, "sendNotificationGroupClaims", CONSIDERING_CLAIMS_TOGETHER);
+        updateNotificationField(
+            updateCaseEventResponse, "date", UtilHelper.formatCurrentDate(LocalDate.now().minusDays(8)));
+        SendNotificationStateUpdateRequest request = testData.getSendNotificationStateUpdateRequest();
+        when(caseService.startUpdate(
+            TEST_SERVICE_AUTH_TOKEN,
+            request.getCaseId(),
+            request.getCaseTypeId(),
+            UPDATE_NOTIFICATION_STATE
+        )).thenReturn(updateCaseEventResponse);
+
+        sendNotificationService.updateSendNotificationState(TEST_SERVICE_AUTH_TOKEN, request);
+
+        ArgumentCaptor<CaseData> argumentCaptor = ArgumentCaptor.forClass(CaseData.class);
+        verify(caseDetailsConverter).caseDataContent(any(), argumentCaptor.capture());
+        CaseData data = argumentCaptor.getValue();
+
+        SendNotificationTypeItem notification = data.getSendNotificationCollection().getFirst();
+        assertEquals(ID, notification.getId());
+        assertEquals(SUBMITTED, notification.getValue().getNotificationState());
     }
 
     @Test
@@ -443,11 +531,16 @@ class SendNotificationServiceTest {
             .remove("respondNotificationTypeCollection");
     }
 
-    @SuppressWarnings("unchecked")
     private static void addNotificationSubject(
         StartEventResponse startEventResponse1, List<String> notificationSubject) {
+        updateNotificationField(startEventResponse1, "sendNotificationSubject", notificationSubject);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void updateNotificationField(
+        StartEventResponse startEventResponse1, String field, Object value) {
         Object notifications = startEventResponse1.getCaseDetails().getData().get("sendNotificationCollection");
         ((List<LinkedHashMap<String, LinkedHashMap<String, Object>>>) notifications).getFirst().get("value")
-            .put("sendNotificationSubject", notificationSubject);
+            .put(field, value);
     }
 }

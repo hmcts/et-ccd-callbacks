@@ -444,6 +444,7 @@ ai:
     gatewayClientId: ${AI_GATEWAY_CLIENT_ID:}
     subscriptionKey: ${AI_GATEWAY_SUBSCRIPTION_KEY:}
     temperature: ${AI_GATEWAY_TEMPERATURE:}
+    reasoningEffort: ${AI_GATEWAY_REASONING_EFFORT:}
     connectTimeoutMs: ${AI_GATEWAY_CONNECT_TIMEOUT_MS:10000}
     readTimeoutMs: ${AI_GATEWAY_READ_TIMEOUT_MS:90000}
     maxRetries: ${AI_GATEWAY_MAX_RETRIES:2}

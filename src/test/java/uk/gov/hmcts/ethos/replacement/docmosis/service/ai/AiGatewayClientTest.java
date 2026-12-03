@@ -510,4 +510,20 @@ class AiGatewayClientTest {
         assertThat(meterRegistry.timer("et.ai.gateway.request.duration", "model", "gpt-4.1-mini", "outcome", "success")
                 .count()).isEqualTo(1L);
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void generateContent_includesReasoningEffortWhenConfigured() {
+        properties.setReasoningEffort("low");
+        String responseBody = "{\"choices\":[{\"message\":{\"content\":\"{\\\"ok\\\":true}\"}}]}";
+        when(restTemplate.exchange(eq(EXPECTED_URL), eq(HttpMethod.POST), any(HttpEntity.class), eq(String.class)))
+                .thenReturn(ResponseEntity.ok(responseBody));
+
+        String result = aiGatewayClient.generateContent("system", "prompt", List.of());
+
+        assertThat(result).isEqualTo("{\"ok\":true}");
+        ArgumentCaptor<HttpEntity<Map<String, Object>>> captor = ArgumentCaptor.forClass(HttpEntity.class);
+        verify(restTemplate).exchange(eq(EXPECTED_URL), eq(HttpMethod.POST), captor.capture(), eq(String.class));
+        assertThat(captor.getValue().getBody()).containsEntry("reasoning_effort", "low");
+    }
 }

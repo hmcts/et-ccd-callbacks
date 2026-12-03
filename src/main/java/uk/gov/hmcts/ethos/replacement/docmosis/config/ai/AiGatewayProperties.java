@@ -16,6 +16,7 @@ public class AiGatewayProperties {
     private String gatewayClientId;
     private String subscriptionKey;
     private Double temperature;
+    private String reasoningEffort;
     private int connectTimeoutMs = 10_000;
     private int readTimeoutMs = 90_000;
     private int maxRetries = 2;

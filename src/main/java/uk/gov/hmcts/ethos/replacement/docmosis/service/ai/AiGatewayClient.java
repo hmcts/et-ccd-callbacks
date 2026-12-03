@@ -153,6 +153,9 @@ public class AiGatewayClient {
         if (properties.getTemperature() != null) {
             requestBody.put("temperature", properties.getTemperature());
         }
+        if (StringUtils.isNotBlank(properties.getReasoningEffort())) {
+            requestBody.put("reasoning_effort", properties.getReasoningEffort().trim());
+        }
         requestBody.put("response_format", Map.of("type", "json_object"));
         requestBody.put("messages", messages);
         return requestBody;

@@ -660,6 +660,44 @@ class Et1AiVettingServiceTest {
     }
 
     @Test
+    void vetClaimInBackground_failsOpenWhenQueueInsertThrowsException() {
+        AiGatewayProperties properties = new AiGatewayProperties();
+        properties.setEnabled(true);
+        properties.setSubscriptionKey("test-key");
+        properties.setQueueEnabled(true);
+        SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
+
+        when(queueRepository.existsById(CASE_REFERENCE)).thenReturn(false);
+        when(queueRepository.save(any(AiVettingQueueJob.class)))
+                .thenThrow(new RuntimeException("Simulated DB connection failure"));
+
+        Et1AiVettingService queuedService = new Et1AiVettingService(
+                properties,
+                aiGatewayClient,
+                new Et1VettingPromptBuilder(),
+                documentReaderService,
+                objectMapper,
+                ccdClient,
+                adminUserService,
+                jpaVenueService,
+                pendingResultRepository,
+                featureToggleService,
+                meterRegistry,
+                queueRepository
+        );
+
+        CaseDetails submittedCase = CaseDataBuilder.builder()
+                .withEthosCaseReference("6000015/2026")
+                .withManagingOffice("Leeds")
+                .buildAsCaseDetails(ENGLANDWALES_CASE_TYPE_ID);
+        submittedCase.setCaseId(CASE_ID);
+
+        queuedService.vetClaimInBackground(submittedCase, ADMIN_TOKEN);
+
+        assertThat(meterRegistry.counter("et.ai.vetting.queue.enqueue_failed").count()).isEqualTo(1.0);
+    }
+
+    @Test
     void processQueuedCase_retrievesCaseVetsAndSubmitsEvent() throws Exception {
         CaseDetails retrievedCase = CaseDataBuilder.builder()
                 .withEthosCaseReference("6000014/2026")

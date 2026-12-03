@@ -225,11 +225,11 @@ public class Et1AiVettingService {
             log.warn("Cannot enqueue AI vetting job for case {}: invalid caseReference or blank caseTypeId", caseId);
             return;
         }
-        if (queueRepository.existsById(caseReference)) {
-            log.info("AI vetting queue job already exists for case {}, skipping duplicate enqueue.", caseId);
-            return;
-        }
         try {
+            if (queueRepository.existsById(caseReference)) {
+                log.info("AI vetting queue job already exists for case {}, skipping duplicate enqueue.", caseId);
+                return;
+            }
             AiVettingQueueJob job = AiVettingQueueJob.builder()
                     .caseReference(caseReference)
                     .caseTypeId(caseTypeId)
@@ -244,6 +244,12 @@ public class Et1AiVettingService {
             log.info("Enqueued background automated AI ET1 vetting job for case {}", caseId);
         } catch (DataIntegrityViolationException ex) {
             log.info("AI vetting queue job concurrently enqueued for case {}, skipping duplicate.", caseId);
+        } catch (Exception ex) {
+            if (meterRegistry != null) {
+                meterRegistry.counter("et.ai.vetting.queue.enqueue_failed").increment();
+            }
+            log.error("Failed to enqueue background AI ET1 vetting job for case {}; "
+                    + "submission will continue without automated vetting: {}", caseId, ex.getMessage(), ex);
         }
     }
 

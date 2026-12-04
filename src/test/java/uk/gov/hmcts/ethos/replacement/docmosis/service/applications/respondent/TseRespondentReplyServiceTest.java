@@ -341,7 +341,8 @@ class TseRespondentReplyServiceTest {
 
         Map<String, String> claimantPersonalisation = Map.of(
                 NotificationServiceConstants.CASE_NUMBER, CASE_NUMBER,
-                LINK_TO_CITIZEN_HUB, TEST_CUI_URL + "caseId");
+                LINK_TO_CITIZEN_HUB, TEST_CUI_URL + "caseId",
+                NotificationServiceConstants.MIGRATED_FROM_ECM, "");
 
         tseRespondentReplyService.sendRespondingToTribunalEmails(caseDetails, "token");
         verify(emailService, isEmailSentToClaimant)

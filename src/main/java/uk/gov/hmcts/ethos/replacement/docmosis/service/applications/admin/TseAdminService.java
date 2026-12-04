@@ -3,6 +3,7 @@ package uk.gov.hmcts.ethos.replacement.docmosis.service.applications.admin;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.ecm.common.helpers.UtilHelper;
@@ -37,6 +38,7 @@ import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_NUMBER;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_CITIZEN_HUB;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_EXUI;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.MIGRATED_FROM_ECM;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.MarkdownHelper.createTwoColumnTable;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.PseHelper.isPartyToNotifyMismatch;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.applications.TseHelper.getAdminSelectedApplicationType;
@@ -145,8 +147,6 @@ public class TseAdminService {
      * @param caseData in which the case details are extracted from
      */
     public void sendEmailToClaimant(String caseId, CaseData caseData) {
-        String caseNumber = caseData.getEthosCaseReference();
-
         List<TSEAdminEmailRecipientsData> emailsToSend = new ArrayList<>();
 
         // if claimant only or both parties: send Claimant Decision Email
@@ -169,7 +169,7 @@ public class TseAdminService {
             emailService.sendEmail(
                 emailRecipient.getRecipientTemplate(),
                 emailRecipient.getRecipientEmail(),
-                buildPersonalisation(caseNumber, caseId, emailRecipient.getRecipientName()));
+                buildPersonalisation(caseData, caseId, emailRecipient.getRecipientName()));
         }
     }
 
@@ -194,18 +194,20 @@ public class TseAdminService {
             return;
         }
 
-        Map<String, String> personalisation = buildPersonalisation(caseData.getEthosCaseReference(),
-                caseDetails.getCaseId(), respondent.getRespondentName());
+        Map<String, String> personalisation = buildPersonalisation(caseData, caseDetails.getCaseId(),
+                respondent.getRespondentName());
 
         emailService.sendEmail(tseAdminRecordRespondentTemplateId, respondentEmail, personalisation);
     }
 
-    private Map<String, String> buildPersonalisation(String caseNumber, String caseId, String recipientName) {
+    private Map<String, String> buildPersonalisation(CaseData caseData, String caseId, String recipientName) {
         Map<String, String> personalisation = new ConcurrentHashMap<>();
-        personalisation.put(CASE_NUMBER, caseNumber);
+        personalisation.put(CASE_NUMBER, caseData.getEthosCaseReference());
         personalisation.put(LINK_TO_CITIZEN_HUB, emailService.getCitizenCaseLink(caseId));
         personalisation.put(LINK_TO_EXUI, emailService.getExuiCaseLink(caseId));
         personalisation.put("name", recipientName);
+        personalisation.put(MIGRATED_FROM_ECM, StringUtils.isBlank(caseData.getMigratedFromEcm())
+                ? StringUtils.EMPTY : caseData.getMigratedFromEcm());
         return personalisation;
     }
 

@@ -21,6 +21,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.MIGRATED_FROM_ECM;
 
 @ExtendWith(MockitoExtension.class)
 class EmailServiceTest {
@@ -28,6 +29,7 @@ class EmailServiceTest {
     public static final String EXUI_URL = "https://manage-case.test.platform.hmcts.net/cases/case-details/";
     private static final String SYR_HOST = "https://et-syr.test.platform.hmcts.net/";
     private static final String SYR_CASE_DETAILS = "http://localhost:3003/case-details/";
+    private static final String YES = "Yes";
 
     @InjectMocks
     private transient EmailService emailService;
@@ -68,6 +70,14 @@ class EmailServiceTest {
         emailService.sendEmail("templateId", "emailAddress", createPersonalisation());
 
         verify(emailClient, times(1)).sendEmail(anyString(), anyString(), anyMap(), anyString());
+    }
+
+    @Test
+    void sendEmail_notSendWhenMigratedFromEcm() throws NotificationClientException {
+        Map<String, String> personalisation = createPersonalisation();
+        personalisation.put(MIGRATED_FROM_ECM, YES);
+        emailService.sendEmail("templateId", "emailAddress", personalisation);
+        verify(emailClient, times(0)).sendEmail(anyString(), anyString(), anyMap(), anyString());
     }
 
     @Test

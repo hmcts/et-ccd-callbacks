@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.ObjectUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.ecm.common.client.CcdClient;
@@ -49,6 +50,7 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServ
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CLAIMANT;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.ENGLISH_LANGUAGE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_CITIZEN_HUB;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.MIGRATED_FROM_ECM;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.DocumentHelper.createDocumentTypeItem;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Helper.getFirstListItem;
@@ -245,7 +247,9 @@ public class Et1SubmissionService {
                 Map.of(CASE_NUMBER, caseDetails.getCaseId(),
                         "firstName", userDetails.getFirstName(),
                         "lastName", userDetails.getLastName(),
-                        CLAIMANT, caseDetails.getCaseData().getClaimant()));
+                        CLAIMANT, caseDetails.getCaseData().getClaimant(), MIGRATED_FROM_ECM,
+                        StringUtils.isBlank(caseDetails.getCaseData().getMigratedFromEcm())
+                                ? StringUtils.EMPTY : caseDetails.getCaseData().getMigratedFromEcm()));
     }
 
     public void sendEt1ConfirmationClaimant(CaseDetails caseDetails, String userToken) {

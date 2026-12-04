@@ -62,6 +62,7 @@ import static uk.gov.hmcts.ecm.common.model.helper.Constants.NO;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.RESPONDENT_TITLE;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.ENGLISH_LANGUAGE;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.MIGRATED_FROM_ECM;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE_PARAM;
 
@@ -546,7 +547,8 @@ class PseRespondToTribunalServiceTest {
 
         Map<String, String> expectedMap = Map.of(
             "caseNumber", "6000001/2023",
-                LINK_TO_EXUI, EXUI_URL + "1677174791076683"
+            LINK_TO_EXUI, EXUI_URL + "1677174791076683",
+            "migratedFromEcm", ""
         );
 
         pseRespondToTribService.sendAcknowledgeEmail(caseDetails, AUTH_TOKEN);
@@ -593,7 +595,8 @@ class PseRespondToTribunalServiceTest {
                 "claimant", "Claimant Name",
                 "respondents", "Respondent One, Respondent Two",
                 "hearingDate", "25 December 2023 12:00",
-                LINK_TO_EXUI, EXUI_URL + "1677174791076683"
+                LINK_TO_EXUI, EXUI_URL + "1677174791076683",
+                "migratedFromEcm", ""
         );
 
         pseRespondToTribService.sendAcknowledgeEmail(caseDetails, AUTH_TOKEN);
@@ -618,7 +621,8 @@ class PseRespondToTribunalServiceTest {
             "caseNumber", "6000001/2023",
             "claimant", "Claimant Name",
             "respondents", "Respondent One, Respondent Two",
-            LINK_TO_CITIZEN_HUB, CITIZEN_HUB_URL + "1677174791076683"
+            LINK_TO_CITIZEN_HUB, CITIZEN_HUB_URL + "1677174791076683",
+            "migratedFromEcm", ""
         );
 
         pseRespondToTribService.sendClaimantEmail(caseDetails);
@@ -645,7 +649,8 @@ class PseRespondToTribunalServiceTest {
                 "caseNumber", "6000001/2023",
                 "claimant", "Claimant Name",
                 "respondents", "Respondent One, Respondent Two",
-                LINK_TO_CITIZEN_HUB, CITIZEN_HUB_URL + TEST_CASE_ID + WELSH_LANGUAGE_PARAM
+                LINK_TO_CITIZEN_HUB, CITIZEN_HUB_URL + TEST_CASE_ID + WELSH_LANGUAGE_PARAM,
+                "migratedFromEcm", ""
         );
 
         pseRespondToTribService.sendClaimantEmail(caseDetails);
@@ -704,7 +709,8 @@ class PseRespondToTribunalServiceTest {
             "claimant", "Claimant Name",
             "respondents", "Respondent One, Respondent Two",
             "hearingDate", "25 December 2023 12:00",
-                LINK_TO_EXUI, EXUI_URL + "1677174791076683"
+            LINK_TO_EXUI, EXUI_URL + "1677174791076683",
+            "migratedFromEcm", ""
         );
 
         pseRespondToTribService.sendTribunalEmail(caseDetails, RESPONDENT_TITLE);
@@ -744,7 +750,8 @@ class PseRespondToTribunalServiceTest {
             "claimant", "Claimant Name",
             "respondents", "Respondent One",
             "hearingDate", "",
-                LINK_TO_EXUI, EXUI_URL + "1677174791076683"
+            LINK_TO_EXUI, EXUI_URL + "1677174791076683",
+            "migratedFromEcm", ""
         );
 
         pseRespondToTribService.sendTribunalEmail(caseDetails, RESPONDENT_TITLE);
@@ -857,6 +864,100 @@ class PseRespondToTribunalServiceTest {
         when(tribunalOfficesService.getTribunalOffice(any())).thenReturn(TribunalOffice.MANCHESTER);
         pseRespondToTribService.sendEmailsForClaimantResponse(caseDetails, AUTH_TOKEN);
         verify(emailService, times(3)).sendEmail(any(), any(), any());
+    }
+
+    @ParameterizedTest
+    @MethodSource("migratedFromEcmArguments")
+    void sendEmails_withMigratedFromEcm(String migratedFromEcm, String expectedMigratedFromEcm) {
+        ReflectionTestUtils.setField(pseRespondToTribService,
+                "respondentRepResponseConfirmationTemplateId", TEMPLATE_ID);
+        caseData = CaseDataBuilder.builder()
+                .withEthosCaseReference("6000001/2024")
+                .withManagingOffice("Manchester")
+                .withClaimant("John Doe")
+                .withClaimantType("claimant@email.com")
+                .withClaimantHearingPreference(ENGLISH_LANGUAGE)
+                .withRespondent(RespondentSumType.builder().respondentName("Jane Doe").build())
+                .withClaimantRepresentedQuestion(YES)
+                .withRepresentativeClaimantType("Mark Doe", "mail@mail.com")
+                .withRespondentRepresentative("Jane Doe", "James Doe", "respondentrep@test.com")
+                .withNotification("Notification One", "Hearing")
+                .build();
+        caseData.setEt1OnlineSubmission(YES);
+        caseData.setMigratedFromEcm(migratedFromEcm);
+        caseData.setPseRespondentSelectOrderOrRequest(
+                DynamicFixedListType.from("1", "1 - Notification One", true));
+        caseData.setClaimantSelectNotification(
+                DynamicFixedListType.from("1", "1 - Notification One", true));
+
+        CaseDetails caseDetails = new CaseDetails();
+        caseDetails.setCaseData(caseData);
+        caseDetails.setCaseId(TEST_CASE_ID);
+
+        when(userIdamService.getUserDetails(any())).thenReturn(HelperTest.getUserDetails());
+        when(tribunalOfficesService.getTribunalOffice(any())).thenReturn(TribunalOffice.MANCHESTER);
+
+        caseData.setPseRespondentOrdReqCopyToOtherParty(YES);
+        pseRespondToTribService.sendAcknowledgeEmail(caseDetails, AUTH_TOKEN);
+        verify(emailService).sendEmail(TEMPLATE_ID, "mail@mail.com", Map.of(
+                "caseNumber", "6000001/2024",
+                LINK_TO_EXUI, EXUI_URL + TEST_CASE_ID,
+                MIGRATED_FROM_ECM, expectedMigratedFromEcm
+        ));
+
+        caseData.setPseRespondentOrdReqCopyToOtherParty(NO);
+        pseRespondToTribService.sendAcknowledgeEmail(caseDetails, AUTH_TOKEN);
+        verify(emailService).sendEmail(TEMPLATE_ID, "mail@mail.com", Map.of(
+                "caseNumber", "6000001/2024",
+                "claimant", "John Doe",
+                "respondents", "Jane Doe",
+                "hearingDate", "",
+                LINK_TO_EXUI, EXUI_URL + TEST_CASE_ID,
+                MIGRATED_FROM_ECM, expectedMigratedFromEcm
+        ));
+
+        caseData.setPseRespondentOrdReqCopyToOtherParty(YES);
+        pseRespondToTribService.sendClaimantEmail(caseDetails);
+        verify(emailService).sendEmail(TEMPLATE_ID, "claimant@email.com", Map.of(
+                "caseNumber", "6000001/2024",
+                "claimant", "John Doe",
+                "respondents", "Jane Doe",
+                LINK_TO_CITIZEN_HUB, CITIZEN_HUB_URL + TEST_CASE_ID,
+                MIGRATED_FROM_ECM, expectedMigratedFromEcm
+        ));
+
+        pseRespondToTribService.sendTribunalEmail(caseDetails, RESPONDENT_TITLE);
+        verify(emailService).sendEmail(TEMPLATE_ID, "manchesteret@justice.gov.uk", Map.of(
+                "caseNumber", "6000001/2024",
+                "application", "Notification One",
+                "claimant", "John Doe",
+                "respondents", "Jane Doe",
+                "hearingDate", "",
+                LINK_TO_EXUI, EXUI_URL + TEST_CASE_ID,
+                MIGRATED_FROM_ECM, expectedMigratedFromEcm
+        ));
+
+        caseData.setClaimantNotificationCopyToOtherParty(YES);
+        pseRespondToTribService.sendEmailsForClaimantResponse(caseDetails, AUTH_TOKEN);
+        verify(emailService).sendEmail(TEMPLATE_ID, "respondentrep@test.com", Map.of(
+                "claimant", "John Doe",
+                "respondents", "Jane Doe",
+                "respondentNames", "Jane Doe",
+                "caseNumber", "6000001/2024",
+                "hearingDate", "Not set",
+                LINK_TO_EXUI, EXUI_URL + TEST_CASE_ID,
+                "exuiCaseDetailsLink", EXUI_URL + TEST_CASE_ID,
+                MIGRATED_FROM_ECM, expectedMigratedFromEcm
+        ));
+    }
+
+    private static Stream<Arguments> migratedFromEcmArguments() {
+        return Stream.of(
+                Arguments.of(null, ""),
+                Arguments.of("   ", ""),
+                Arguments.of(YES, YES),
+                Arguments.of(NO, NO)
+        );
     }
 
     @Test

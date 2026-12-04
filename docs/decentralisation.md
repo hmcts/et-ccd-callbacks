@@ -79,7 +79,7 @@ To prevent locking contention on the monolithic `ccd.case_data.data` column, fre
 | **`digital_case_file`** | `V022__CreateDigitalCaseFileTables.sql` | Digital Case File bundle definitions, status, and pending bundle UUID | `case_reference REFERENCES ccd.case_data(reference) ON DELETE CASCADE` |
 | **`notification_view`** | `V023__CreateNotificationView.sql` | Read receipts / viewed status for tribunal notifications and TSE responses | `case_reference REFERENCES ccd.case_data(reference) ON DELETE CASCADE` |
 
-When a case is deleted or purged (via retain-and-dispose), cascading foreign keys ensure all associated off-blob domain data is automatically removed.
+When a case is deleted or purged (via retain-and-dispose), off-blob rows are removed in `EtRetainAndDisposePolicy.dispose` before the SDK deletes `ccd.case_data`; foreign keys on those tables also use `ON DELETE CASCADE`.
 
 ---
 
@@ -184,13 +184,34 @@ Other case types that do not have custom tables (e.g. `AdminCaseView`, `Multiple
 
 ## 5. Decentralised Retain & Dispose Policy
 
-In the decentralised model, retention and disposal runs locally against the `et_cos` database rather than through a central CCD cron job.
+In the decentralised model, retention and disposal runs locally against the `et_cos` database rather than through a central CCD cron job. The central retain-and-dispose service still disposes documents and the CCD case pointer; `et-cos` decides which cases are eligible, drives `MarkForDisposal` / `ConfirmDisposal`, and removes the local `ccd.case_data` row once CCD no longer returns the case.
 
-**`EtRetainAndDisposePolicy`** implements `uk.gov.hmcts.ccd.sdk.RetainAndDisposePolicy`:
-- Directly queries `ccd.case_data` in `et_cos`.
-- Evaluates disposal candidates based on ET policy:
-  1. **Deleted Cases**: Cases explicitly moved to state `Delete` are eligible for disposal immediately.
-  2. **Expired Draft Cases**: Unsubmitted draft cases in state `AWAITING_SUBMISSION_TO_HMCTS` created more than 365 days ago are eligible for disposal.
+**`EtRetainAndDisposePolicy`** implements `uk.gov.hmcts.ccd.sdk.RetainAndDisposePolicy` for **`ET_EnglandWales`** and **`ET_Scotland`** only (`ET_Admin` is excluded).
+
+### Candidate selection
+
+`findCandidatesForDisposal()` queries `ccd.case_data` in `et_cos`:
+
+1. **Deleted cases**: state `Delete` — eligible immediately.
+2. **Expired drafts**: state `AWAITING_SUBMISSION_TO_HMCTS` where `created_date` is more than **365** days ago.
+
+Eligibility uses the **local** `created_date` column. Creating a draft through ExUI or SYA sets that date to “now”; ageing a local test candidate requires updating `et_cos` (see [cftlib.md](cftlib.md#retain-and-dispose-dry-run)).
+
+### Local cleanup (`dispose`)
+
+Before the SDK deletes a `PendingDisposal` row from `ccd.case_data`, the runtime calls `dispose(caseReference)` on the policy bean. ET deletes rows from `hub_link_status`, `digital_case_file`, and `notification_view` for that reference.
+
+### Scheduled task and CCD events
+
+When mode is not `off`, a cron task (see `application.yaml`) runs the SDK `RetainAndDisposeTask`:
+
+| Phase | Live behaviour | Dry-run behaviour |
+|-------|----------------|-------------------|
+| Mark | Fires `MarkForDisposal` → state `PendingDisposal` | Logs `Dry run would mark case for disposal` only |
+| Confirm | Fires `ConfirmDisposal` → sets `resolved_ttl` (`TTLIncrement` `0`) | Logs `Dry run would confirm` only |
+| Local delete | After TTL and CCD returns not found, `dispose()` then deletes local `ccd.case_data` | Logs `Dry run would delete local case` only |
+
+Dry-run still evaluates the **circuit breaker** (below) but does not change case state or TTL.
 
 ### Configuration (`application.yaml`)
 
@@ -198,8 +219,8 @@ In the decentralised model, retention and disposal runs locally against the `et_
 ccd:
   decentralised-runtime:
     retain-and-dispose:
-      mode: ${ET_RETAIN_AND_DISPOSE_MODE:off}            # 'off' | 'audit' | 'live'
-      cron: "${ET_RETAIN_AND_DISPOSE_CRON:0 0 2 * * *}" # Nightly execution
+      mode: ${ET_RETAIN_AND_DISPOSE_MODE:off}            # 'off' | 'dry-run' | 'live'
+      cron: "${ET_RETAIN_AND_DISPOSE_CRON:0 0 2 * * *}" # Nightly execution (UTC zone below)
       zone: ${ET_RETAIN_AND_DISPOSE_ZONE:UTC}
       maximum-candidate-percentage-by-state:
         Delete: 100
@@ -207,6 +228,12 @@ ccd:
         username: ${ET_COS_SYSTEM_USER}
         password: ${ET_COS_SYSTEM_USER_PASSWORD}
 ```
+
+Deployed environments default to **`off`**. Use **`dry-run`** first to log candidates without side effects; use **`live`** only after backlog and system-user checks.
+
+**Circuit breaker:** before marking any case, the SDK compares tonight’s candidates to all cases in the same `case_type_id` and `state` (with `resolved_ttl` null). If the share exceeds a configured percentage, the **whole run aborts**. `Delete` is configured at **100%**; `AWAITING_SUBMISSION_TO_HMCTS` uses the SDK default (**5%**) unless overridden per state. Analyse draft backlog before enabling `live` in an environment with many old drafts.
+
+Further reference: [DTSSE retain-and-dispose guide](https://github.com/hmcts/dtsse-ccd-config-generator/blob/master/docs/retain-and-dispose.md). Local dry-run and test candidates: [cftlib.md — Retain and dispose dry-run](cftlib.md#retain-and-dispose-dry-run). Automated live path: `RetainAndDisposeCftlibTest` (`./gradlew cftlibTest`).
 
 ---
 

@@ -106,6 +106,7 @@ et-sya:
     devmemoryLimits: 1024Mi
     environment:
       ET_SYA_API_HOST: https://${SERVICE_FQDN}
+      CUI_URL: https://cui-ra-pr-1181.preview.platform.hmcts.net
       PCQ_ENABLED: true
       HMCTS_ACCESS: 'true'
 
@@ -122,6 +123,7 @@ et-syr:
     devmemoryLimits: 1024Mi
     environment:
       ET_SYA_API_HOST: https://${SERVICE_FQDN}
+      CUI_URL: https://cui-ra-pr-1181.preview.platform.hmcts.net
       PCQ_ENABLED: true
       HMCTS_ACCESS: 'true'
 

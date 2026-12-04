@@ -33,7 +33,7 @@ export async function createCaseViaCitizenUI(
   await page.goto(config.etSyaUiUrl);
   await citizenPreLoginPage.processPreLoginPagesForTheDraftApplication(region, typeOfClaim);
   await loginMethod();
-  await citizenPostLoginPage.processPostLoginPagesForTheDraftApplication();
+  await citizenPostLoginPage.processPostLoginPagesForTheDraftApplication(typeOfClaim);
   const location = region === 'EnglandWales' ? 'England' : region;
 
   if (typeOfClaim == 'Claiming for myself') {
@@ -171,7 +171,7 @@ export async function partiallyCreateCaseViaCitizenUI(
   await page.goto(config.etSyaUiUrl);
   await citizenPreLoginPage.processPreLoginPagesForTheDraftApplication(region, typeOfClaim);
   await loginMethod();
-  await citizenPostLoginPage.processPostLoginPagesForTheDraftApplication();
+  await citizenPostLoginPage.processPostLoginPagesForTheDraftApplication(typeOfClaim);
   const location = region === 'EnglandWales' ? 'England' : region;
   await personalDetailsPage.processPersonalDetails(userDetailsData.postcode, location, userDetailsData.addressOption);
   await page.getByRole('button', { name: 'Save as draft' }).click();

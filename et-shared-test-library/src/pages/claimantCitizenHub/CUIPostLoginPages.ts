@@ -3,9 +3,9 @@ import { expect } from '@playwright/test';
 
 export class CUIPostLoginPages extends BasePage {
 
-  async processPostLoginPagesForTheDraftApplication() {
+  async processPostLoginPagesForTheDraftApplication(typeOfClaim:string) {
     await this.newAccountLanding();
-    await this.stepsToMakeClaim();
+    await this.stepsToMakeClaim(typeOfClaim);
   }
 
   //select continue on the /new-account-landing page
@@ -15,14 +15,16 @@ export class CUIPostLoginPages extends BasePage {
   }
 
   //Verify Steps to making your claim page
-  async stepsToMakeClaim() {
+  async stepsToMakeClaim(typeOfClaim:string) {
     await this.page.waitForLoadState('load');
     await expect(this.page.getByRole('heading', { name:'Steps to making your claim' })).toBeVisible();
     await expect(this.page.getByText('Application Details')).toBeVisible();
 
     // your details
     await expect(this.page.getByText('Your details')).toBeVisible();
-    await expect(this.page.getByText('Personal details')).toBeVisible();
+    if(typeOfClaim == 'Claiming for myself') {
+      await expect(this.page.getByText('Personal details')).toBeVisible();
+    }
     await expect(this.page.getByText('Contact details')).toBeVisible();
     await expect(this.page.getByText('Your preferences')).toBeVisible();
 

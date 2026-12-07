@@ -1,5 +1,6 @@
 package uk.gov.hmcts.ethos.replacement.docmosis.utils;
 
+import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -193,5 +194,17 @@ final class NotificationUtilsTest {
         personalisation.remove(MIGRATED_FROM_ECM);
         personalisation.put(MIGRATED_FROM_ECM, YES_LOWERCASE);
         assertThat(NotificationUtils.isCaseMigratedFromEcm(Map.of(MIGRATED_FROM_ECM, YES_LOWERCASE))).isTrue();
+    }
+
+    @Test
+    void theGetMigratedFromEcmOrEmpty() {
+        // when case data is null should return empty string
+        assertThat(NotificationUtils.getMigratedFromEcmOrEmpty(null)).isEqualTo(StringUtils.EMPTY);
+        // when case data does not contain migrated from ECM key should return empty string
+        CaseData caseData = new CaseData();
+        assertThat(NotificationUtils.getMigratedFromEcmOrEmpty(caseData)).isEqualTo(StringUtils.EMPTY);
+        // when case data contains migrated from ECM key should return value
+        caseData.setMigratedFromEcm(YES_UPPERCASE);
+        assertThat(NotificationUtils.getMigratedFromEcmOrEmpty(caseData)).isEqualTo(YES_UPPERCASE);
     }
 }

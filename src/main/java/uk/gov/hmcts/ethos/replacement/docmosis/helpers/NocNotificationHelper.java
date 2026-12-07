@@ -1,13 +1,13 @@
 package uk.gov.hmcts.ethos.replacement.docmosis.helpers;
 
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.NotNull;
 import uk.gov.hmcts.et.common.model.ccd.CaseData;
 import uk.gov.hmcts.et.common.model.ccd.CaseDetails;
 import uk.gov.hmcts.et.common.model.ccd.types.ChangeOrganisationRequest;
 import uk.gov.hmcts.et.common.model.ccd.types.RespondentSumType;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.SolicitorRole;
+import uk.gov.hmcts.ethos.replacement.docmosis.utils.NotificationUtils;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -134,8 +134,7 @@ public final class NocNotificationHelper {
         personalisation.put(CLAIMANT, caseData.getClaimant());
         personalisation.put("list_of_respondents", getListOfRespondents(caseData));
         personalisation.put("case_number", caseData.getEthosCaseReference());
-        personalisation.put(MIGRATED_FROM_ECM,
-                StringUtils.isBlank(caseData.getMigratedFromEcm()) ? StringUtils.EMPTY : caseData.getMigratedFromEcm());
+        personalisation.put(MIGRATED_FROM_ECM, NotificationUtils.getMigratedFromEcmOrEmpty(caseData));
     }
 
     @NotNull

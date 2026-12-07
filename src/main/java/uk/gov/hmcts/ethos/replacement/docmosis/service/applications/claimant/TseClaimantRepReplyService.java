@@ -2,7 +2,6 @@ package uk.gov.hmcts.ethos.replacement.docmosis.service.applications.claimant;
 
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.io.FilenameUtils;
-import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.util.ObjectUtils;
@@ -25,6 +24,7 @@ import uk.gov.hmcts.ethos.replacement.docmosis.service.EmailService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.FeatureToggleService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.TornadoService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.applications.TseService;
+import uk.gov.hmcts.ethos.replacement.docmosis.utils.NotificationUtils;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -289,9 +289,7 @@ public class TseClaimantRepReplyService {
             personalisation.put(LINK_TO_CITIZEN_HUB, isNotBlank(respondentId)
                     ? emailService.getSyrCaseLink(caseDetails.getCaseId(), respondentId)
                     : emailService.getCitizenCaseLink(caseDetails.getCaseId()));
-            personalisation.put(MIGRATED_FROM_ECM,
-                    StringUtils.isBlank(caseData.getMigratedFromEcm())
-                            ? StringUtils.EMPTY : caseData.getMigratedFromEcm());
+            personalisation.put(MIGRATED_FROM_ECM, NotificationUtils.getMigratedFromEcmOrEmpty(caseData));
             emailService.sendEmail(replyToTribunalEmailToClaimantTemplateId, respondentEmail, personalisation);
         });
     }

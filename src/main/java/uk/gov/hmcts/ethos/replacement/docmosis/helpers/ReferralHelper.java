@@ -33,6 +33,7 @@ import uk.gov.hmcts.et.common.model.multiples.MultipleData;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.documents.ReferralTypeData;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.documents.ReferralTypeDocument;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.documents.TornadoDocument;
+import uk.gov.hmcts.ethos.replacement.docmosis.utils.NotificationUtils;
 
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
@@ -760,8 +761,7 @@ public final class ReferralHelper {
         personalisation.put(USERNAME, username);
         personalisation.put(REPLY_REFERRAL, isNew ? REPLY_REFERRAL_REF : REPLY_REFERRAL_REP);
         personalisation.put(LINK_TO_EXUI, linkToExui);
-        personalisation.put(MIGRATED_FROM_ECM,
-                StringUtils.isBlank(caseData.getMigratedFromEcm()) ? StringUtils.EMPTY : caseData.getMigratedFromEcm());
+        personalisation.put(MIGRATED_FROM_ECM, NotificationUtils.getMigratedFromEcmOrEmpty(caseData));
         return personalisation;
     }
 
@@ -786,8 +786,7 @@ public final class ReferralHelper {
         personalisation.put(USERNAME, username);
         personalisation.put(REPLY_REFERRAL, isNew ? REPLY_REFERRAL_REF : REPLY_REFERRAL_REP);
         personalisation.put(LINK_TO_EXUI, exuiLink);
-        personalisation.put(MIGRATED_FROM_ECM,
-                StringUtils.isBlank(leadCase.getMigratedFromEcm()) ? StringUtils.EMPTY : leadCase.getMigratedFromEcm());
+        personalisation.put(MIGRATED_FROM_ECM, NotificationUtils.getMigratedFromEcmOrEmpty(leadCase));
 
         if (isNew) {
             personalisation.put("body", EMAIL_BODY_NEW);

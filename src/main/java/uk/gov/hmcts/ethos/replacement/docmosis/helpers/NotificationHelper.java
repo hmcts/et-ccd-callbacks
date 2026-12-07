@@ -1,7 +1,6 @@
 package uk.gov.hmcts.ethos.replacement.docmosis.helpers;
 
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.StringUtils;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.ObjectUtils;
 import uk.gov.hmcts.et.common.model.ccd.CaseData;
@@ -11,6 +10,7 @@ import uk.gov.hmcts.et.common.model.ccd.types.RepresentedTypeC;
 import uk.gov.hmcts.et.common.model.ccd.types.RepresentedTypeR;
 import uk.gov.hmcts.et.common.model.ccd.types.RespondentSumType;
 import uk.gov.hmcts.ethos.replacement.docmosis.utils.ClaimantUtils;
+import uk.gov.hmcts.ethos.replacement.docmosis.utils.NotificationUtils;
 
 import java.util.List;
 import java.util.Map;
@@ -47,8 +47,7 @@ public final class NotificationHelper {
         personalisation.put(EMAIL_ADDRESS, ClaimantUtils.getClaimantEmailAddress(caseData));
         personalisation.put(CCD_ID, caseId);
         personalisation.put(NAME, caseData.getClaimant());
-        personalisation.put(MIGRATED_FROM_ECM,
-                StringUtils.isBlank(caseData.getMigratedFromEcm()) ? StringUtils.EMPTY : caseData.getMigratedFromEcm());
+        personalisation.put(MIGRATED_FROM_ECM, NotificationUtils.getMigratedFromEcmOrEmpty(caseData));
 
         return personalisation;
 
@@ -72,8 +71,7 @@ public final class NotificationHelper {
         personalisation.put(CASE_NUMBER, caseData.getEthosCaseReference());
         personalisation.put(EMAIL_ADDRESS, getEmailAddressForRespondent(caseData, respondent));
         personalisation.put(CCD_ID, caseDetails.getCaseId());
-        personalisation.put(MIGRATED_FROM_ECM,
-                StringUtils.isBlank(caseData.getMigratedFromEcm()) ? StringUtils.EMPTY : caseData.getMigratedFromEcm());
+        personalisation.put(MIGRATED_FROM_ECM, NotificationUtils.getMigratedFromEcmOrEmpty(caseData));
         RepresentedTypeR respondentRepresentative = getRespondentRepresentative(caseData, respondent);
 
         if (respondentRepresentative == null) {
@@ -174,8 +172,7 @@ public final class NotificationHelper {
         personalisation.put(EMAIL_ADDRESS,
                 isNullOrEmpty(caseData.getRepresentativeClaimantType().getRepresentativeEmailAddress()) ? EMPTY_STRING :
                 caseData.getRepresentativeClaimantType().getRepresentativeEmailAddress());
-        personalisation.put(MIGRATED_FROM_ECM,
-                StringUtils.isBlank(caseData.getMigratedFromEcm()) ? StringUtils.EMPTY : caseData.getMigratedFromEcm());
+        personalisation.put(MIGRATED_FROM_ECM, NotificationUtils.getMigratedFromEcmOrEmpty(caseData));
         return personalisation;
     }
 }

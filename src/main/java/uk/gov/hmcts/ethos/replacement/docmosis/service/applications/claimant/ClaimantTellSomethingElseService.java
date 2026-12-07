@@ -2,7 +2,6 @@ package uk.gov.hmcts.ethos.replacement.docmosis.service.applications.claimant;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.StringUtils;
 import org.json.JSONObject;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -25,6 +24,7 @@ import uk.gov.hmcts.ethos.replacement.docmosis.service.EmailService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.FeatureToggleService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.TornadoService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.exceptions.EmailServiceException;
+import uk.gov.hmcts.ethos.replacement.docmosis.utils.NotificationUtils;
 import uk.gov.hmcts.ethos.replacement.docmosis.utils.TSEApplicationTypeData;
 import uk.gov.service.notify.NotificationClient;
 import uk.gov.service.notify.NotificationClientException;
@@ -212,8 +212,7 @@ public class ClaimantTellSomethingElseService {
                 CLAIMANT, caseData.getClaimant(),
                 RESPONDENT_NAMES, getRespondentNames(caseData),
                 EXUI_CASE_DETAILS_LINK, emailService.getExuiCaseLink(caseDetails.getCaseId()),
-                MIGRATED_FROM_ECM,
-                StringUtils.isBlank(caseData.getMigratedFromEcm()) ? StringUtils.EMPTY : caseData.getMigratedFromEcm()
+                MIGRATED_FROM_ECM, NotificationUtils.getMigratedFromEcmOrEmpty(caseData)
         );
     }
 
@@ -227,8 +226,7 @@ public class ClaimantTellSomethingElseService {
         content.put(HEARING_DATE, getNearestHearingToReferral(caseData, NOT_SET));
         content.put(SHORT_TEXT, caseData.getClaimantTseSelectApplication());
         content.put(EXUI_CASE_DETAILS_LINK, emailService.getExuiCaseLink(caseDetails.getCaseId()));
-        content.put(MIGRATED_FROM_ECM,
-                StringUtils.isBlank(caseData.getMigratedFromEcm()) ? StringUtils.EMPTY : caseData.getMigratedFromEcm());
+        content.put(MIGRATED_FROM_ECM, NotificationUtils.getMigratedFromEcmOrEmpty(caseData));
 
         return content;
     }

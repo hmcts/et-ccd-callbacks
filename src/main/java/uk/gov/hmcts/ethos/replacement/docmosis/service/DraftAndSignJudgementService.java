@@ -14,6 +14,7 @@ import uk.gov.hmcts.et.common.model.ccd.CaseDetails;
 import uk.gov.hmcts.et.common.model.ccd.UploadedDocument;
 import uk.gov.hmcts.et.common.model.ccd.items.DocumentTypeItem;
 import uk.gov.hmcts.et.common.model.ccd.types.DraftAndSignJudgement;
+import uk.gov.hmcts.ethos.replacement.docmosis.utils.NotificationUtils;
 import uk.gov.service.notify.NotificationClientException;
 
 import java.io.IOException;
@@ -112,8 +113,7 @@ public class DraftAndSignJudgementService {
             SUBMITTED_DATE, UtilHelper.formatCurrentDate(LocalDate.now()),
             USER_NAME, reportDataService.getUserFullName(userToken),
             LINK_TO_DOCUMENT, getLinkToDocument(judgement, userToken),
-            MIGRATED_FROM_ECM, StringUtils.isBlank(caseData.getMigratedFromEcm())
-                    ? StringUtils.EMPTY : caseData.getMigratedFromEcm()
+            MIGRATED_FROM_ECM, NotificationUtils.getMigratedFromEcmOrEmpty(caseData)
         );
     }
 

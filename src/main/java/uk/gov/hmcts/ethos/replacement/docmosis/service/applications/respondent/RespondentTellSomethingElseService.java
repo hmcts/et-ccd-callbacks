@@ -2,7 +2,6 @@ package uk.gov.hmcts.ethos.replacement.docmosis.service.applications.respondent;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.StringUtils;
 import org.json.JSONObject;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -25,6 +24,7 @@ import uk.gov.hmcts.ethos.replacement.docmosis.service.EmailService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.FeatureToggleService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.TornadoService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.UserIdamService;
+import uk.gov.hmcts.ethos.replacement.docmosis.utils.NotificationUtils;
 import uk.gov.hmcts.ethos.replacement.docmosis.utils.TSEApplicationTypeData;
 import uk.gov.service.notify.NotificationClient;
 import uk.gov.service.notify.NotificationClientException;
@@ -225,8 +225,7 @@ public class RespondentTellSomethingElseService {
             CLAIMANT, caseData.getClaimant(),
             RESPONDENT_NAMES, getRespondentNames(caseData),
             EXUI_CASE_DETAILS_LINK, emailService.getExuiCaseLink(caseDetails.getCaseId()),
-            MIGRATED_FROM_ECM, StringUtils.isBlank(caseData.getMigratedFromEcm())
-                        ? StringUtils.EMPTY : caseData.getMigratedFromEcm()
+            MIGRATED_FROM_ECM, NotificationUtils.getMigratedFromEcmOrEmpty(caseData)
         );
     }
 
@@ -240,8 +239,7 @@ public class RespondentTellSomethingElseService {
             SHORT_TEXT, caseData.getResTseSelectApplication(),
             EXUI_CASE_DETAILS_LINK, emailService.getExuiCaseLink(detail.getCaseId()),
             APPLICANT_NAME, "You",
-            MIGRATED_FROM_ECM, StringUtils.isBlank(caseData.getMigratedFromEcm())
-                        ? StringUtils.EMPTY : caseData.getMigratedFromEcm()
+            MIGRATED_FROM_ECM, NotificationUtils.getMigratedFromEcmOrEmpty(caseData)
         );
     }
 
@@ -342,8 +340,7 @@ public class RespondentTellSomethingElseService {
                 DATE_PLUS_7, datePlus7,
                 LINK_TO_DOCUMENT, documentJson,
                 LINK_TO_CITIZEN_HUB, citizenPortalLink,
-                MIGRATED_FROM_ECM, StringUtils.isBlank(caseData.getMigratedFromEcm())
-                        ? StringUtils.EMPTY : caseData.getMigratedFromEcm()
+                MIGRATED_FROM_ECM, NotificationUtils.getMigratedFromEcmOrEmpty(caseData)
         );
     }
 

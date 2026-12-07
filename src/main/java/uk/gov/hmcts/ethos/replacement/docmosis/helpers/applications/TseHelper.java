@@ -22,6 +22,7 @@ import uk.gov.hmcts.ethos.replacement.docmosis.domain.documents.TseReplyData;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.documents.TseReplyDocument;
 import uk.gov.hmcts.ethos.replacement.docmosis.helpers.Helper;
 import uk.gov.hmcts.ethos.replacement.docmosis.utils.DocumentUtils;
+import uk.gov.hmcts.ethos.replacement.docmosis.utils.NotificationUtils;
 import uk.gov.service.notify.NotificationClient;
 import uk.gov.service.notify.NotificationClientException;
 import uk.gov.service.notify.RetentionPeriodDuration;
@@ -341,8 +342,7 @@ public final class TseHelper {
         personalisation.put(CLAIMANT, caseData.getClaimant());
         personalisation.put(RESPONDENTS, Helper.getRespondentNames(caseData));
         personalisation.put("linkToDocument", documentJson.toString());
-        personalisation.put(MIGRATED_FROM_ECM,
-                StringUtils.isBlank(caseData.getMigratedFromEcm()) ? StringUtils.EMPTY : caseData.getMigratedFromEcm());
+        personalisation.put(MIGRATED_FROM_ECM, NotificationUtils.getMigratedFromEcmOrEmpty(caseData));
 
         return personalisation;
     }
@@ -365,8 +365,7 @@ public final class TseHelper {
                 RESPONDENTS, Helper.getRespondentNames(caseData),
                 SHORT_TEXT, selectedApplication.getType(),
                 LINK_TO_EXUI, exuiUrl,
-                MIGRATED_FROM_ECM,
-                StringUtils.isBlank(caseData.getMigratedFromEcm()) ? StringUtils.EMPTY : caseData.getMigratedFromEcm()
+                MIGRATED_FROM_ECM, NotificationUtils.getMigratedFromEcmOrEmpty(caseData)
         );
     }
 

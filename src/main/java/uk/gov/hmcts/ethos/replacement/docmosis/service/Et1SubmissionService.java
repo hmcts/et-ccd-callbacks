@@ -4,7 +4,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.ObjectUtils;
-import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.ecm.common.client.CcdClient;
@@ -21,6 +20,7 @@ import uk.gov.hmcts.et.common.model.ccd.types.AdditionalCaseInfoType;
 import uk.gov.hmcts.et.common.model.ccd.types.UploadedDocumentType;
 import uk.gov.hmcts.ethos.replacement.docmosis.helpers.DocumentHelper;
 import uk.gov.hmcts.ethos.replacement.docmosis.helpers.FlagsImageHelper;
+import uk.gov.hmcts.ethos.replacement.docmosis.utils.NotificationUtils;
 
 import java.io.IOException;
 import java.time.LocalDate;
@@ -248,8 +248,7 @@ public class Et1SubmissionService {
                         "firstName", userDetails.getFirstName(),
                         "lastName", userDetails.getLastName(),
                         CLAIMANT, caseDetails.getCaseData().getClaimant(), MIGRATED_FROM_ECM,
-                        StringUtils.isBlank(caseDetails.getCaseData().getMigratedFromEcm())
-                                ? StringUtils.EMPTY : caseDetails.getCaseData().getMigratedFromEcm()));
+                        NotificationUtils.getMigratedFromEcmOrEmpty(caseDetails.getCaseData())));
     }
 
     public void sendEt1ConfirmationClaimant(CaseDetails caseDetails, String userToken) {

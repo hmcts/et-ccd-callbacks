@@ -287,30 +287,18 @@ class AiGatewayClientTest {
 
     @Test
     void generateContent_retriesOn429AndReturnsResult() {
-        String responseBody = """
-                {
-                  "choices": [
-                    {
-                      "message": {
-                        "content": "{\\"retried\\": true}"
-                      }
-                    }
-                  ]
-                }
-                """;
         when(restTemplate.exchange(
                 eq(EXPECTED_URL),
                 eq(HttpMethod.POST),
                 any(HttpEntity.class),
                 eq(String.class)))
                 .thenThrow(HttpClientErrorException.create(
-                        HttpStatus.TOO_MANY_REQUESTS, "Too Many Requests", HttpHeaders.EMPTY, new byte[0], null))
-                .thenReturn(ResponseEntity.ok(responseBody));
+                        HttpStatus.TOO_MANY_REQUESTS, "Too Many Requests", HttpHeaders.EMPTY, new byte[0], null));
 
         String result = aiGatewayClient.generateContent("System", "Prompt", List.of());
 
-        assertThat(result).isEqualTo("{\"retried\": true}");
-        verify(restTemplate, times(2)).exchange(
+        assertThat(result).isNull();
+        verify(restTemplate, times(1)).exchange(
                 eq(EXPECTED_URL),
                 eq(HttpMethod.POST),
                 any(HttpEntity.class),
@@ -498,14 +486,14 @@ class AiGatewayClientTest {
 
         String responseBody = "{\"choices\":[{\"message\":{\"content\":\"{\\\"ok\\\":true}\"}}]}";
         when(restTemplate.exchange(eq(EXPECTED_URL), eq(HttpMethod.POST), any(HttpEntity.class), eq(String.class)))
-                .thenThrow(HttpClientErrorException.create(
-                        HttpStatus.TOO_MANY_REQUESTS, "Too Many Requests", HttpHeaders.EMPTY, null, null))
+                .thenThrow(HttpServerErrorException.create(
+                        HttpStatus.SERVICE_UNAVAILABLE, "Service Unavailable", HttpHeaders.EMPTY, null, null))
                 .thenReturn(ResponseEntity.ok(responseBody));
 
         String result = clientWithMetrics.generateContent("system", "prompt", List.of());
 
         assertThat(result).isEqualTo("{\"ok\":true}");
-        assertThat(meterRegistry.counter("et.ai.gateway.retries", "model", "gpt-4.1-mini", "reason", "429").count())
+        assertThat(meterRegistry.counter("et.ai.gateway.retries", "model", "gpt-4.1-mini", "reason", "5xx").count())
                 .isEqualTo(1.0);
         assertThat(meterRegistry.timer("et.ai.gateway.request.duration", "model", "gpt-4.1-mini", "outcome", "success")
                 .count()).isEqualTo(1L);

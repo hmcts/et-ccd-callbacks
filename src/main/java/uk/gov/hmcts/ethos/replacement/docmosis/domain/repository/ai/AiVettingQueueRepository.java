@@ -93,13 +93,17 @@ public interface AiVettingQueueRepository extends JpaRepository<AiVettingQueueJo
            + "j.errorMessage = :errorMessage, "
            + "j.retryCount = j.retryCount + 1, "
            + "j.lockedBy = NULL, "
-           + "j.lockedUntil = NULL, "
+           + "j.lockedUntil = CASE "
+           + "WHEN (j.retryCount + 1) >= :maxRetries THEN NULL "
+           + "ELSE :nextRetryAt "
+           + "END, "
            + "j.processedAt = :processedAt "
            + "WHERE j.caseReference = :caseReference")
     int incrementRetryAndMarkFailureIfMax(@Param("caseReference") Long caseReference,
                                           @Param("errorMessage") String errorMessage,
                                           @Param("maxRetries") int maxRetries,
-                                          @Param("processedAt") Instant processedAt);
+                                          @Param("processedAt") Instant processedAt,
+                                          @Param("nextRetryAt") Instant nextRetryAt);
 
     @Modifying
     @Transactional

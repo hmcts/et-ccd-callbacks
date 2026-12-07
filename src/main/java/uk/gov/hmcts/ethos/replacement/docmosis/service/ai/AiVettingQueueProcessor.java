@@ -110,9 +110,12 @@ public class AiVettingQueueProcessor {
     private void handleFailure(AiVettingQueueJob job, String rawError, int maxRetries) {
         String errorMessage = StringUtils.abbreviate(
                 StringUtils.defaultIfBlank(rawError, "Unknown error"), MAX_ERROR_MESSAGE_LENGTH);
-        queueRepository.incrementRetryAndMarkFailureIfMax(
-                job.getCaseReference(), errorMessage, maxRetries, Instant.now());
         int nextRetryCount = (job.getRetryCount() == null ? 0 : job.getRetryCount()) + 1;
+        Instant now = Instant.now();
+        long delaySeconds = (long) Math.max(0, aiGatewayProperties.getQueueRetryDelaySeconds()) * nextRetryCount;
+        Instant nextRetryAt = now.plusSeconds(delaySeconds);
+        queueRepository.incrementRetryAndMarkFailureIfMax(
+                job.getCaseReference(), errorMessage, maxRetries, now, nextRetryAt);
         recordQueueOutcome(nextRetryCount >= maxRetries ? "failed" : "retried");
     }
 

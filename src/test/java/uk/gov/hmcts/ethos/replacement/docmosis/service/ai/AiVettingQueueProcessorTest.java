@@ -116,7 +116,7 @@ class AiVettingQueueProcessorTest {
         processor.pollAndProcessJobs();
 
         verify(queueRepository).incrementRetryAndMarkFailureIfMax(
-                eq(CASE_REF), anyString(), eq(3), any(Instant.class));
+                eq(CASE_REF), anyString(), eq(3), any(Instant.class), any(Instant.class));
         assertThat(meterRegistry.counter("et.ai.vetting.queue.jobs", "outcome", "failed").count()).isEqualTo(1.0);
     }
 
@@ -144,7 +144,7 @@ class AiVettingQueueProcessorTest {
 
         verify(queueRepository).releaseLock(eq(CASE_REF), anyString());
         verify(queueRepository, never()).incrementRetryAndMarkFailureIfMax(
-                eq(CASE_REF), anyString(), anyInt(), any(Instant.class));
+                eq(CASE_REF), anyString(), anyInt(), any(Instant.class), any(Instant.class));
         assertThat(meterRegistry.counter("et.ai.vetting.executor.rejected").count()).isEqualTo(1.0);
     }
 }

@@ -181,9 +181,12 @@ public class AiGatewayClient {
                     return null;
                 } catch (HttpClientErrorException.TooManyRequests ex) {
                     outcome = "rate_limited";
-                    if (!shouldRetryTransientError(attempt, maxAttempts, outcome, "429", ex)) {
-                        return null;
-                    }
+                    String retryAfter = ex.getResponseHeaders() != null
+                            ? ex.getResponseHeaders().getFirst(HttpHeaders.RETRY_AFTER)
+                            : null;
+                    log.warn("AI Gateway rate limited (429, retryAfter={}); failing fast so DB queue retries "
+                            + "after cooldown: {}", retryAfter, ex.getMessage());
+                    return null;
                 } catch (HttpServerErrorException ex) {
                     outcome = "server_error";
                     if (!shouldRetryTransientError(attempt, maxAttempts, outcome, "5xx", ex)) {

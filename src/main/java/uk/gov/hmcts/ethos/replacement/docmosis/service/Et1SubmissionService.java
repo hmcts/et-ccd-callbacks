@@ -30,7 +30,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ForkJoinPool;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -125,11 +124,8 @@ public class Et1SubmissionService {
         try {
             acasCertificates = retrieveAndAddAcasCertificates(caseDetails.getCaseData(),
                     userToken, caseDetails.getCaseTypeId());
-        } catch (ExecutionException ex) {
-            log.error("Failed to retrieve ACAS certificates", ex);
-        } catch (InterruptedException ex) {
-            log.error("Failed to retrieve ACAS certificates", ex);
-            Thread.currentThread().interrupt();
+        } catch (Exception e) {
+            log.error("Failed to retrieve ACAS certificates", e);
         }
         return acasCertificates;
     }
@@ -208,7 +204,7 @@ public class Et1SubmissionService {
 
     @SuppressWarnings("PMD.SignatureDeclareThrowsException")
     public List<DocumentTypeItem> retrieveAndAddAcasCertificates(
-            CaseData caseData, String userToken, String caseTypeId) throws ExecutionException, InterruptedException {
+            CaseData caseData, String userToken, String caseTypeId) throws Exception {
         if (isEmpty(caseData.getRespondentCollection())) {
             return new ArrayList<>();
         }

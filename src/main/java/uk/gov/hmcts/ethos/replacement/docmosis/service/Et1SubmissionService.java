@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ForkJoinPool;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -124,8 +125,11 @@ public class Et1SubmissionService {
         try {
             acasCertificates = retrieveAndAddAcasCertificates(caseDetails.getCaseData(),
                     userToken, caseDetails.getCaseTypeId());
-        } catch (Exception e) {
-            log.error("Failed to retrieve ACAS certificates", e);
+        } catch (ExecutionException ex) {
+            log.error("Failed to retrieve ACAS certificates", ex);
+        } catch (InterruptedException ex) {
+            log.error("Failed to retrieve ACAS certificates", ex);
+            Thread.currentThread().interrupt();
         }
         return acasCertificates;
     }
@@ -204,7 +208,7 @@ public class Et1SubmissionService {
 
     @SuppressWarnings("PMD.SignatureDeclareThrowsException")
     public List<DocumentTypeItem> retrieveAndAddAcasCertificates(
-            CaseData caseData, String userToken, String caseTypeId) throws Exception {
+            CaseData caseData, String userToken, String caseTypeId) throws ExecutionException, InterruptedException {
         if (isEmpty(caseData.getRespondentCollection())) {
             return new ArrayList<>();
         }
@@ -240,7 +244,7 @@ public class Et1SubmissionService {
     }
 
     public void sendEt1ConfirmationMyHmcts(CaseDetails caseDetails, String userToken) {
-        log.info("Sending ET1 confirmation email for case {}", caseDetails.getCaseId());
+        log.info("Sending ET1 confirmation email for case (my hmcts) {}", caseDetails.getCaseId());
         UserDetails userDetails = userIdamService.getUserDetails(userToken);
         emailService.sendEmail(et1ProfessionalSubmissionTemplateId,
                 userDetails.getEmail(),
@@ -253,7 +257,7 @@ public class Et1SubmissionService {
 
     public void sendEt1ConfirmationClaimant(CaseDetails caseDetails, String userToken) {
         try {
-            log.info("Sending ET1 confirmation email for case {}", caseDetails.getCaseId());
+            log.info("Sending ET1 confirmation email for case (claimant) {}", caseDetails.getCaseId());
             UserDetails userDetails = userIdamService.getUserDetails(userToken);
             String templateId = WELSH_LANGUAGE.equals(findLanguagePreference(caseDetails.getCaseData()))
                     ? claimantSubmissionTemplateIdWelsh
@@ -265,7 +269,8 @@ public class Et1SubmissionService {
                                     : caseDetails.getCaseData().getEthosCaseReference(),
                             "firstName", userDetails.getFirstName(),
                             "lastName", userDetails.getLastName(),
-                            LINK_TO_CITIZEN_HUB, emailService.getCitizenCaseLink(caseDetails.getCaseId())
+                            LINK_TO_CITIZEN_HUB, emailService.getCitizenCaseLink(caseDetails.getCaseId()),
+                            MIGRATED_FROM_ECM, NotificationUtils.getMigratedFromEcmOrEmpty(caseDetails.getCaseData())
                     ));
 
         } catch (Exception e) {

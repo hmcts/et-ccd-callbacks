@@ -19,6 +19,7 @@ import uk.gov.hmcts.et.common.model.ccd.types.SendNotificationType;
 import uk.gov.hmcts.et.common.model.ccd.types.SendNotificationTypeItem;
 import uk.gov.hmcts.et.common.model.ccd.types.UploadedDocumentType;
 import uk.gov.hmcts.ethos.replacement.docmosis.helpers.NotificationHelper;
+import uk.gov.hmcts.ethos.replacement.docmosis.utils.NotificationUtils;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -36,6 +37,7 @@ import static uk.gov.hmcts.ecm.common.model.helper.Constants.NOT_VIEWED_YET;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.RESPONDENT_ONLY;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.TRIBUNAL;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.MIGRATED_FROM_ECM;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Helper.createLinkForUploadedDocument;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Helper.getRespondentNames;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Helper.isClaimantNonSystemUser;
@@ -186,9 +188,9 @@ public class RespondNotificationService {
     }
 
     /**
-     * Gets markdown containing the details of the notification responses.
+     * Gets Markdown containing the details of the notification responses.
      * @param sendNotificationType notification
-     * @return markdown of responses
+     * @return Markdown of responses
      */
     private String getRespondNotificationMarkdown(SendNotificationType sendNotificationType) {
         var respondNotificationTypeCollection = sendNotificationType.getRespondNotificationTypeCollection();
@@ -235,7 +237,8 @@ public class RespondNotificationService {
             "environmentUrl", envUrl,
             "claimant", caseData.getClaimant(),
             "respondents", getRespondentNames(caseData),
-            "notificationTitle", sendNotificationTitle
+            "notificationTitle", sendNotificationTitle,
+                MIGRATED_FROM_ECM, NotificationUtils.getMigratedFromEcmOrEmpty(caseData)
         );
     }
 
@@ -322,8 +325,8 @@ public class RespondNotificationService {
         Optional<SendNotificationTypeItem> sendNotificationTypeItemOptional =
             sendNotificationService.getSendNotification(caseData);
         if (sendNotificationTypeItemOptional.isEmpty()) {
-            log.warn(caseDetails.getCaseId() + " failed to create and send notification due to missing notification "
-                + "details");
+            log.warn("{} failed to create and send notification due to missing notification details",
+                    caseDetails.getCaseId());
             return;
         }
         SendNotificationType sendNotificationType = sendNotificationTypeItemOptional.get().getValue();

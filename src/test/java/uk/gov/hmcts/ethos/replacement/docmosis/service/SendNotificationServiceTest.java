@@ -55,6 +55,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.BOTH_PARTIES;
+import static uk.gov.hmcts.ecm.common.model.helper.Constants.GROUP_CLAIMS;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.NO;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.NOT_STARTED_YET;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.NOT_VIEWED_YET;
@@ -65,6 +66,8 @@ import static uk.gov.hmcts.ecm.common.model.helper.Constants.TRIBUNAL;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE_PARAM;
+import static uk.gov.hmcts.ethos.replacement.docmosis.domain.notifications.NotificationViews.CONSIDERING_CLAIMS_TOGETHER;
+import static uk.gov.hmcts.ethos.replacement.docmosis.domain.notifications.NotificationViews.RESPONSE_OPTIONAL;
 import static uk.gov.hmcts.ethos.replacement.docmosis.service.SendNotificationService.CASE_MANAGEMENT_ORDERS_REQUESTS;
 import static uk.gov.hmcts.ethos.replacement.docmosis.service.SendNotificationService.EMPLOYER_CONTRACT_CLAIM;
 import static uk.gov.hmcts.ethos.replacement.docmosis.service.SendNotificationService.NOTICE_OF_EMPLOYER_CONTRACT_CLAIM;
@@ -236,6 +239,38 @@ class SendNotificationServiceTest {
     void testCreateSendNotificationWhenCmoAndNoResponseRequired() {
         caseData.setSendNotificationSubject(List.of(CASE_MANAGEMENT_ORDERS_REQUESTS));
         caseData.setSendNotificationSelectParties(RESPONDENT_ONLY);
+        sendNotificationService.createSendNotification(caseData);
+        SendNotificationType sendNotificationType = caseData.getSendNotificationCollection().getFirst().getValue();
+        assertEquals(NOT_VIEWED_YET, sendNotificationType.getNotificationState());
+    }
+
+    @Test
+    void testCreateSendNotificationWhenConsideringClaimsTogetherResponseRequired() {
+        caseData.setSendNotificationSubject(List.of(GROUP_CLAIMS));
+        caseData.setSendNotificationGroupClaims(CONSIDERING_CLAIMS_TOGETHER);
+        caseData.setSendNotificationSelectParties(BOTH_PARTIES);
+        caseData.setSendNotificationResponseTribunal(SEND_NOTIFICATION_RESPONSE_REQUIRED);
+        sendNotificationService.createSendNotification(caseData);
+        SendNotificationType sendNotificationType = caseData.getSendNotificationCollection().getFirst().getValue();
+        assertEquals(RESPONSE_OPTIONAL, sendNotificationType.getNotificationState());
+    }
+
+    @Test
+    void testCreateSendNotificationWhenConsideringClaimsTogetherRespondentOnlyRequired() {
+        caseData.setSendNotificationSubject(List.of(GROUP_CLAIMS));
+        caseData.setSendNotificationGroupClaims(CONSIDERING_CLAIMS_TOGETHER);
+        caseData.setSendNotificationSelectParties(RESPONDENT_ONLY);
+        caseData.setSendNotificationResponseTribunal(SEND_NOTIFICATION_RESPONSE_REQUIRED);
+        sendNotificationService.createSendNotification(caseData);
+        SendNotificationType sendNotificationType = caseData.getSendNotificationCollection().getFirst().getValue();
+        assertEquals(NOT_VIEWED_YET, sendNotificationType.getNotificationState());
+    }
+
+    @Test
+    void testCreateSendNotificationWhenConsideringClaimsTogetherNoResponseRequired() {
+        caseData.setSendNotificationSubject(List.of(GROUP_CLAIMS));
+        caseData.setSendNotificationGroupClaims(CONSIDERING_CLAIMS_TOGETHER);
+        caseData.setSendNotificationResponseTribunal(NO);
         sendNotificationService.createSendNotification(caseData);
         SendNotificationType sendNotificationType = caseData.getSendNotificationCollection().getFirst().getValue();
         assertEquals(NOT_VIEWED_YET, sendNotificationType.getNotificationState());

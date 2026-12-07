@@ -13,16 +13,20 @@ import uk.gov.hmcts.et.common.model.ccd.types.SendNotificationType;
 import uk.gov.hmcts.et.common.model.ccd.types.SendNotificationTypeItem;
 import uk.gov.hmcts.et.common.model.ccd.types.TseRespondType;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static uk.gov.hmcts.ecm.common.model.helper.Constants.GROUP_CLAIMS;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.NOT_STARTED_YET;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.NOT_VIEWED_YET;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.SUBMITTED;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.VIEWED;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
+import static uk.gov.hmcts.ethos.replacement.docmosis.domain.notifications.NotificationViews.CONSIDERING_CLAIMS_TOGETHER;
+import static uk.gov.hmcts.ethos.replacement.docmosis.domain.notifications.NotificationViews.RESPONSE_OPTIONAL;
 
 class NotificationViewsTest {
 
@@ -155,6 +159,153 @@ class NotificationViewsTest {
         SendNotificationType notification = caseData.getSendNotificationCollection().getFirst().getValue();
         assertThat(notification.getNotificationState()).isEqualTo(NOT_VIEWED_YET);
         assertThat(notification.getRespondNotificationTypeCollection().getFirst().getValue().getState()).isEmpty();
+    }
+
+    @Test
+    void marksExpiredResponseOptionalConsideringClaimsTogetherNotificationAsViewed() {
+        CaseData caseData = consideringClaimsTogetherCaseData(RESPONSE_OPTIONAL, "27 August 2026");
+
+        NotificationViews.apply(caseData, Set.of("notification"), LocalDate.of(2026, 9, 4));
+
+        assertThat(caseData.getSendNotificationCollection().getFirst().getValue().getNotificationState())
+            .isEqualTo(VIEWED);
+    }
+
+    @Test
+    void keepsResponseOptionalConsideringClaimsTogetherNotificationOnSeventhDay() {
+        CaseData caseData = consideringClaimsTogetherCaseData(RESPONSE_OPTIONAL, "27 August 2026");
+
+        NotificationViews.apply(caseData, Set.of("notification"), LocalDate.of(2026, 9, 3));
+
+        assertThat(caseData.getSendNotificationCollection().getFirst().getValue().getNotificationState())
+            .isEqualTo(RESPONSE_OPTIONAL);
+    }
+
+    @Test
+    void projectsExpiredResponseOptionalConsideringClaimsTogetherNotificationAsNotViewedUntilViewed() {
+        CaseData caseDataWithNoViews = consideringClaimsTogetherCaseData(RESPONSE_OPTIONAL, "27 August 2026");
+        CaseData caseDataWithOtherView = consideringClaimsTogetherCaseData(RESPONSE_OPTIONAL, "27 August 2026");
+
+        NotificationViews.apply(caseDataWithNoViews, Set.of(), LocalDate.of(2026, 9, 4));
+        NotificationViews.apply(caseDataWithOtherView, Set.of("other"), LocalDate.of(2026, 9, 4));
+
+        assertThat(caseDataWithNoViews.getSendNotificationCollection().getFirst().getValue().getNotificationState())
+            .isEqualTo(NOT_VIEWED_YET);
+        assertThat(caseDataWithOtherView.getSendNotificationCollection().getFirst().getValue().getNotificationState())
+            .isEqualTo(NOT_VIEWED_YET);
+    }
+
+    @Test
+    void keepsExpiredResponseOptionalNotificationUnchangedWhenTribunalResponseRequiresReply() {
+        CaseData caseData = consideringClaimsTogetherCaseData(RESPONSE_OPTIONAL, "27 August 2026");
+        SendNotificationType notification = caseData.getSendNotificationCollection().getFirst().getValue();
+        notification.setRespondNotificationTypeCollection(List.of(GenericTypeItem.<RespondNotificationType>builder()
+            .id("tribunalResponse")
+            .value(RespondNotificationType.builder().state(NOT_STARTED_YET).isClaimantResponseDue(YES).build())
+            .build()));
+
+        NotificationViews.apply(caseData, Set.of(), LocalDate.of(2026, 9, 4));
+
+        assertThat(notification.getNotificationState()).isEqualTo(RESPONSE_OPTIONAL);
+    }
+
+    @Test
+    void marksExpiredConsideringClaimsTogetherNotificationAsViewed() {
+        CaseData caseData = consideringClaimsTogetherCaseData(NOT_STARTED_YET, "27 August 2026");
+
+        NotificationViews.apply(caseData, Set.of("notification"), LocalDate.of(2026, 9, 4));
+
+        assertThat(caseData.getSendNotificationCollection().getFirst().getValue().getNotificationState())
+            .isEqualTo(VIEWED);
+    }
+
+    @Test
+    void keepsConsideringClaimsTogetherNotificationNotStartedOnSeventhDay() {
+        CaseData caseData = consideringClaimsTogetherCaseData(NOT_STARTED_YET, "27 August 2026");
+
+        NotificationViews.apply(caseData, Set.of("notification"), LocalDate.of(2026, 9, 3));
+
+        assertThat(caseData.getSendNotificationCollection().getFirst().getValue().getNotificationState())
+            .isEqualTo(NOT_STARTED_YET);
+    }
+
+    @Test
+    void keepsExpiredConsideringClaimsTogetherNotificationNotStartedUntilViewed() {
+        CaseData caseData = consideringClaimsTogetherCaseData(NOT_STARTED_YET, "27 August 2026");
+
+        NotificationViews.apply(caseData, Set.of("other"), LocalDate.of(2026, 9, 4));
+
+        assertThat(caseData.getSendNotificationCollection().getFirst().getValue().getNotificationState())
+            .isEqualTo(NOT_STARTED_YET);
+    }
+
+    @Test
+    void keepsSubmittedConsideringClaimsTogetherNotificationSubmittedAfterSevenDays() {
+        CaseData caseData = consideringClaimsTogetherCaseData(SUBMITTED, "27 August 2026");
+
+        NotificationViews.apply(caseData, Set.of("notification"), LocalDate.of(2026, 9, 4));
+
+        assertThat(caseData.getSendNotificationCollection().getFirst().getValue().getNotificationState())
+            .isEqualTo(SUBMITTED);
+    }
+
+    @Test
+    void keepsExpiredConsideringClaimsTogetherNotificationNotStartedWhenTribunalResponseRequiresReply() {
+        CaseData caseData = consideringClaimsTogetherCaseData(NOT_STARTED_YET, "27 August 2026");
+        SendNotificationType notification = caseData.getSendNotificationCollection().getFirst().getValue();
+        notification.setRespondNotificationTypeCollection(List.of(GenericTypeItem.<RespondNotificationType>builder()
+            .id("tribunalResponse")
+            .value(RespondNotificationType.builder().state(NOT_STARTED_YET).isClaimantResponseDue(YES).build())
+            .build()));
+
+        NotificationViews.apply(caseData, Set.of("notification"), LocalDate.of(2026, 9, 4));
+
+        assertThat(notification.getNotificationState()).isEqualTo(NOT_STARTED_YET);
+    }
+
+    @Test
+    void keepsConsideringClaimsTogetherNotificationNotStartedWhenDateIsUnparseableOrMissing() {
+        CaseData invalidDateCase = consideringClaimsTogetherCaseData(NOT_STARTED_YET, "invalid-date");
+        CaseData missingDateCase = consideringClaimsTogetherCaseData(NOT_STARTED_YET, null);
+
+        NotificationViews.apply(invalidDateCase, Set.of("notification"), LocalDate.of(2026, 9, 4));
+        NotificationViews.apply(missingDateCase, Set.of("notification"), LocalDate.of(2026, 9, 4));
+
+        assertThat(invalidDateCase.getSendNotificationCollection().getFirst().getValue().getNotificationState())
+            .isEqualTo(NOT_STARTED_YET);
+        assertThat(missingDateCase.getSendNotificationCollection().getFirst().getValue().getNotificationState())
+            .isEqualTo(NOT_STARTED_YET);
+    }
+
+    @Test
+    void keepsOtherGroupClaimsNotificationTypeNotStartedWhenNotStartedYet() {
+        CaseData caseData = consideringClaimsTogetherCaseData(NOT_STARTED_YET, "27 August 2026");
+        caseData.getSendNotificationCollection().getFirst().getValue()
+            .setSendNotificationGroupClaims("You're now part of a group claim");
+
+        NotificationViews.apply(caseData, Set.of("notification"), LocalDate.of(2026, 9, 4));
+
+        assertThat(caseData.getSendNotificationCollection().getFirst().getValue().getNotificationState())
+            .isEqualTo(NOT_STARTED_YET);
+    }
+
+    @Test
+    void canMarkAsViewedReturnsFalseForNullNotification() {
+        assertThat(NotificationViews.canMarkAsViewed(null)).isFalse();
+    }
+
+    private static CaseData consideringClaimsTogetherCaseData(String state, String date) {
+        CaseData caseData = new CaseData();
+        caseData.setSendNotificationCollection(new ArrayList<>(List.of(SendNotificationTypeItem.builder()
+            .id("notification")
+            .value(SendNotificationType.builder()
+                .date(date)
+                .notificationState(state)
+                .sendNotificationSubject(List.of(GROUP_CLAIMS))
+                .sendNotificationGroupClaims(CONSIDERING_CLAIMS_TOGETHER)
+                .build())
+            .build())));
+        return caseData;
     }
 
     static CaseData caseData(String notificationState, String tribunalResponseState,

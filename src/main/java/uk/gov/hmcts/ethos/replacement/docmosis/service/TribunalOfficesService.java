@@ -106,7 +106,6 @@ public class TribunalOfficesService {
             Optional<TribunalOffice> office = postcodeToOfficeService.getTribunalOfficeFromPostcode(postCode);
             return retrieveManagingOfficeAccordingToCaseTypeId(caseTypeId, office);
         } catch (InvalidPostcodeException e) {
-            log.error("Invalid postcode: {}", postCode);
             return UNASSIGNED_OFFICE;
         }
     }

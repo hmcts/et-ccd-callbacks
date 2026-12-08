@@ -79,7 +79,7 @@ To prevent locking contention on the monolithic `ccd.case_data.data` column, fre
 | **`digital_case_file`** | `V022__CreateDigitalCaseFileTables.sql` | Digital Case File bundle definitions, status, and pending bundle UUID | `case_reference REFERENCES ccd.case_data(reference) ON DELETE CASCADE` |
 | **`notification_view`** | `V023__CreateNotificationView.sql` | Read receipts / viewed status for tribunal notifications and TSE responses | `case_reference REFERENCES ccd.case_data(reference) ON DELETE CASCADE` |
 
-When a case is deleted or purged (via retain-and-dispose), off-blob rows are removed in `EtRetainAndDisposePolicy.dispose` before the SDK deletes `ccd.case_data`; foreign keys on those tables also use `ON DELETE CASCADE`.
+When a case is deleted or purged (via retain-and-dispose), PostgreSQL `ON DELETE CASCADE` foreign keys on `hub_link_status`, `digital_case_file`, and `notification_view` automatically removes all associated off-blob domain rows in the same transaction when the CCD Decentralised SDK deletes the `ccd.case_data` row. 
 
 ---
 

@@ -11,6 +11,8 @@ idam:
     microservice: et_cos
 
 spring:
+  config:
+    import: optional:file:.env[.properties]
   devtools:
     restart:
       enabled: false

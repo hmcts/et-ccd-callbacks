@@ -791,6 +791,13 @@ wrapper {
 def waEnabled = System.getenv('ET_WORK_ALLOCATION') == 'true'
         || gradle.startParameter.taskNames.any { it == 'bootWithCcdAndWa' }
 
+// True when bootWithCcdRetainDryRun is invoked (sets mode=dry-run and a short cron unless overridden).
+def retainDryRunBoot = gradle.startParameter.taskNames.any { it == 'bootWithCcdRetainDryRun' }
+def retainAndDisposeMode = retainDryRunBoot
+        ? 'dry-run'
+        : (System.getenv('ET_RETAIN_AND_DISPOSE_MODE') ?: 'off')
+def retainAndDisposeActive = !retainAndDisposeMode.equalsIgnoreCase('off')
+
 bootWithCCD {
     group = 'application'
     // Simulates idam and s2s locally.
@@ -863,7 +870,13 @@ bootWithCCD {
     environment 'SPRING_PROFILES_ACTIVE', 'cftlib'
     environment 'ET_COS_URL', System.getenv('ET_COS_URL') ?: 'http://localhost:8081'
     environment 'ET_COS_SYSTEM_USER', System.getenv('ET_COS_SYSTEM_USER') ?: 'admin@hmcts.net'
-    environment 'ET_COS_SYSTEM_USER_PASSWORD', System.getenv('ET_COS_SYSTEM_USER_PASSWORD') ?: 'Password'
+    environment 'ET_COS_SYSTEM_USER_PASSWORD', System.getenv('ET_COS_SYSTEM_USER_PASSWORD')
+            ?: (retainAndDisposeActive ? 'password' : 'Password')
+    environment 'ET_RETAIN_AND_DISPOSE_MODE', retainAndDisposeMode
+    environment 'ET_RETAIN_AND_DISPOSE_CRON', retainDryRunBoot
+            ? (System.getenv('ET_RETAIN_AND_DISPOSE_CRON') ?: '*/30 * * * * *')
+            : (System.getenv('ET_RETAIN_AND_DISPOSE_CRON') ?: '0 0 2 * * *')
+    environment 'ET_RETAIN_AND_DISPOSE_ZONE', System.getenv('ET_RETAIN_AND_DISPOSE_ZONE') ?: 'UTC'
     environment 'CFTLIB_IMPORT_CCD_DEFS_ON_BOOT', System.getenv('CFTLIB_IMPORT_CCD_DEFS_ON_BOOT') ?: 'true'
     // et-ccd-callbacks
     //environment 'SERVICEBUS_FAKE', 'true'*
@@ -923,6 +936,12 @@ cftlibTest {
 tasks.register('bootWithCcdAndWa') {
     group = 'Application'
     description = 'Starts bootWithCCD with Work Allocation enabled (equivalent to ET_WORK_ALLOCATION=true ./gradlew bootWithCCD)'
+    dependsOn 'bootWithCCD'
+}
+
+tasks.register('bootWithCcdRetainDryRun') {
+    group = 'application'
+    description = 'Starts bootWithCCD with decentralised retain-and-dispose in dry-run mode (logs candidates; does not mark or set TTL)'
     dependsOn 'bootWithCCD'
 }
 

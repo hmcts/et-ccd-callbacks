@@ -658,6 +658,8 @@ dependencies {
     implementation 'org.flywaydb:flyway-database-postgresql'
     // CVE-2026-42198, CVE-2026-54291
     implementation group: 'org.postgresql', name: 'postgresql', version: '42.7.13'
+    // Temporary: official OpenAI Java SDK for testing alternative AI gateway/models (e.g. MoJ AI Gateway)
+    implementation 'com.openai:openai-java:4.119.0'
     implementation group: 'org.slf4j', name: 'slf4j-ext', version: '2.0.17'
     implementation group: 'org.springdoc', name: 'springdoc-openapi-starter-webmvc-ui', version: '3.0.0'
     implementation 'org.springframework.boot:spring-boot-configuration-processor'

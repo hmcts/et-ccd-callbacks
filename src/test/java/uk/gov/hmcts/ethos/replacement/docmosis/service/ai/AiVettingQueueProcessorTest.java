@@ -23,6 +23,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -116,7 +117,7 @@ class AiVettingQueueProcessorTest {
         processor.pollAndProcessJobs();
 
         verify(queueRepository).incrementRetryAndMarkFailureIfMax(
-                eq(CASE_REF), anyString(), eq(3), any(Instant.class), any(Instant.class));
+                eq(CASE_REF), anyString(), eq(3), any(Instant.class), isNull());
         assertThat(meterRegistry.counter("et.ai.vetting.queue.jobs", "outcome", "failed").count()).isEqualTo(1.0);
     }
 

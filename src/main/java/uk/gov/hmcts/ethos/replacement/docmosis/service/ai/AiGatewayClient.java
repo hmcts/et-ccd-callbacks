@@ -22,6 +22,7 @@ import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestTemplate;
 import uk.gov.hmcts.ethos.replacement.docmosis.config.ai.AiGatewayProperties;
+import uk.gov.hmcts.ethos.replacement.docmosis.config.ai.OpenAiSdkProperties;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.AiDocumentAttachment;
 
 import java.util.ArrayList;
@@ -46,21 +47,26 @@ public class AiGatewayClient {
     private final ObjectMapper objectMapper;
     private final TokenCredential tokenCredential;
     private final MeterRegistry meterRegistry;
+    private final OpenAiSdkProperties openAiSdkProperties;
+    private final OpenAiSdkClient openAiSdkClient;
 
     @Autowired
     public AiGatewayClient(AiGatewayProperties properties,
                            AiAttachmentExtractor attachmentExtractor,
                            ObjectMapper objectMapper,
-                           @Autowired(required = false) MeterRegistry meterRegistry) {
+                           @Autowired(required = false) MeterRegistry meterRegistry,
+                           @Autowired(required = false) OpenAiSdkProperties openAiSdkProperties,
+                           @Autowired(required = false) OpenAiSdkClient openAiSdkClient) {
         this(properties, attachmentExtractor, buildRestTemplate(properties), objectMapper,
-                new DefaultAzureCredentialBuilder().build(), meterRegistry);
+                new DefaultAzureCredentialBuilder().build(), meterRegistry, openAiSdkProperties, openAiSdkClient);
     }
 
     AiGatewayClient(AiGatewayProperties properties,
                     RestTemplate restTemplate,
                     ObjectMapper objectMapper,
                     TokenCredential tokenCredential) {
-        this(properties, new AiAttachmentExtractor(properties), restTemplate, objectMapper, tokenCredential, null);
+        this(properties, new AiAttachmentExtractor(properties), restTemplate, objectMapper,
+                tokenCredential, null, null, null);
     }
 
     AiGatewayClient(AiGatewayProperties properties,
@@ -68,7 +74,7 @@ public class AiGatewayClient {
                     RestTemplate restTemplate,
                     ObjectMapper objectMapper,
                     TokenCredential tokenCredential) {
-        this(properties, attachmentExtractor, restTemplate, objectMapper, tokenCredential, null);
+        this(properties, attachmentExtractor, restTemplate, objectMapper, tokenCredential, null, null, null);
     }
 
     AiGatewayClient(AiGatewayProperties properties,
@@ -77,12 +83,25 @@ public class AiGatewayClient {
                     ObjectMapper objectMapper,
                     TokenCredential tokenCredential,
                     MeterRegistry meterRegistry) {
+        this(properties, attachmentExtractor, restTemplate, objectMapper, tokenCredential, meterRegistry, null, null);
+    }
+
+    AiGatewayClient(AiGatewayProperties properties,
+                    AiAttachmentExtractor attachmentExtractor,
+                    RestTemplate restTemplate,
+                    ObjectMapper objectMapper,
+                    TokenCredential tokenCredential,
+                    MeterRegistry meterRegistry,
+                    OpenAiSdkProperties openAiSdkProperties,
+                    OpenAiSdkClient openAiSdkClient) {
         this.properties = properties;
         this.attachmentExtractor = attachmentExtractor;
         this.restTemplate = restTemplate;
         this.objectMapper = objectMapper;
         this.tokenCredential = tokenCredential;
         this.meterRegistry = meterRegistry;
+        this.openAiSdkProperties = openAiSdkProperties;
+        this.openAiSdkClient = openAiSdkClient;
     }
 
     /**
@@ -97,6 +116,15 @@ public class AiGatewayClient {
     public String generateContent(String systemInstruction,
                                   String prompt,
                                   List<AiDocumentAttachment> attachments) {
+        if (openAiSdkProperties != null && openAiSdkProperties.isEnabled()) {
+            if (openAiSdkClient == null) {
+                log.warn("OpenAI SDK mode enabled but OpenAiSdkClient is not wired; skipping AI call");
+                return null;
+            }
+            List<Map<String, Object>> userParts = attachmentExtractor.buildUserParts(prompt, attachments);
+            return stripMarkdownCodeFences(openAiSdkClient.generateContent(systemInstruction, userParts));
+        }
+
         if (StringUtils.isBlank(properties.getSubscriptionKey())
                 || StringUtils.isBlank(properties.getGatewayClientId())) {
             log.warn("AI Gateway subscription key or client ID is not configured; skipping AI call");

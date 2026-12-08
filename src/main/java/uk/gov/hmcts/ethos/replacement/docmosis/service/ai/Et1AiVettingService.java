@@ -27,6 +27,7 @@ import uk.gov.hmcts.et.common.model.ccd.types.DocumentType;
 import uk.gov.hmcts.et.common.model.ccd.types.RespondentSumType;
 import uk.gov.hmcts.et.common.model.ccd.types.VettingJurisdictionCodesType;
 import uk.gov.hmcts.ethos.replacement.docmosis.config.ai.AiGatewayProperties;
+import uk.gov.hmcts.ethos.replacement.docmosis.config.ai.OpenAiSdkProperties;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.AiDocumentAttachment;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.AiVettingPendingResult;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.Et1AiVettingResult;
@@ -100,6 +101,7 @@ public class Et1AiVettingService {
     private final FeatureToggleService featureToggleService;
     private final MeterRegistry meterRegistry;
     private final AiVettingQueueRepository queueRepository;
+    private final OpenAiSdkProperties openAiSdkProperties;
     private final ConcurrentMap<String, Et1AiVettingResult> pendingAutoVetResults = new ConcurrentHashMap<>();
 
     public Et1AiVettingService(AiGatewayProperties aiGatewayProperties,
@@ -108,7 +110,25 @@ public class Et1AiVettingService {
                                Et1DocumentReaderService documentReaderService,
                                ObjectMapper objectMapper) {
         this(aiGatewayProperties, aiGatewayClient, promptBuilder, documentReaderService, objectMapper,
-                null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null);
+    }
+
+    public Et1AiVettingService(
+            AiGatewayProperties aiGatewayProperties,
+            AiGatewayClient aiGatewayClient,
+            Et1VettingPromptBuilder promptBuilder,
+            Et1DocumentReaderService documentReaderService,
+            ObjectMapper objectMapper,
+            CcdClient ccdClient,
+            AdminUserService adminUserService,
+            JpaVenueService jpaVenueService,
+            AiVettingPendingResultRepository pendingResultRepository,
+            FeatureToggleService featureToggleService,
+            MeterRegistry meterRegistry,
+            AiVettingQueueRepository queueRepository) {
+        this(aiGatewayProperties, aiGatewayClient, promptBuilder, documentReaderService, objectMapper,
+                ccdClient, adminUserService, jpaVenueService, pendingResultRepository,
+                featureToggleService, meterRegistry, queueRepository, null);
     }
 
     @Autowired
@@ -124,7 +144,8 @@ public class Et1AiVettingService {
             @Autowired(required = false) AiVettingPendingResultRepository pendingResultRepository,
             @Autowired(required = false) FeatureToggleService featureToggleService,
             @Autowired(required = false) MeterRegistry meterRegistry,
-            @Autowired(required = false) AiVettingQueueRepository queueRepository) {
+            @Autowired(required = false) AiVettingQueueRepository queueRepository,
+            @Autowired(required = false) OpenAiSdkProperties openAiSdkProperties) {
         this.aiGatewayProperties = aiGatewayProperties;
         this.aiGatewayClient = aiGatewayClient;
         this.promptBuilder = promptBuilder;
@@ -137,6 +158,7 @@ public class Et1AiVettingService {
         this.featureToggleService = featureToggleService;
         this.meterRegistry = meterRegistry;
         this.queueRepository = queueRepository;
+        this.openAiSdkProperties = openAiSdkProperties;
     }
 
     /**
@@ -274,8 +296,9 @@ public class Et1AiVettingService {
     }
 
     private boolean canRunAiVetting(String caseId, String managingOffice, boolean requireSubscriptionKey) {
-        if (!aiGatewayProperties.isEnabled()) {
-            log.info("AI vetting disabled via ai.gateway.enabled=false (case {})", caseId);
+        boolean openAiEnabled = openAiSdkProperties != null && openAiSdkProperties.isEnabled();
+        if (!aiGatewayProperties.isEnabled() && !openAiEnabled) {
+            log.info("AI vetting disabled via ai.gateway.enabled=false and ai.openai.enabled=false (case {})", caseId);
             return false;
         }
         if (featureToggleService != null && !featureToggleService.isEt1VettingAiEnabled(managingOffice)) {
@@ -283,8 +306,12 @@ public class Et1AiVettingService {
                     managingOffice, caseId);
             return false;
         }
-        if (requireSubscriptionKey && StringUtils.isBlank(aiGatewayProperties.getSubscriptionKey())) {
-            log.info("AI Gateway subscriptionKey is missing/blank; skipping background vetting for case {}", caseId);
+        boolean hasCredential = openAiEnabled
+                ? StringUtils.isNotBlank(openAiSdkProperties.getApiKey())
+                : StringUtils.isNotBlank(aiGatewayProperties.getSubscriptionKey());
+        if (requireSubscriptionKey && !hasCredential) {
+            log.info("AI credentials (ai.gateway.subscriptionKey / ai.openai.apiKey) are missing/blank; "
+                    + "skipping background vetting for case {}", caseId);
             return false;
         }
         return true;

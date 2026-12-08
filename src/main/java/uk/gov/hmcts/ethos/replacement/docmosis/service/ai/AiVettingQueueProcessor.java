@@ -11,6 +11,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.ethos.replacement.docmosis.config.ai.AiGatewayProperties;
 import uk.gov.hmcts.ethos.replacement.docmosis.config.ai.AiVettingExecutorConfig;
+import uk.gov.hmcts.ethos.replacement.docmosis.config.ai.OpenAiSdkProperties;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.AiVettingQueueJob;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.repository.ai.AiVettingQueueRepository;
 
@@ -37,7 +38,17 @@ public class AiVettingQueueProcessor {
     private final AiGatewayProperties aiGatewayProperties;
     private final TaskExecutor taskExecutor;
     private final MeterRegistry meterRegistry;
+    private final OpenAiSdkProperties openAiSdkProperties;
     private final String processorId;
+
+    public AiVettingQueueProcessor(
+            AiVettingQueueRepository queueRepository,
+            Et1AiVettingService et1AiVettingService,
+            AiGatewayProperties aiGatewayProperties,
+            TaskExecutor taskExecutor,
+            MeterRegistry meterRegistry) {
+        this(queueRepository, et1AiVettingService, aiGatewayProperties, taskExecutor, meterRegistry, null);
+    }
 
     @Autowired
     public AiVettingQueueProcessor(
@@ -45,18 +56,22 @@ public class AiVettingQueueProcessor {
             Et1AiVettingService et1AiVettingService,
             AiGatewayProperties aiGatewayProperties,
             @Qualifier(AiVettingExecutorConfig.AI_VETTING_TASK_EXECUTOR) TaskExecutor taskExecutor,
-            @Autowired(required = false) MeterRegistry meterRegistry) {
+            @Autowired(required = false) MeterRegistry meterRegistry,
+            @Autowired(required = false) OpenAiSdkProperties openAiSdkProperties) {
         this.queueRepository = queueRepository;
         this.et1AiVettingService = et1AiVettingService;
         this.aiGatewayProperties = aiGatewayProperties;
         this.taskExecutor = taskExecutor;
         this.meterRegistry = meterRegistry;
+        this.openAiSdkProperties = openAiSdkProperties;
         this.processorId = resolveProcessorId();
     }
 
     @Scheduled(fixedDelayString = "${ai.gateway.queuePollIntervalMs:5000}")
     public void pollAndProcessJobs() {
-        if (!aiGatewayProperties.isEnabled() || !aiGatewayProperties.isQueueEnabled()) {
+        boolean anyProviderEnabled = aiGatewayProperties.isEnabled()
+                || (openAiSdkProperties != null && openAiSdkProperties.isEnabled());
+        if (!anyProviderEnabled || !aiGatewayProperties.isQueueEnabled()) {
             return;
         }
         int batchSize = Math.max(1, aiGatewayProperties.getQueueBatchSize());
@@ -112,11 +127,12 @@ public class AiVettingQueueProcessor {
                 StringUtils.defaultIfBlank(rawError, "Unknown error"), MAX_ERROR_MESSAGE_LENGTH);
         int nextRetryCount = (job.getRetryCount() == null ? 0 : job.getRetryCount()) + 1;
         Instant now = Instant.now();
+        boolean reachedMaxRetries = nextRetryCount >= maxRetries;
         long delaySeconds = (long) Math.max(0, aiGatewayProperties.getQueueRetryDelaySeconds()) * nextRetryCount;
-        Instant nextRetryAt = now.plusSeconds(delaySeconds);
+        Instant nextRetryAt = reachedMaxRetries ? null : now.plusSeconds(delaySeconds);
         queueRepository.incrementRetryAndMarkFailureIfMax(
                 job.getCaseReference(), errorMessage, maxRetries, now, nextRetryAt);
-        recordQueueOutcome(nextRetryCount >= maxRetries ? "failed" : "retried");
+        recordQueueOutcome(reachedMaxRetries ? "failed" : "retried");
     }
 
     private void recordQueueOutcome(String outcome) {

@@ -17,9 +17,9 @@ import com.openai.models.responses.ResponseInputItem;
 import com.openai.models.responses.ResponseInputText;
 import com.openai.models.responses.ResponseOutputItem;
 import com.openai.models.responses.ResponseOutputMessage;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ethos.replacement.docmosis.config.ai.OpenAiSdkProperties;
 
@@ -28,6 +28,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 
 /**
  * Temporary OpenAI Java SDK client for testing alternative OpenAI-compatible gateways
@@ -36,7 +37,6 @@ import java.util.concurrent.TimeUnit;
  */
 @Slf4j
 @Component
-@RequiredArgsConstructor
 public class OpenAiSdkClient {
 
     private static final String TYPE_KEY = "type";
@@ -46,6 +46,17 @@ public class OpenAiSdkClient {
     private static final String CHAT_MODE = "chat";
 
     private final OpenAiSdkProperties properties;
+    private final Supplier<OpenAIClient> clientSupplier;
+
+    @Autowired
+    public OpenAiSdkClient(OpenAiSdkProperties properties) {
+        this(properties, null);
+    }
+
+    OpenAiSdkClient(OpenAiSdkProperties properties, Supplier<OpenAIClient> clientSupplier) {
+        this.properties = properties;
+        this.clientSupplier = clientSupplier;
+    }
 
     public String generateContent(String systemInstruction, List<Map<String, Object>> userParts) {
         if (StringUtils.isBlank(properties.getApiKey()) || StringUtils.isBlank(properties.getBaseUrl())) {
@@ -77,6 +88,9 @@ public class OpenAiSdkClient {
     }
 
     private OpenAIClient buildClient() {
+        if (clientSupplier != null) {
+            return clientSupplier.get();
+        }
         return OpenAIOkHttpClient.builder()
                 .baseUrl(StringUtils.removeEnd(properties.getBaseUrl().trim(), "/"))
                 .apiKey(properties.getApiKey().trim())

@@ -317,6 +317,13 @@ public class Et1AiVettingService {
         return true;
     }
 
+    private String resolveActiveModel() {
+        if (openAiSdkProperties != null && openAiSdkProperties.isEnabled()) {
+            return openAiSdkProperties.getModel();
+        }
+        return aiGatewayProperties.getModel();
+    }
+
     private boolean autoVetAndSubmitCase(CaseDetails submittedCaseDetails, String submissionUserToken) {
         String caseId = submittedCaseDetails.getCaseId();
         String caseTypeId = submittedCaseDetails.getCaseTypeId();
@@ -1379,7 +1386,7 @@ public class Et1AiVettingService {
                 Model: %s | Confidence: %s
 
                 Summary:
-                %s""", today, aiGatewayProperties.getModel(),
+                %s""", today, resolveActiveModel(),
                 StringUtils.defaultIfBlank(result.getConfidence(), "MEDIUM"),
                 formatMarkdownForPlainText(normalizedSummary)));
 
@@ -1417,7 +1424,7 @@ public class Et1AiVettingService {
                 Please review and verify all details before submitting.</em></p>
                 </div>
                 """, StringUtils.defaultIfBlank(result.getConfidence(), "MEDIUM"),
-                aiGatewayProperties.getModel(),
+                resolveActiveModel(),
                 bannerSummaryHtml,
                 reviewHtml);
 

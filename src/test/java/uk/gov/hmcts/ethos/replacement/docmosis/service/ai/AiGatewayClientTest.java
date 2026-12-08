@@ -27,6 +27,7 @@ import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestTemplate;
 import reactor.core.publisher.Mono;
 import uk.gov.hmcts.ethos.replacement.docmosis.config.ai.AiGatewayProperties;
+import uk.gov.hmcts.ethos.replacement.docmosis.config.ai.OpenAiSdkProperties;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.AiDocumentAttachment;
 
 import java.awt.image.BufferedImage;
@@ -552,5 +553,41 @@ class AiGatewayClientTest {
                 .isEqualTo(4_500.0);
         assertThat(meterRegistry.counter("et.ai.gateway.tokens", "model", "gpt-4.1-mini", "type", "reasoning").count())
                 .isEqualTo(350.0);
+    }
+
+    @Test
+    void generateContent_delegatesToOpenAiSdkClientWhenEnabled() {
+        OpenAiSdkProperties sdkProps = new OpenAiSdkProperties();
+        sdkProps.setEnabled(true);
+        OpenAiSdkClient mockSdkClient = org.mockito.Mockito.mock(OpenAiSdkClient.class);
+        when(mockSdkClient.generateContent(eq("system"), any())).thenReturn("```json\n{\"sdk\":true}\n```");
+
+        AiGatewayClient clientWithSdk = new AiGatewayClient(
+                properties,
+                new AiAttachmentExtractor(properties),
+                restTemplate,
+                objectMapper,
+                tokenCredential,
+                null,
+                sdkProps,
+                mockSdkClient
+        );
+
+        String result = clientWithSdk.generateContent("system", "prompt", List.of());
+
+        assertThat(result).isEqualTo("{\"sdk\":true}");
+        verify(restTemplate, never()).exchange(anyString(), any(), any(), eq(String.class));
+
+        AiGatewayClient clientWithoutSdk = new AiGatewayClient(
+                properties,
+                new AiAttachmentExtractor(properties),
+                restTemplate,
+                objectMapper,
+                tokenCredential,
+                null,
+                sdkProps,
+                null
+        );
+        assertThat(clientWithoutSdk.generateContent("system", "prompt", List.of())).isNull();
     }
 }

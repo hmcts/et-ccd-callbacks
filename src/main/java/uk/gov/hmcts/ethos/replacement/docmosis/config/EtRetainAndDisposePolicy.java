@@ -64,29 +64,4 @@ public class EtRetainAndDisposePolicy implements RetainAndDisposePolicy {
             Long.class
         );
     }
-
-    /**
-     * Removes ET off-blob domain rows for a case before the SDK deletes the local {@code ccd.case_data} row.
-     *
-     * <p>Runs in the same database transaction as that deletion. Related tables also use
-     * {@code ON DELETE CASCADE}; this hook keeps service-owned cleanup explicit in policy code.</p>
-     *
-     * @param caseReference CCD case reference whose local domain data should be removed
-     */
-    @Override
-    public void dispose(long caseReference) {
-        Map<String, Long> params = Map.of("caseReference", caseReference);
-        jdbc.update(
-            "delete from public.hub_link_status where case_reference = :caseReference",
-            params
-        );
-        jdbc.update(
-            "delete from public.digital_case_file where case_reference = :caseReference",
-            params
-        );
-        jdbc.update(
-            "delete from public.notification_view where case_reference = :caseReference",
-            params
-        );
-    }
 }

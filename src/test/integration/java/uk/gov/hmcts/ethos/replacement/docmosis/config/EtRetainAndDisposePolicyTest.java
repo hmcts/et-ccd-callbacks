@@ -68,29 +68,6 @@ class EtRetainAndDisposePolicyTest {
         assertThat(policy.findCandidatesForDisposal()).containsExactly(1L, 2L, 6L);
     }
 
-    @Test
-    void disposeRemovesOffBlobDomainRowsForCaseReference() {
-        long reference = 42L;
-        insertCase(reference, ENGLANDWALES_CASE_TYPE_ID, "Delete", 0);
-        insertOffBlobDomainRows(reference);
-
-        policy.dispose(reference);
-
-        assertThat(countOffBlobDomainRows(reference)).isZero();
-        assertThat(caseExists(reference)).isTrue();
-    }
-
-    @Test
-    void disposeDoesNothingWhenOffBlobDomainRowsAreMissing() {
-        long reference = 99L;
-        insertCase(reference, SCOTLAND_CASE_TYPE_ID, "Delete", 0);
-
-        policy.dispose(reference);
-
-        assertThat(countOffBlobDomainRows(reference)).isZero();
-        assertThat(caseExists(reference)).isTrue();
-    }
-
     private void insertCase(long reference, String caseType, String state, int ageInDays) {
         jdbc.update(
             """
@@ -121,44 +98,5 @@ class EtRetainAndDisposePolicyTest {
                 "ageInDays", ageInDays
             )
         );
-    }
-
-    private void insertOffBlobDomainRows(long reference) {
-        jdbc.update(
-            "insert into public.hub_link_status (case_reference, data) values (:reference, '{}'::jsonb)",
-            Map.of("reference", reference)
-        );
-        jdbc.update(
-            "insert into public.digital_case_file (case_reference) values (:reference)",
-            Map.of("reference", reference)
-        );
-        jdbc.update(
-            """
-                insert into public.notification_view (case_reference, item_id)
-                values (:reference, 'notification-1')
-                """,
-            Map.of("reference", reference)
-        );
-    }
-
-    private int countOffBlobDomainRows(long reference) {
-        Map<String, Long> params = Map.of("reference", reference);
-        return countRows("select count(*) from public.hub_link_status where case_reference = :reference", params)
-            + countRows("select count(*) from public.digital_case_file where case_reference = :reference", params)
-            + countRows("select count(*) from public.notification_view where case_reference = :reference", params);
-    }
-
-    private int countRows(String sql, Map<String, Long> params) {
-        Integer count = jdbc.queryForObject(sql, params, Integer.class);
-        return count == null ? 0 : count;
-    }
-
-    private boolean caseExists(long reference) {
-        Integer count = jdbc.queryForObject(
-            "select count(*) from ccd.case_data where reference = :reference",
-            Map.of("reference", reference),
-            Integer.class
-        );
-        return count != null && count == 1;
     }
 }

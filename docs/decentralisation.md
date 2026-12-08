@@ -209,7 +209,7 @@ When mode is not `off`, a cron task (see `application.yaml`) runs the SDK `Retai
 |-------|----------------|-------------------|
 | Mark | Fires `MarkForDisposal` → state `PendingDisposal` | Logs `Dry run would mark case for disposal` only |
 | Confirm | Fires `ConfirmDisposal` → sets `resolved_ttl` (`TTLIncrement` `0`) | Logs `Dry run would confirm` only |
-| Local delete | After TTL and CCD returns not found, `dispose()` then deletes local `ccd.case_data` | Logs `Dry run would delete local case` only |
+| Local delete | After TTL expires and CCD returns not found, deletes local `ccd.case_data` (cascading via `ON DELETE CASCADE` to `hub_link_status`, `digital_case_file`, and `notification_view`) | Logs `Dry run would delete local case` only |
 
 Dry-run still evaluates the **circuit breaker** (below) but does not change case state or TTL.
 

@@ -15,7 +15,6 @@ import uk.gov.hmcts.et.common.model.ccd.types.HearingDetailType;
 import uk.gov.hmcts.ethos.utils.CCDRequestBuilder;
 import uk.gov.hmcts.ethos.utils.CaseDataBuilder;
 
-
 import java.util.List;
 import java.util.UUID;
 
@@ -94,7 +93,7 @@ class HearingDetailsControllerFunctionalTest extends BaseFunctionalTest {
             .statusCode(HttpStatus.SC_OK)
             .log()
             .all(true)
-            .body("errors",  nullValue());
+            .body("errors", nullValue());
     }
 
     @Test

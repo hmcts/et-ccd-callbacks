@@ -180,13 +180,19 @@ public class ClearCaseTtlTask implements Runnable {
 
     private void clearTtl(String adminUserToken, String caseType, String caseId,
                           CCDRequest request) throws IOException {
-        CaseData caseData = request.getCaseDetails().getCaseData();
+        CaseDetails caseDetails = request.getCaseDetails();
+        String currentState = caseDetails.getState();
+        CaseData caseData = caseDetails.getCaseData();
         caseData.setTtl(new TTL());
-        caseData.setStateAPI(null);
+        caseData.setStateAPI(currentState);
         SubmitEvent result = ccdClient.submitEventForCase(adminUserToken, caseData, caseType, EMPLOYMENT, request,
                 caseId);
         if (result == null || result.getCaseData() == null || hasTtlValues(result.getCaseData().getTtl())) {
             throw new IllegalStateException("CCD did not clear TTL for case " + caseId);
+        }
+        if (!currentState.equals(result.getState())) {
+            throw new IllegalStateException("CCD returned state '"
+                    + result.getState() + "' instead of expected '" + currentState + "' for case " + caseId);
         }
     }
 

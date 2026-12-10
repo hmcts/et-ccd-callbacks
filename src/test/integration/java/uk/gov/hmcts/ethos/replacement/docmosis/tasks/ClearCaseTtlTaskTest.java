@@ -41,6 +41,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static uk.gov.hmcts.ecm.common.model.helper.Constants.ACCEPTED_STATE;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.EMPLOYMENT;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.ENGLANDWALES_CASE_TYPE_ID;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.SCOTLAND_CASE_TYPE_ID;
@@ -166,6 +167,7 @@ class ClearCaseTtlTaskTest {
                 ClearCaseTtlTask.ROLLBACK_TTL_EVENT)).thenReturn(request);
         SubmitEvent result = new SubmitEvent();
         result.setCaseData(new CaseData());
+        result.setState(DRAFT_STATE);
         when(ccdClient.submitEventForCase(eq(ADMIN_TOKEN), any(CaseData.class),
                 eq(ENGLANDWALES_CASE_TYPE_ID), eq(EMPLOYMENT), eq(request), eq(CASE_ID))).thenReturn(result);
 
@@ -178,6 +180,55 @@ class ClearCaseTtlTaskTest {
         assertThat(caseDataCaptor.getValue().getTtl().getSystemTTL()).isNull();
         assertThat(caseDataCaptor.getValue().getTtl().getOverrideTTL()).isNull();
         assertThat(caseDataCaptor.getValue().getTtl().getSuspended()).isNull();
+        assertThat(caseDataCaptor.getValue().getStateAPI()).isEqualTo(DRAFT_STATE);
+    }
+
+    @Test
+    void liveRunPinsStateApiToCurrentCaseStateWhenCaseDataCarriesStaleStateApi() throws IOException {
+        insertCase(CASE_ID, ENGLANDWALES_CASE_TYPE_ID, DRAFT_STATE,
+                "{\"TTL\":{\"SystemTTL\":\"2026-10-01\"}}");
+        task = createTask(false);
+        when(adminUserService.getAdminUserToken()).thenReturn(ADMIN_TOKEN);
+
+        CCDRequest request = requestWithTtl(CASE_ID);
+        request.getCaseDetails().getCaseData().setStateAPI(SUBMITTED_STATE);
+
+        when(ccdClient.startEventForCase(ADMIN_TOKEN, ENGLANDWALES_CASE_TYPE_ID, EMPLOYMENT, CASE_ID,
+                ClearCaseTtlTask.ROLLBACK_TTL_EVENT)).thenReturn(request);
+        SubmitEvent result = new SubmitEvent();
+        result.setCaseData(new CaseData());
+        result.setState(DRAFT_STATE);
+        when(ccdClient.submitEventForCase(eq(ADMIN_TOKEN), any(CaseData.class),
+                eq(ENGLANDWALES_CASE_TYPE_ID), eq(EMPLOYMENT), eq(request), eq(CASE_ID))).thenReturn(result);
+
+        task.run();
+
+        ArgumentCaptor<CaseData> caseDataCaptor = ArgumentCaptor.forClass(CaseData.class);
+        verify(ccdClient).submitEventForCase(eq(ADMIN_TOKEN), caseDataCaptor.capture(),
+                eq(ENGLANDWALES_CASE_TYPE_ID), eq(EMPLOYMENT), eq(request), eq(CASE_ID));
+        assertThat(caseDataCaptor.getValue().getStateAPI()).isEqualTo(DRAFT_STATE);
+    }
+
+    @Test
+    void liveRunFailsWhenSubmitReturnsUnexpectedState() throws IOException {
+        insertCase(CASE_ID, ENGLANDWALES_CASE_TYPE_ID, DRAFT_STATE,
+                "{\"TTL\":{\"SystemTTL\":\"2026-10-01\"}}");
+        task = createTask(false);
+        when(adminUserService.getAdminUserToken()).thenReturn(ADMIN_TOKEN);
+
+        CCDRequest request = requestWithTtl(CASE_ID);
+        when(ccdClient.startEventForCase(ADMIN_TOKEN, ENGLANDWALES_CASE_TYPE_ID, EMPLOYMENT, CASE_ID,
+                ClearCaseTtlTask.ROLLBACK_TTL_EVENT)).thenReturn(request);
+        SubmitEvent result = new SubmitEvent();
+        result.setCaseData(new CaseData());
+        result.setState(ACCEPTED_STATE);
+        when(ccdClient.submitEventForCase(eq(ADMIN_TOKEN), any(CaseData.class),
+                eq(ENGLANDWALES_CASE_TYPE_ID), eq(EMPLOYMENT), eq(request), eq(CASE_ID))).thenReturn(result);
+
+        task.run();
+
+        verify(ccdClient).submitEventForCase(eq(ADMIN_TOKEN), any(CaseData.class),
+                eq(ENGLANDWALES_CASE_TYPE_ID), eq(EMPLOYMENT), eq(request), eq(CASE_ID));
     }
 
     @Test

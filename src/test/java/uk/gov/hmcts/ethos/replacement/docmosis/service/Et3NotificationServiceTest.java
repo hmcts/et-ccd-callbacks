@@ -44,6 +44,7 @@ class Et3NotificationServiceTest {
     private static final String PERSONALISATION_KEY_LINK_TO_CITIZEN_HUB = "linkToCitizenHub";
     private static final String PERSONALISATION_VALUE_LINK_TO_CITIZEN_HUB = "citizenUrl1234567890123456";
     private static final String PERSONALISATION_KEY_CCD_ID = "ccdId";
+    private static final String PERSONALISATION_KEY_CASE_ID = "caseId";
     private static final String CCD_ID = "1234567890123456";
 
     @Captor
@@ -88,6 +89,7 @@ class Et3NotificationServiceTest {
         assertThat(personalisation.getValue()).containsEntry(PERSONALISATION_KEY_LINK_TO_EXUI,
                 PERSONALISATION_VALUE_LINK_TO_EXUI);
         assertThat(personalisation.getValue()).containsEntry(PERSONALISATION_KEY_CCD_ID, CCD_ID);
+        assertThat(personalisation.getValue()).containsEntry(PERSONALISATION_KEY_CASE_ID, CCD_ID);
     }
 
     @Test
@@ -102,6 +104,7 @@ class Et3NotificationServiceTest {
         assertThat(personalisation.getValue()).containsEntry(PERSONALISATION_KEY_LINK_TO_EXUI,
                 PERSONALISATION_VALUE_LINK_TO_EXUI);
         assertThat(personalisation.getValue()).containsEntry(PERSONALISATION_KEY_CCD_ID, CCD_ID);
+        assertThat(personalisation.getValue()).containsEntry(PERSONALISATION_KEY_CASE_ID, CCD_ID);
     }
 
     @Test
@@ -113,6 +116,7 @@ class Et3NotificationServiceTest {
         assertThat(personalisation.getValue()).containsEntry(PERSONALISATION_KEY_LINK_TO_CITIZEN_HUB,
                 PERSONALISATION_VALUE_LINK_TO_CITIZEN_HUB);
         assertThat(personalisation.getValue()).containsEntry(PERSONALISATION_KEY_CCD_ID, CCD_ID);
+        assertThat(personalisation.getValue()).containsEntry(PERSONALISATION_KEY_CASE_ID, CCD_ID);
     }
 
     @Test

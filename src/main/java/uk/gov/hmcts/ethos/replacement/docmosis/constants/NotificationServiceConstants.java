@@ -35,6 +35,9 @@ public final class NotificationServiceConstants {
     public static final String SUBMITTED_DATE = "submittedDate";
     public static final String USER_NAME = "userName";
     public static final String NOT_PROVIDED = "Not provided";
+    public static final String PERSONALISATION_KEY_LIST_OF_RESPONDENTS = "list_of_respondents";
+    public static final String PERSONALISATION_KEY_CASE_NUMBER_WITH_UNDERSCORE = "case_number";
+    public static final String PERSONALISATION_KEY_RESPONDENT_NAME_WITH_UNDERSCORE = "respondent_name";
 
     private NotificationServiceConstants() {
         // restrict instantiation

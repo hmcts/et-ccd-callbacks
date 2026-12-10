@@ -22,6 +22,8 @@ import uk.gov.hmcts.et.common.model.ccd.types.ClaimantHearingPreference;
 import uk.gov.hmcts.et.common.model.ccd.types.JurCodesType;
 import uk.gov.hmcts.et.common.model.ccd.types.RespondentSumType;
 import uk.gov.hmcts.et.common.model.ccd.types.VettingJurisdictionCodesType;
+import uk.gov.hmcts.et.common.model.generic.BaseCaseData;
+import uk.gov.hmcts.et.common.model.multiples.MultipleData;
 import uk.gov.hmcts.ethos.replacement.docmosis.helpers.JurisdictionCodeHelper;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.referencedata.jpaservice.JpaVenueService;
 import uk.gov.hmcts.ethos.replacement.docmosis.utils.IntWrapper;
@@ -50,9 +52,11 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.constants.JurisdictionCode
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.JurisdictionCodeConstants.TRACK_OPEN;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.JurisdictionCodeConstants.TRACK_SHORT;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.JurisdictionCodeConstants.TRACK_STANDARD;
+import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.ClaimantHearingPreferencesValidator.VIDEO_PREFERENCE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Constants.ACAS_DOC_TYPE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Constants.BEFORE_LABEL_ACAS;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Constants.BEFORE_LABEL_ACAS_OPEN_TAB;
+import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Constants.BEFORE_LABEL_ADDITIONAL_CLAIMANTS;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Constants.BEFORE_LABEL_ET1;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Constants.BEFORE_LABEL_ET1_ATTACHMENT;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Constants.BEFORE_LABEL_TEMPLATE;
@@ -97,25 +101,51 @@ public class Et1VettingService {
      * @param caseDetails Get caseId and Update caseData
      */
     public void initialiseEt1Vetting(CaseDetails caseDetails) {
-        caseDetails.getCaseData().setEt1VettingBeforeYouStart(initialBeforeYouStart(caseDetails));
-        caseDetails.getCaseData().setEt1VettingClaimantDetailsMarkUp(
-            getInitialClaimantDetailsMarkUp(caseDetails.getCaseData()));
-        caseDetails.getCaseData().setEt1VettingRespondentDetailsMarkUp(
-            initialRespondentDetailsMarkUp(caseDetails.getCaseData()));
-        populateRespondentAcasDetailsMarkUp(caseDetails.getCaseData());
-        populateEraAssessmentMarkUp(caseDetails.getCaseData());
-        initialEt1ReasonableAdjustments(caseDetails);
+        CaseData caseData = caseDetails.getCaseData();
+        caseData.setEt1VettingBeforeYouStart(initialBeforeYouStart(caseDetails, null));
+        caseData.setEt1VettingClaimantDetailsMarkUp(getInitialClaimantDetailsMarkUp(caseData));
+        caseData.setEt1VettingRespondentDetailsMarkUp(initialRespondentDetailsMarkUp(caseData));
+        populateRespondentAcasDetailsMarkUp(caseData, caseData);
+        populateEraAssessmentMarkUp(caseData, caseData);
+        initialEt1ReasonableAdjustments(caseData, caseData);
     }
 
-    private static void initialEt1ReasonableAdjustments(CaseDetails caseDetails) {
-        CaseData caseData = caseDetails.getCaseData();
-        ClaimantHearingPreference hearingPreference = caseData.getClaimantHearingPreference();
+    public void initialiseMultipleEt1Vetting(MultipleData multipleData, CaseDetails leadCaseDetails,
+                                             String multipleCaseId) {
+        CaseData leadCaseData = leadCaseDetails.getCaseData();
+        multipleData.setEt1VettingBeforeYouStart(initialBeforeYouStart(leadCaseDetails, multipleCaseId));
+        multipleData.setEt1VettingClaimantDetailsMarkUp(getInitialClaimantDetailsMarkUp(leadCaseData));
+        multipleData.setEt1VettingRespondentDetailsMarkUp(initialRespondentDetailsMarkUp(leadCaseData));
+        populateRespondentAcasDetailsMarkUp(leadCaseData, multipleData);
+        populateEraAssessmentMarkUp(leadCaseData, multipleData);
+        initialEt1ReasonableAdjustments(leadCaseData, multipleData);
+        initialEt1VideoHearing(leadCaseData, multipleData);
+        List<JurCodesTypeItem> jurCodesCollection = leadCaseData.getJurCodesCollection();
+        if (jurCodesCollection != null) {
+            multipleData.setExistingJurisdictionCodes(generateJurisdictionCodesHtml(jurCodesCollection));
+        }
+    }
+
+    private static void initialEt1ReasonableAdjustments(CaseData sourceCaseData, BaseCaseData targetCaseData) {
+        ClaimantHearingPreference hearingPreference = sourceCaseData.getClaimantHearingPreference();
         Optional.ofNullable(hearingPreference)
                 .map(ClaimantHearingPreference::getReasonableAdjustments)
                 .ifPresent(reasonableAdjustment -> {
-                    caseData.setEt1ReasonableAdjustmentsQuestion(YES.equals(reasonableAdjustment) ? YES : NO);
-                    caseData.setEt1ReasonableAdjustmentsTextArea(hearingPreference.getReasonableAdjustmentsDetail());
+                    targetCaseData.setEt1ReasonableAdjustmentsQuestion(YES.equals(reasonableAdjustment) ? YES : NO);
+                    targetCaseData.setEt1ReasonableAdjustmentsTextArea(
+                            hearingPreference.getReasonableAdjustmentsDetail());
                 });
+    }
+
+    private static void initialEt1VideoHearing(CaseData sourceCaseData, BaseCaseData targetCaseData) {
+        ClaimantHearingPreference hearingPreference = sourceCaseData.getClaimantHearingPreference();
+        if (hearingPreference == null || CollectionUtils.isEmpty(hearingPreference.getHearingPreferences())) {
+            return;
+        }
+        boolean canAttendVideo = hearingPreference.getHearingPreferences().stream()
+                .anyMatch(VIDEO_PREFERENCE::equalsIgnoreCase);
+        targetCaseData.setEt1VideoHearingQuestion(canAttendVideo ? YES : NO);
+        targetCaseData.setEt1VideoHearingTextArea(canAttendVideo ? null : hearingPreference.getHearingAssistance());
     }
 
     /**
@@ -125,21 +155,25 @@ public class Et1VettingService {
      * @param caseData holds all the casedata
      */
     public void populateHearingVenue(CaseData caseData) {
-        if (DynamicFixedListType.getSelectedLabel(caseData.getRegionalOfficeList()).isPresent()) {
-            caseData.setEt1TribunalRegion(caseData.getRegionalOfficeList().getSelectedLabel());
+        populateHearingVenue(caseData, caseData.getSuggestedHearingVenues());
+    }
+
+    public void populateHearingVenue(BaseCaseData vettingData, DynamicFixedListType existingSuggestedVenues) {
+        if (DynamicFixedListType.getSelectedLabel(vettingData.getRegionalOfficeList()).isPresent()) {
+            vettingData.setEt1TribunalRegion(vettingData.getRegionalOfficeList().getSelectedLabel());
         } else {
-            caseData.setEt1TribunalRegion(caseData.getManagingOffice());
+            vettingData.setEt1TribunalRegion(vettingData.getManagingOffice());
         }
-        caseData.setEt1HearingVenues(getHearingVenuesList(caseData.getEt1TribunalRegion()));
-        if (caseData.getSuggestedHearingVenues() != null
-                && caseData.getSuggestedHearingVenues().getValue() != null
-                && caseData.getEt1HearingVenues()
-                .isValidCodeForList(caseData.getSuggestedHearingVenues().getValue().getCode())) {
-            caseData.getEt1HearingVenues().setValue(caseData.getSuggestedHearingVenues().getValue());
+        vettingData.setEt1HearingVenues(getHearingVenuesList(vettingData.getEt1TribunalRegion()));
+        if (existingSuggestedVenues != null
+                && existingSuggestedVenues.getValue() != null
+                && vettingData.getEt1HearingVenues()
+                .isValidCodeForList(existingSuggestedVenues.getValue().getCode())) {
+            vettingData.getEt1HearingVenues().setValue(existingSuggestedVenues.getValue());
         }
     }
 
-    public void clearEt1FieldsFromCaseData(CaseData caseData) {
+    public void clearEt1FieldsFromCaseData(BaseCaseData caseData) {
         caseData.setEt1VettingBeforeYouStart(null);
         caseData.setEt1VettingRespondentDetailsMarkUp(null);
         caseData.setEt1VettingRespondentAcasDetails1(null);
@@ -152,7 +186,9 @@ public class Et1VettingService {
         caseData.setEt1VettingClaimantDetailsMarkUp(null);
         caseData.setTrackAllocation(null);
         caseData.setEt1AddressDetails(null);
-        caseData.setTribunalCorrespondenceAddress(null);
+        if (caseData instanceof CaseData singleCaseData) {
+            singleCaseData.setTribunalCorrespondenceAddress(null);
+        }
         caseData.setRegionalOffice(null);
         caseData.setEt1VettingEraAssessmentMarkUp(null);
     }
@@ -183,7 +219,7 @@ public class Et1VettingService {
      * @param caseDetails Get caseId and documentCollection
      * @return et1VettingBeforeYouStart
      */
-    private String initialBeforeYouStart(CaseDetails caseDetails) {
+    private String initialBeforeYouStart(CaseDetails caseDetails, String multipleCaseId) {
 
         String et1Display = "";
         String acasDisplay = "";
@@ -218,7 +254,11 @@ public class Et1VettingService {
             acasDisplay = String.format(BEFORE_LABEL_ACAS_OPEN_TAB, caseDetails.getCaseId());
         }
 
-        return String.format(BEFORE_LABEL_TEMPLATE, et1Display, acasDisplay, et1Attachment);
+        String baseMarkup = String.format(BEFORE_LABEL_TEMPLATE, et1Display, acasDisplay, et1Attachment);
+        if (!isNullOrEmpty(multipleCaseId)) {
+            return baseMarkup + String.format(BEFORE_LABEL_ADDITIONAL_CLAIMANTS, multipleCaseId);
+        }
+        return baseMarkup;
     }
 
     private String createDocLinkBinary(DocumentTypeItem documentTypeItem) {
@@ -260,6 +300,9 @@ public class Et1VettingService {
      * @return et1VettingRespondentDetailsMarkUp
      */
     private String initialRespondentDetailsMarkUp(CaseData caseData) {
+        if (CollectionUtils.isEmpty(caseData.getRespondentCollection())) {
+            return "";
+        }
         if (caseData.getRespondentCollection().size() == ONE_RESPONDENT_COUNT) {
             RespondentSumType respondentSumType = caseData.getRespondentCollection().getFirst().getValue();
             return String.format(RESPONDENT_DETAILS, "",
@@ -277,21 +320,21 @@ public class Et1VettingService {
         }
     }
 
-    private void populateRespondentAcasDetailsMarkUp(CaseData caseData) {
-        List<RespondentSumTypeItem> respondentList = caseData.getRespondentCollection();
+    private void populateRespondentAcasDetailsMarkUp(CaseData sourceCaseData, BaseCaseData targetCaseData) {
+        List<RespondentSumTypeItem> respondentList = sourceCaseData.getRespondentCollection();
         if (CollectionUtils.isEmpty(respondentList)) {
             return;
         }
         int count = Math.min(respondentList.size(), 6);
-        IntStream.range(0, count).forEach(i -> {
-            RespondentSumType respondent = respondentList.get(i).getValue();
-            int respondentNumber = i + 1;
-            String markUp = generateRespondentAndAcasDetails(caseData, respondent, respondentNumber);
-            setRespondentAcasDetailsMarkUp(caseData, respondentNumber, markUp);
+        IntStream.range(0, count).forEach(idx -> {
+            RespondentSumType respondent = respondentList.get(idx).getValue();
+            int respondentNumber = idx + 1;
+            String markUp = generateRespondentAndAcasDetails(sourceCaseData, respondent, respondentNumber);
+            setRespondentAcasDetailsMarkUp(targetCaseData, respondentNumber, markUp);
         });
     }
 
-    private void setRespondentAcasDetailsMarkUp(CaseData caseData, int respondentNumber, String markUp) {
+    private void setRespondentAcasDetailsMarkUp(BaseCaseData caseData, int respondentNumber, String markUp) {
         switch (respondentNumber) {
             case 1:
                 caseData.setEt1VettingRespondentAcasDetails1(markUp);
@@ -384,36 +427,37 @@ public class Et1VettingService {
      * <p>If no respondents fall within the 3 to 6 month window, {@code et1VettingEra} defaults to "Not applicable"
      * and the markdown panel is set to {@code null}.
      *
-     * @param caseData the case data containing claim and respondent details
+     * @param sourceCaseData the case data containing claim and respondent details
+     * @param targetCaseData the target case or multiple data to populate
      */
-    private void populateEraAssessmentMarkUp(CaseData caseData) {
-        if (!employmentRightsActService.isEraOctober2026(caseData)) {
-            caseData.setEt1VettingEra(NOT_APPLICABLE);
-            caseData.setEt1VettingEraAssessmentMarkUp(null);
+    private void populateEraAssessmentMarkUp(CaseData sourceCaseData, BaseCaseData targetCaseData) {
+        if (!employmentRightsActService.isEraOctober2026(sourceCaseData)) {
+            targetCaseData.setEt1VettingEra(NOT_APPLICABLE);
+            targetCaseData.setEt1VettingEraAssessmentMarkUp(null);
             return;
         }
 
-        List<RespondentSumTypeItem> respondentList = caseData.getRespondentCollection();
+        List<RespondentSumTypeItem> respondentList = sourceCaseData.getRespondentCollection();
         if (CollectionUtils.isEmpty(respondentList)) {
-            caseData.setEt1VettingEra(NOT_APPLICABLE);
-            caseData.setEt1VettingEraAssessmentMarkUp(null);
+            targetCaseData.setEt1VettingEra(NOT_APPLICABLE);
+            targetCaseData.setEt1VettingEraAssessmentMarkUp(null);
             return;
         }
 
-        String dateOfLastEvent = getDateOfLastEvent(caseData);
-        String receiptDate = caseData.getReceiptDate();
+        String dateOfLastEvent = getDateOfLastEvent(sourceCaseData);
+        String receiptDate = sourceCaseData.getReceiptDate();
         if (isNullOrEmpty(dateOfLastEvent) || isNullOrEmpty(receiptDate)) {
-            caseData.setEt1VettingEra(NOT_APPLICABLE);
-            caseData.setEt1VettingEraAssessmentMarkUp(null);
+            targetCaseData.setEt1VettingEra(NOT_APPLICABLE);
+            targetCaseData.setEt1VettingEraAssessmentMarkUp(null);
             return;
         }
 
         int count = Math.min(respondentList.size(), 6);
         StringBuilder triggeringRespondents = new StringBuilder();
 
-        for (int i = 0; i < count; i++) {
-            RespondentSumType respondent = respondentList.get(i).getValue();
-            int respondentNumber = i + 1;
+        for (int idx = 0; idx < count; idx++) {
+            RespondentSumType respondent = respondentList.get(idx).getValue();
+            int respondentNumber = idx + 1;
             String acasReceiptDate = respondent.getAcasCertificateReceiptDate();
             String acasIssueDate = respondent.getAcasCertificateIssueDate();
 
@@ -430,13 +474,14 @@ public class Et1VettingService {
 
         if (!triggeringRespondents.isEmpty()) {
             String markUp = ERA_ASSESSMENT_HEADER + triggeringRespondents;
-            caseData.setEt1VettingEraAssessmentMarkUp(markUp);
-            if (isNullOrEmpty(caseData.getEt1VettingEra()) || NOT_APPLICABLE.equals(caseData.getEt1VettingEra())) {
-                caseData.setEt1VettingEra(null);
+            targetCaseData.setEt1VettingEraAssessmentMarkUp(markUp);
+            if (isNullOrEmpty(targetCaseData.getEt1VettingEra())
+                    || NOT_APPLICABLE.equals(targetCaseData.getEt1VettingEra())) {
+                targetCaseData.setEt1VettingEra(null);
             }
         } else {
-            caseData.setEt1VettingEraAssessmentMarkUp(null);
-            caseData.setEt1VettingEra(NOT_APPLICABLE);
+            targetCaseData.setEt1VettingEraAssessmentMarkUp(null);
+            targetCaseData.setEt1VettingEra(NOT_APPLICABLE);
         }
     }
 
@@ -616,29 +661,30 @@ public class Et1VettingService {
      * @return a list of validation errors
      */
     public List<String> validateJurisdictionCodes(CaseData caseData) {
+        return validateJurisdictionCodes(caseData, caseData.getJurCodesCollection());
+    }
+
+    public List<String> validateJurisdictionCodes(BaseCaseData vettingData,
+                                                  List<JurCodesTypeItem> existingJurCodes) {
         List<String> errors = new ArrayList<>();
-        List<VettingJurCodesTypeItem> jurisdictionCodesList = caseData.getVettingJurisdictionCodeCollection();
+        List<VettingJurCodesTypeItem> jurisdictionCodesList = vettingData.getVettingJurisdictionCodeCollection();
 
         if (CollectionUtils.isNotEmpty(jurisdictionCodesList)) {
-            // Check if the jurisdiction codes already exist in the jurisdictionCodesCollection
-            if (CollectionUtils.isNotEmpty(caseData.getJurCodesCollection())) {
-                List<String> existingCodes = caseData.getJurCodesCollection().stream()
+            if (CollectionUtils.isNotEmpty(existingJurCodes)) {
+                List<String> existingCodes = existingJurCodes.stream()
                         .map(existingCode -> existingCode.getValue().getJuridictionCodesList())
                         .toList();
 
                 jurisdictionCodesList.stream()
                         .filter(codesTypeItem -> existingCodes.contains(
                                 codesTypeItem.getValue().getEt1VettingJurCodeList()))
-                        .forEach(c -> errors.add(String.format(ERROR_EXISTING_JUR_CODE,
-                                c.getValue().getEt1VettingJurCodeList())));
+                        .forEach(item -> errors.add(String.format(ERROR_EXISTING_JUR_CODE,
+                                item.getValue().getEt1VettingJurCodeList())));
             }
 
-            // Check if a jurisdiction code has been added more than once
-            // First, get a list of all the Et1 Vetting Jurisdiction codes
             List<String> et1VettingCodeList = jurisdictionCodesList.stream()
-                    .map(c -> c.getValue().getEt1VettingJurCodeList())
+                    .map(item -> item.getValue().getEt1VettingJurCodeList())
                     .toList();
-            // Then, check if any code has been added more than once
             et1VettingCodeList.stream()
                     .filter(code -> Collections.frequency(et1VettingCodeList, code) > 1)
                     .collect(Collectors.toSet())
@@ -658,20 +704,39 @@ public class Et1VettingService {
                     .forEach(codeItem -> addJurCodeToExistingCollection(caseData, codeItem.getValue()));
         }
 
-        if (caseData.getJurCodesCollection().stream()
-            .anyMatch(c -> JUR_CODE_CONCILIATION_TRACK_OP.contains(c.getValue().getJuridictionCodesList()))) {
-            caseData.setTrackType(TRACK_OPEN);
+        return computeTrackAllocationHtml(caseData, caseData.getJurCodesCollection().stream()
+                .map(item -> item.getValue().getJuridictionCodesList())
+                .toList());
+    }
+
+    public String populateEt1TrackAllocationHtml(BaseCaseData vettingData,
+                                                 List<JurCodesTypeItem> existingJurCodes) {
+        List<String> combinedCodes = new ArrayList<>();
+        if (CollectionUtils.isNotEmpty(existingJurCodes)) {
+            existingJurCodes.stream()
+                    .map(item -> item.getValue().getJuridictionCodesList())
+                    .forEach(combinedCodes::add);
+        }
+        if (CollectionUtils.isNotEmpty(vettingData.getVettingJurisdictionCodeCollection())) {
+            vettingData.getVettingJurisdictionCodeCollection().stream()
+                    .map(item -> item.getValue().getEt1VettingJurCodeList())
+                    .forEach(combinedCodes::add);
+        }
+        return computeTrackAllocationHtml(vettingData, combinedCodes);
+    }
+
+    private String computeTrackAllocationHtml(BaseCaseData vettingData, List<String> codes) {
+        if (codes.stream().anyMatch(JUR_CODE_CONCILIATION_TRACK_OP::contains)) {
+            vettingData.setTrackType(TRACK_OPEN);
             return String.format(TRACK_ALLOCATION_HTML, TRACK_OPEN);
-        } else if (caseData.getJurCodesCollection().stream()
-            .anyMatch(c -> JUR_CODE_CONCILIATION_TRACK_ST.contains(c.getValue().getJuridictionCodesList()))) {
-            caseData.setTrackType(TRACK_STANDARD);
+        } else if (codes.stream().anyMatch(JUR_CODE_CONCILIATION_TRACK_ST::contains)) {
+            vettingData.setTrackType(TRACK_STANDARD);
             return String.format(TRACK_ALLOCATION_HTML, TRACK_STANDARD);
-        } else if (caseData.getJurCodesCollection().stream()
-            .anyMatch(c -> JUR_CODE_CONCILIATION_TRACK_SH.contains(c.getValue().getJuridictionCodesList()))) {
-            caseData.setTrackType(TRACK_SHORT);
+        } else if (codes.stream().anyMatch(JUR_CODE_CONCILIATION_TRACK_SH::contains)) {
+            vettingData.setTrackType(TRACK_SHORT);
             return String.format(TRACK_ALLOCATION_HTML, TRACK_SHORT);
         } else {
-            caseData.setTrackType(TRACK_NO);
+            vettingData.setTrackType(TRACK_NO);
             return String.format(TRACK_ALLOCATION_HTML, TRACK_NO);
         }
     }
@@ -679,7 +744,7 @@ public class Et1VettingService {
     /**
      * Populates tribunal office location and regional office label/list based on managing office location.
      */
-    public void populateTribunalOfficeFields(CaseData caseData) {
+    public void populateTribunalOfficeFields(BaseCaseData caseData) {
         String managingOffice = caseData.getManagingOffice();
         String tribunalLocation = TribunalOffice.isScotlandOffice(managingOffice)
             ? TRIBUNAL_SCOTLAND : TRIBUNAL_ENGLAND;
@@ -801,6 +866,12 @@ public class Et1VettingService {
         } else if (NO.equals(caseData.getEt1VettingEra()) || NOT_APPLICABLE.equals(caseData.getEt1VettingEra())) {
             caseData.getAdditionalCaseInfoType().setEra(NO);
         }
+    }
 
+    public void setEraFieldsForMultiple(MultipleData multipleData, CaseData leadCaseData) {
+        if (!employmentRightsActService.isEraOctober2026(leadCaseData)) {
+            multipleData.setEt1VettingEra(NOT_APPLICABLE);
+        }
+        multipleData.setEt1VettingEraAssessmentMarkUp(null);
     }
 }

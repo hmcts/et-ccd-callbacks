@@ -9,6 +9,7 @@ import uk.gov.hmcts.ecm.common.helpers.UtilHelper;
 import uk.gov.hmcts.ecm.common.model.servicebus.UpdateCaseMsg;
 import uk.gov.hmcts.ecm.common.model.servicebus.datamodel.CreationSingleDataModel;
 import uk.gov.hmcts.et.common.model.ccd.SubmitEvent;
+import uk.gov.hmcts.ethos.replacement.docmosis.helpers.MultipleFailureNoteHelper;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.AdminUserService;
 
 import java.io.IOException;
@@ -16,6 +17,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import javax.naming.NameNotFoundException;
 
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.SINGLE_CASE_TYPE;
 
@@ -33,7 +35,7 @@ public class SingleReadingService {
     private final SingleUpdateService singleUpdateService;
     private final SingleTransferService singleTransferService;
 
-    public void sendUpdateToSingleLogic(UpdateCaseMsg updateCaseMsg) throws IOException {
+    public void sendUpdateToSingleLogic(UpdateCaseMsg updateCaseMsg) throws IOException, NameNotFoundException {
         String accessToken = userService.getAdminUserToken();
         List<SubmitEvent> submitEvents = retrieveSingleCase(accessToken, updateCaseMsg);
 
@@ -46,6 +48,9 @@ public class SingleReadingService {
         } else {
             log.warn("No submit events found for msg id {} with case reference {}", updateCaseMsg.getMsgId(),
                      updateCaseMsg.getEthosCaseReference());
+            if (MultipleFailureNoteHelper.tracksFailureInMultipleNote(updateCaseMsg.getDataModelParent())) {
+                throw new NameNotFoundException("Single case not found for update");
+            }
         }
     }
 

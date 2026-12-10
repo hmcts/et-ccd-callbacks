@@ -10,10 +10,12 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpStatusCodeException;
 import uk.gov.hmcts.ecm.common.model.servicebus.UpdateCaseMsg;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.messagequeue.QueueMessageStatus;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.messagequeue.UpdateCaseQueueMessage;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.repository.messagequeue.UpdateCaseQueueRepository;
+import uk.gov.hmcts.ethos.replacement.docmosis.helpers.MultipleFailureNoteHelper;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.messagehandler.UpdateManagementService;
 
 import java.io.IOException;
@@ -142,23 +144,24 @@ public class UpdateCaseQueueProcessor {
 
     @Transactional
     protected void handleError(UpdateCaseQueueMessage queueMessage, Exception exception) {
-        log.error("Error processing update-case message {}: {}",
-                queueMessage.getMessageId(), exception.getMessage(), exception);
+        String safeError = sanitizeQueueError(exception);
+        logSafeProcessingError(queueMessage.getMessageId(), safeError, exception);
 
         if (isNonRetryableClientError(exception)) {
             updateCaseQueueRepository.markAsFailed(
                     queueMessage.getMessageId(),
-                    exception.getMessage(),
+                    safeError,
                     queueMessage.getRetryCount() + 1,
                     QueueMessageStatus.FAILED,
                     LocalDateTime.now()
             );
+            handleNonRetryableFailureIfTracked(queueMessage, exception);
             return;
         }
 
         int newRetryCount = queueMessage.getRetryCount() + 1;
         boolean isLastRetry = newRetryCount >= MAX_RETRIES;
-        
+
         QueueMessageStatus newStatus = isLastRetry
                 ? QueueMessageStatus.FAILED
                 : QueueMessageStatus.PENDING;
@@ -166,12 +169,12 @@ public class UpdateCaseQueueProcessor {
 
         updateCaseQueueRepository.markAsFailed(
                 queueMessage.getMessageId(),
-                exception.getMessage(),
+                safeError,
                 newRetryCount,
                 newStatus,
                 processedAt
         );
-        
+
         // If last retry, check if processing should finish
         if (isLastRetry) {
             log.info("RECOVERABLE FAILURE: Last retry checking if finished for message {}",
@@ -181,49 +184,92 @@ public class UpdateCaseQueueProcessor {
                         queueMessage.getMessageBody(),
                         UpdateCaseMsg.class
                 );
-                checkIfFinishWhenError(updateCaseMsg);
+                if (updateCaseMsg != null) {
+                    checkIfFinishWhenError(updateCaseMsg, exception);
+                }
             } catch (Exception ex) {
-                log.error("Error checking if finished after max retries", ex);
+                log.error("Error checking if finished after max retries for message {}",
+                        queueMessage.getMessageId(), ex);
             }
         }
     }
-    
+
     @Transactional
     protected void handleUnrecoverableError(UpdateCaseQueueMessage queueMessage,
                                            UpdateCaseMsg updateCaseMsg,
                                            Exception exception) {
-        log.info("UNRECOVERABLE FAILURE: Check if finished");
-        
+        log.info("UNRECOVERABLE FAILURE: Check if finished for message {}", queueMessage.getMessageId());
+
         // Mark as failed immediately (no retries for unrecoverable errors)
         updateCaseQueueRepository.markAsFailed(
                 queueMessage.getMessageId(),
-                exception.getMessage(),
+                sanitizeQueueError(exception),
                 queueMessage.getRetryCount() + 1,
                 QueueMessageStatus.FAILED,
                 LocalDateTime.now()
         );
-        
-        checkIfFinishWhenError(updateCaseMsg);
+
+        checkIfFinishWhenError(updateCaseMsg, exception);
     }
-    
+
+    private void handleNonRetryableFailureIfTracked(UpdateCaseQueueMessage queueMessage, Exception exception) {
+        try {
+            UpdateCaseMsg updateCaseMsg = objectMapper.readValue(
+                    queueMessage.getMessageBody(),
+                    UpdateCaseMsg.class
+            );
+            if (updateCaseMsg != null
+                    && MultipleFailureNoteHelper.tracksFailureInMultipleNote(updateCaseMsg.getDataModelParent())) {
+                checkIfFinishWhenError(updateCaseMsg, exception);
+            }
+        } catch (Exception ex) {
+            log.error("Error recording non-retryable failure for message {}", queueMessage.getMessageId(), ex);
+        }
+    }
+
+    private String sanitizeQueueError(Exception exception) {
+        if (exception == null) {
+            return "Unknown error";
+        }
+        if (exception instanceof HttpStatusCodeException httpException) {
+            return exception.getClass().getSimpleName() + " (" + httpException.getStatusCode().value() + ")";
+        }
+        return exception.getClass().getSimpleName();
+    }
+
+    private void logSafeProcessingError(String messageId, String safeError, Exception exception) {
+        if (exception instanceof HttpStatusCodeException) {
+            IllegalStateException sanitizedTrace = new IllegalStateException(safeError);
+            sanitizedTrace.setStackTrace(exception.getStackTrace());
+            log.error("Error processing update-case message {}: {}", messageId, safeError, sanitizedTrace);
+        } else {
+            log.error("Error processing update-case message {}: {}", messageId, safeError, exception);
+        }
+    }
+
     private boolean isNonRetryableClientError(Exception ex) {
         return ex instanceof HttpClientErrorException httpException
                 && (httpException.getStatusCode().value() == 422
                     || httpException.getStatusCode().value() == 400);
     }
 
-    private void checkIfFinishWhenError(UpdateCaseMsg updateCaseMsg) {
+    private void checkIfFinishWhenError(UpdateCaseMsg updateCaseMsg, Exception exception) {
         try {
-            log.info("Adding unrecoverable error to database");
-            updateManagementService.addUnrecoverableErrorToDatabase(updateCaseMsg);
+            log.info("Adding unrecoverable error to database for case {}", updateCaseMsg.getEthosCaseReference());
+            if (MultipleFailureNoteHelper.tracksFailureInMultipleNote(updateCaseMsg.getDataModelParent())) {
+                updateManagementService.addUnrecoverableErrorToDatabase(updateCaseMsg, exception);
+            } else {
+                updateManagementService.addUnrecoverableErrorToDatabase(updateCaseMsg);
+            }
 
-            log.info("Checking if finished");
+            log.info("Checking if finished for multiple {}", updateCaseMsg.getMultipleRef());
             updateManagementService.checkIfFinish(updateCaseMsg);
         } catch (InterruptedException interruptedException) {
             log.error("Thread interrupted while checking if finished", interruptedException);
             Thread.currentThread().interrupt();
-        } catch (Exception exception) {
-            log.error("Error in checkIfFinishWhenError", exception);
+        } catch (Exception exceptionInCheck) {
+            log.error("Error in checkIfFinishWhenError for multiple {}",
+                    updateCaseMsg.getMultipleRef(), exceptionInCheck);
         }
     }
 }

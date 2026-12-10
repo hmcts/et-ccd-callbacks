@@ -257,5 +257,52 @@
     "ShowEventNotes": "N",
     "ShowSummary": "N",
     "EndButtonLabel": "Submit"
+  },
+  {
+    "CaseTypeID": "ET_EnglandWales",
+    "ID": "et1VettingMultipleApi",
+    "Name": "ET1 vetting (Multiple API)",
+    "Description": "Vetting a single case as part of a multiple",
+    "PreConditionState(s)": "Submitted;Rejected;Vetted;Accepted",
+    "PostConditionState": "Accepted(preAcceptCase.caseAccepted=\"Yes\"):1;Rejected(preAcceptCase.caseAccepted=\"No\"):2;Vetted",
+    "SecurityClassification": "Public",
+    "ShowEventNotes": "N",
+    "ShowSummary": "N",
+    "EventEnablingCondition": "state=\"dummy\"",
+    "CallBackURLAboutToStartEvent": "",
+    "CallBackURLAboutToSubmitEvent": "",
+    "CallBackURLSubmittedEvent": ""
+  },
+  {
+    "CaseTypeID": "ET_EnglandWales",
+    "ID": "preAcceptMultipleApi",
+    "Name": "Accept/Reject (Multiple API)",
+    "Description": "Accept or reject a single case as part of a multiple",
+    "PreConditionState(s)": "Vetted;Rejected",
+    "PostConditionState": "Accepted(preAcceptCase.caseAccepted=\"Yes\"):1;Rejected",
+    "SecurityClassification": "Public",
+    "ShowEventNotes": "N",
+    "ShowSummary": "N",
+    "EventEnablingCondition": "state=\"dummy\"",
+    "CallBackURLAboutToStartEvent": "",
+    "CallBackURLAboutToSubmitEvent": "${ET_COS_URL}/preAcceptanceCase/aboutToSubmit",
+    "CallBackURLSubmittedEvent": "",
+    "Publish": "Y"
+  },
+  {
+    "CaseTypeID": "ET_EnglandWales_Multiple",
+    "ID": "et1Vetting",
+    "Name": "ET1 Vetting (Multiple)",
+    "Description": "Vetting a case",
+    "DisplayOrder": 1,
+    "PreConditionState(s)": "Open",
+    "PostConditionState": "*",
+    "CallBackURLAboutToStartEvent": "${ET_COS_URL}/multiples/et1Vetting/aboutToStart",
+    "CallBackURLAboutToSubmitEvent": "${ET_COS_URL}/multiples/et1Vetting/aboutToSubmit",
+    "CallBackURLSubmittedEvent": "${ET_COS_URL}/multiples/et1Vetting/submitted",
+    "SecurityClassification": "Public",
+    "EventEnablingCondition": "managingOffice !=\"Unassigned\" AND multipleSource=\"ET1 Online\"",
+    "ShowEventNotes": "N",
+    "ShowSummary": "Y"
   }
 ]

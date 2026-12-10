@@ -75,10 +75,17 @@ public class MultipleVettingCaseRepository {
             ORDER BY cd.reference
             """;
 
+    private static final String FIND_MULTIPLE_NOTE_BY_CASE_ID_SQL = """
+            SELECT cd.data ->> 'multipleNote' AS multiple_note
+            FROM ccd.case_data cd
+            WHERE cd.reference = :multipleCaseId
+            LIMIT 1
+            """;
+
     private static final List<String> VETTING_ELIGIBLE_STATES = List.of(SUBMITTED_STATE, VETTED_STATE);
-    private static final List<String> ACCEPT_ELIGIBLE_STATES = List.of(
-            SUBMITTED_STATE, VETTED_STATE, REJECTED_STATE);
-    private static final List<String> REJECT_ELIGIBLE_STATES = List.of(SUBMITTED_STATE, VETTED_STATE);
+    private static final List<String> ACCEPT_ELIGIBLE_STATES = List.of(VETTED_STATE, REJECTED_STATE);
+    private static final List<String> REJECT_ELIGIBLE_STATES = List.of(VETTED_STATE);
+    private static final List<String> SUBMITTED_ONLY_STATES = List.of(SUBMITTED_STATE);
 
     private final NamedParameterJdbcTemplate jdbcTemplate;
     private final ObjectMapper objectMapper;
@@ -123,6 +130,25 @@ public class MultipleVettingCaseRepository {
                                                                boolean accepting) {
         List<String> states = accepting ? ACCEPT_ELIGIBLE_STATES : REJECT_ELIGIBLE_STATES;
         return findEligibleSingleCaseRefsByStates(singleCaseTypeId, multipleReference, states);
+    }
+
+    public boolean hasSubmittedSingleCases(String singleCaseTypeId, String multipleReference) {
+        return !findEligibleSingleCaseRefsByStates(singleCaseTypeId, multipleReference, SUBMITTED_ONLY_STATES)
+                .isEmpty();
+    }
+
+    public Optional<String> findMultipleNoteByCaseId(long multipleCaseId) {
+        if (multipleCaseId <= 0) {
+            return Optional.empty();
+        }
+        MapSqlParameterSource params = new MapSqlParameterSource()
+                .addValue("multipleCaseId", multipleCaseId);
+        List<String> notes = jdbcTemplate.query(
+                FIND_MULTIPLE_NOTE_BY_CASE_ID_SQL,
+                params,
+                (resultSet, rowNum) -> resultSet.getString("multiple_note")
+        );
+        return notes.stream().filter(StringUtils::isNotBlank).findFirst();
     }
 
     private List<String> findEligibleSingleCaseRefsByStates(String singleCaseTypeId,

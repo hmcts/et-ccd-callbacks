@@ -88,6 +88,17 @@ class Et1VettingDataTaskTest {
         assertThat(caseData.getJurCodesCollection()).hasSize(2);
     }
 
+    @Test
+    void runSetsEraNoWhenNotApplicableAndLeavesEraNullWhenUnset() {
+        SubmitEvent notApplicableEvent = buildSubmitEvent(CASE_REF, List.of());
+        new Et1VettingDataTask(buildFullModel("Not applicable")).run(notApplicableEvent);
+        assertThat(notApplicableEvent.getCaseData().getAdditionalCaseInfoType().getEra()).isEqualTo(NO);
+
+        SubmitEvent nullEraEvent = buildSubmitEvent(CASE_REF, List.of());
+        new Et1VettingDataTask(buildFullModel(null)).run(nullEraEvent);
+        assertThat(nullEraEvent.getCaseData().getAdditionalCaseInfoType().getEra()).isNull();
+    }
+
     private SubmitEvent buildSubmitEvent(String ethosRef, List<String> existingCodes) {
         CaseData caseData = new CaseData();
         caseData.setEthosCaseReference(ethosRef);

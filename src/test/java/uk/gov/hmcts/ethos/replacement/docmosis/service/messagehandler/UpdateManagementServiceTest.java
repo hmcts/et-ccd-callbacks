@@ -150,10 +150,12 @@ class UpdateManagementServiceTest {
         updateCaseMsg.setDataModelParent(resetStateDataModel);
         updateManagementService.updateLogic(updateCaseMsg);
 
-        verify(multipleCounterRepository).findByMultipleref(updateCaseMsg.getMultipleRef());
-        verify(multipleCounterRepository).deleteAllInBatch(new ArrayList<>());
-        verify(multipleErrorsRepository).findByMultipleref(updateCaseMsg.getMultipleRef());
-        verify(multipleErrorsRepository).deleteAllInBatch(new ArrayList<>());
+        for (String key : new String[]{"6000001", "6000001:VET", "6000001:ACC", "6000001:REJ"}) {
+            verify(multipleCounterRepository).findByMultipleref(key);
+            verify(multipleErrorsRepository).findByMultipleref(key);
+        }
+        verify(multipleCounterRepository, times(4)).deleteAllInBatch(new ArrayList<>());
+        verify(multipleErrorsRepository, times(4)).deleteAllInBatch(new ArrayList<>());
         verifyNoMoreInteractions(multipleErrorsRepository);
         verifyNoMoreInteractions(multipleCounterRepository);
     }

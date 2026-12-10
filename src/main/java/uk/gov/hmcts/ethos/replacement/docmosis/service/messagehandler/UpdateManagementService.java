@@ -49,7 +49,8 @@ public class UpdateManagementService {
 
             log.info("Resetting state of multiple to Open State");
 
-            deleteMultipleRefDatabase(updateCaseMsg.getMultipleRef());
+            MultipleFailureNoteHelper.allTrackingKeys(updateCaseMsg.getMultipleRef())
+                .forEach(this::deleteMultipleRefDatabase);
 
         } else {
 

@@ -22,11 +22,13 @@ import uk.gov.hmcts.et.common.model.multiples.SubmitMultipleEvent;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.MultipleErrors;
 import uk.gov.hmcts.ethos.replacement.docmosis.helpers.MessageHandlerTestHelper;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.AdminUserService;
+import uk.gov.hmcts.ethos.replacement.docmosis.service.multiples.MultipleVettingCaseRepository;
 
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -55,6 +57,8 @@ class MultipleUpdateServiceTest {
     private CcdClient ccdClient;
     @Mock
     private AdminUserService adminUserService;
+    @Mock
+    private MultipleVettingCaseRepository multipleVettingCaseRepository;
     @Captor
     private ArgumentCaptor<MultipleData> multipleDataArgumentCaptor;
     @Captor
@@ -227,10 +231,22 @@ class MultipleUpdateServiceTest {
     }
 
     @Test
-    void sendUpdateToMultipleLogic_vettingFailuresAppendToMultipleNoteAndKeepOpenState() throws IOException {
-        submitMultipleEvent.getCaseData().setMultipleNote("Existing creation failure note");
+    void sendUpdateToMultipleLogic_vettingSuccessSkipsShellUpdate() throws IOException {
         updateCaseMsg.setDataModelParent(Et1VettingDataModel.builder().build());
 
+        multipleUpdateService.sendUpdateToMultipleLogic(updateCaseMsg, List.of());
+
+        verifyNoMoreInteractions(ccdClient);
+    }
+
+    @Test
+    void sendUpdateToMultipleLogic_vettingFailuresAppendToLiveMultipleNoteWithoutChangingState() throws IOException {
+        submitMultipleEvent.setCaseId(1_700_000_000_000_001L);
+        submitMultipleEvent.getCaseData().setMultipleNote("Stale ES note");
+        updateCaseMsg.setDataModelParent(Et1VettingDataModel.builder().build());
+
+        when(multipleVettingCaseRepository.findMultipleNoteByCaseId(1_700_000_000_000_001L))
+            .thenReturn(Optional.of("Live DB note from concurrent accept/reject"));
         when(ccdClient.retrieveMultipleCasesElasticSearchWithRetries(anyString(), anyString(), anyString()))
             .thenReturn(submitMultipleEvents);
         when(ccdClient.submitMultipleEventForCase(anyString(), any(), anyString(), anyString(), any(), anyString()))
@@ -252,9 +268,9 @@ class MultipleUpdateServiceTest {
             any());
 
         MultipleData submitted = multipleDataArgumentCaptor.getValue();
-        assertEquals(OPEN_STATE, submitted.getState());
+        assertNull(submitted.getState());
         assertEquals(
-            "Existing creation failure note\n\n"
+            "Live DB note from concurrent accept/reject\n\n"
                 + "ET1 Vetting failed for the following case(s):\n"
                 + "- 6000082/2026 failed on vetting (case could not be found) - please vet this case manually.",
             submitted.getMultipleNote());

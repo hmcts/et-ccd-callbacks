@@ -27,6 +27,7 @@ import uk.gov.hmcts.et.common.model.multiples.SubmitMultipleEvent;
 import uk.gov.hmcts.ethos.replacement.docmosis.helpers.MessageHandlerTestHelper;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.DocumentManagementService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.Et1VettingService;
+import uk.gov.hmcts.ethos.replacement.docmosis.service.FeatureToggleService;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -55,6 +56,8 @@ class SingleUpdateServiceTest {
     private Et1VettingService et1VettingService;
     @Mock
     private DocumentManagementService documentManagementService;
+    @Mock
+    private FeatureToggleService featureToggleService;
 
     private SubmitEvent submitEvent;
     private List<SubmitMultipleEvent> submitMultipleEvents;
@@ -118,6 +121,7 @@ class SingleUpdateServiceTest {
 
     @Test
     void sendPreAcceptToSingleLogic() throws IOException {
+        when(featureToggleService.isMultiplesEnabled()).thenReturn(true);
         updateCaseMsg = MessageHandlerTestHelper.generatePreAcceptCaseMsg();
         when(ccdClient.startEventForCase(anyString(), anyString(), anyString(), any(), anyString()))
             .thenReturn(returnedRequest);
@@ -131,6 +135,33 @@ class SingleUpdateServiceTest {
             eq(updateCaseMsg.getJurisdiction()),
             any(),
             eq("preAcceptMultipleApi")
+        );
+        verify(ccdClient).submitEventForCase(
+            eq(userToken),
+            any(),
+            eq(UtilHelper.getCaseTypeId(updateCaseMsg.getCaseTypeId())),
+            eq(updateCaseMsg.getJurisdiction()),
+            any(),
+            any()
+        );
+        verifyNoMoreInteractions(ccdClient);
+    }
+
+    @Test
+    void sendPreAcceptToSingleLogicWhenMultiplesFlagDisabled() throws IOException {
+        when(featureToggleService.isMultiplesEnabled()).thenReturn(false);
+        updateCaseMsg = MessageHandlerTestHelper.generatePreAcceptCaseMsg();
+        when(ccdClient.startEventForCasePreAcceptBulkSingle(anyString(), anyString(), anyString(), any()))
+            .thenReturn(returnedRequest);
+        when(ccdClient.submitEventForCase(anyString(), any(), anyString(), anyString(), any(), anyString()))
+            .thenReturn(submitEvent);
+        singleUpdateService.sendUpdate(submitEvent, userToken, updateCaseMsg);
+
+        verify(ccdClient).startEventForCasePreAcceptBulkSingle(
+            eq(userToken),
+            eq(UtilHelper.getCaseTypeId(updateCaseMsg.getCaseTypeId())),
+            eq(updateCaseMsg.getJurisdiction()),
+            any()
         );
         verify(ccdClient).submitEventForCase(
             eq(userToken),

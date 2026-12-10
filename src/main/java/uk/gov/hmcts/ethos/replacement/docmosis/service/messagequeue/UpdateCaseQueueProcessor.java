@@ -145,8 +145,7 @@ public class UpdateCaseQueueProcessor {
     @Transactional
     protected void handleError(UpdateCaseQueueMessage queueMessage, Exception exception) {
         String safeError = sanitizeQueueError(exception);
-        log.error("Error processing update-case message {}: {}",
-                queueMessage.getMessageId(), safeError);
+        logSafeProcessingError(queueMessage.getMessageId(), safeError, exception);
 
         if (isNonRetryableClientError(exception)) {
             updateCaseQueueRepository.markAsFailed(
@@ -236,6 +235,16 @@ public class UpdateCaseQueueProcessor {
             return exception.getClass().getSimpleName() + " (" + httpException.getStatusCode().value() + ")";
         }
         return exception.getClass().getSimpleName();
+    }
+
+    private void logSafeProcessingError(String messageId, String safeError, Exception exception) {
+        if (exception instanceof HttpStatusCodeException) {
+            IllegalStateException sanitizedTrace = new IllegalStateException(safeError);
+            sanitizedTrace.setStackTrace(exception.getStackTrace());
+            log.error("Error processing update-case message {}: {}", messageId, safeError, sanitizedTrace);
+        } else {
+            log.error("Error processing update-case message {}: {}", messageId, safeError, exception);
+        }
     }
 
     private boolean isNonRetryableClientError(Exception ex) {

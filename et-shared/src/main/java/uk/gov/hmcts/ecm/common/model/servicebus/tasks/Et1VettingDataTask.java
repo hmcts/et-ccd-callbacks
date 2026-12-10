@@ -35,6 +35,8 @@ import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 @Slf4j
 public class Et1VettingDataTask extends DataTaskParent {
 
+    private static final String NOT_APPLICABLE = "Not applicable";
+
     public Et1VettingDataTask(DataModelParent dataModelParent) {
         super(dataModelParent);
     }
@@ -180,7 +182,7 @@ public class Et1VettingDataTask extends DataTaskParent {
         }
         if (YES.equals(et1VettingEra)) {
             caseData.getAdditionalCaseInfoType().setEra(YES);
-        } else {
+        } else if (NO.equals(et1VettingEra) || NOT_APPLICABLE.equals(et1VettingEra)) {
             caseData.getAdditionalCaseInfoType().setEra(NO);
         }
     }

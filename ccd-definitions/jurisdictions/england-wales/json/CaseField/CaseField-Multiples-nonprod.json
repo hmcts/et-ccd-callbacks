@@ -1639,7 +1639,7 @@
   {
     "CaseTypeID": "ET_EnglandWales_Multiple",
     "ID": "otherReferralList",
-    "Label": "Does the claim include any other factors",
+    "Label": "Does the claim include any other factors?",
     "HintText": "Select all that apply",
     "FieldType": "MultiSelectList",
     "FieldTypeParameter": "msl_otherFactors",

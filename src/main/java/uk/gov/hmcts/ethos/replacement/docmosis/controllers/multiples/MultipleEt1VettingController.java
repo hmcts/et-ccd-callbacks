@@ -35,7 +35,7 @@ public class MultipleEt1VettingController {
             + "<p>Individual claimant cases are being updated to Vetted in the background as part of a batch update. "
             + "If any case fails to update, the case reference and reason will be added to Multiple Note "
             + "so you can vet it manually.</p>"
-            + "<p>You can now "
+            + "<p>Once cases have updated to Vetted, you can "
             + "<a href=\"/cases/case-details/%s/trigger/preAcceptMultiple/preAcceptMultiple1\">"
             + "accept or reject the multiple</a> or "
             + "<a href=\"/cases/case-details/%s/trigger/createReferral/createReferral1\">"

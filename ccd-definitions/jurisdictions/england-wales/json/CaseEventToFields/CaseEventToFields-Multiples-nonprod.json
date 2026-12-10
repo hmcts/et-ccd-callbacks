@@ -1517,7 +1517,8 @@
     "DisplayContext": "READONLY",
     "PageID": 4,
     "PageDisplayOrder": 4,
-    "PageFieldDisplayOrder": 1
+    "PageFieldDisplayOrder": 1,
+    "PageLabel": "Case details"
   },
   {
     "CaseTypeID": "ET_EnglandWales_Multiple",

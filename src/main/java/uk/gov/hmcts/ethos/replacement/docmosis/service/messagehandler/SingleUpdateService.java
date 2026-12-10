@@ -22,6 +22,7 @@ import uk.gov.hmcts.ethos.replacement.docmosis.helpers.Et1VettingHelper;
 import uk.gov.hmcts.ethos.replacement.docmosis.helpers.MultiplesHelper;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.DocumentManagementService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.Et1VettingService;
+import uk.gov.hmcts.ethos.replacement.docmosis.service.FeatureToggleService;
 
 import java.io.IOException;
 import java.util.List;
@@ -44,6 +45,7 @@ public class SingleUpdateService {
     private final CcdClient ccdClient;
     private final Et1VettingService et1VettingService;
     private final DocumentManagementService documentManagementService;
+    private final FeatureToggleService featureToggleService;
 
     @Value("${ccd_gateway_base_url}")
     private String ccdGatewayBaseUrl;
@@ -98,12 +100,20 @@ public class SingleUpdateService {
 
         if (updateCaseMsg.getDataModelParent() instanceof PreAcceptDataModel
             || updateCaseMsg.getDataModelParent() instanceof RejectDataModel) {
-            return ccdClient.startEventForCase(
+            if (featureToggleService.isMultiplesEnabled()) {
+                return ccdClient.startEventForCase(
+                    accessToken,
+                    caseTypeId,
+                    jurisdiction,
+                    caseId,
+                    MULTIPLE_PRE_ACCEPT_EVENT
+                );
+            }
+            return ccdClient.startEventForCasePreAcceptBulkSingle(
                 accessToken,
                 caseTypeId,
                 jurisdiction,
-                caseId,
-                MULTIPLE_PRE_ACCEPT_EVENT
+                caseId
             );
         } else if (updateCaseMsg.getDataModelParent() instanceof UpdateDataModel updateDataModel
             && YES.equals(updateDataModel.getIsRespondentRepRemovalUpdate())) {

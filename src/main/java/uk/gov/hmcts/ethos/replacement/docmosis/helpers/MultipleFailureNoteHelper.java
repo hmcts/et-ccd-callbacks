@@ -49,6 +49,22 @@ public final class MultipleFailureNoteHelper {
         if (suffix.isEmpty()) {
             return multipleRef;
         }
+        return appendTrackingKeySuffix(multipleRef, suffix);
+    }
+
+    public static List<String> allTrackingKeys(String multipleRef) {
+        if (StringUtils.isBlank(multipleRef)) {
+            return List.of();
+        }
+        return List.of(
+                multipleRef,
+                appendTrackingKeySuffix(multipleRef, VETTING_KEY_SUFFIX),
+                appendTrackingKeySuffix(multipleRef, ACCEPT_KEY_SUFFIX),
+                appendTrackingKeySuffix(multipleRef, REJECT_KEY_SUFFIX)
+        );
+    }
+
+    private static String appendTrackingKeySuffix(String multipleRef, String suffix) {
         int maxBaseLength = MAX_TRACKING_KEY_LENGTH - suffix.length();
         String truncatedBase = multipleRef.length() > maxBaseLength
                 ? multipleRef.substring(0, maxBaseLength)

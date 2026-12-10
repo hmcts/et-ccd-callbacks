@@ -9,12 +9,14 @@ import uk.gov.hmcts.ecm.common.helpers.UtilHelper;
 import uk.gov.hmcts.ecm.common.model.helper.TribunalOffice;
 import uk.gov.hmcts.ecm.common.model.servicebus.UpdateCaseMsg;
 import uk.gov.hmcts.ecm.common.model.servicebus.datamodel.CreationSingleDataModel;
+import uk.gov.hmcts.ecm.common.model.servicebus.datamodel.Et1VettingDataModel;
 import uk.gov.hmcts.et.common.model.ccd.CCDRequest;
 import uk.gov.hmcts.et.common.model.multiples.MultipleData;
 import uk.gov.hmcts.et.common.model.multiples.SubmitMultipleEvent;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.MultipleErrors;
 import uk.gov.hmcts.ethos.replacement.docmosis.helpers.MultipleFailureNoteHelper;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.AdminUserService;
+import uk.gov.hmcts.ethos.replacement.docmosis.service.multiples.MultipleVettingCaseRepository;
 
 import java.io.IOException;
 import java.util.List;
@@ -34,15 +36,26 @@ public class MultipleUpdateService {
 
     private final CcdClient ccdClient;
     private final AdminUserService adminUserService;
+    private final MultipleVettingCaseRepository multipleVettingCaseRepository;
 
     @Autowired
-    public MultipleUpdateService(CcdClient ccdClient, AdminUserService adminUserService) {
+    public MultipleUpdateService(CcdClient ccdClient,
+                                 AdminUserService adminUserService,
+                                 MultipleVettingCaseRepository multipleVettingCaseRepository) {
         this.ccdClient = ccdClient;
         this.adminUserService = adminUserService;
+        this.multipleVettingCaseRepository = multipleVettingCaseRepository;
     }
 
     public void sendUpdateToMultipleLogic(UpdateCaseMsg updateCaseMsg, List<MultipleErrors> multipleErrorsList)
         throws IOException {
+        if (updateCaseMsg.getDataModelParent() instanceof Et1VettingDataModel
+            && CollectionUtils.isEmpty(multipleErrorsList)) {
+            log.info("ET1 vetting batch completed with no errors for multiple {}; skipping shell state update",
+                updateCaseMsg.getMultipleRef());
+            return;
+        }
+
         String accessToken = adminUserService.getAdminUserToken();
 
         List<SubmitMultipleEvent> submitMultipleEvents = retrieveMultipleCase(accessToken, updateCaseMsg);
@@ -95,13 +108,13 @@ public class MultipleUpdateService {
         var multipleData = new MultipleData();
         if (CollectionUtils.isNotEmpty(multipleErrorsList)) {
             if (MultipleFailureNoteHelper.tracksFailureInMultipleNote(updateCaseMsg.getDataModelParent())) {
-                String existingNote = submitMultipleEvent.getCaseData() != null
-                        ? submitMultipleEvent.getCaseData().getMultipleNote()
-                        : null;
+                String existingNote = resolveCurrentMultipleNote(submitMultipleEvent);
                 String updatedNote = MultipleFailureNoteHelper.appendFailuresToMultipleNote(
                         existingNote, updateCaseMsg.getDataModelParent(), multipleErrorsList);
                 multipleData.setMultipleNote(updatedNote);
-                multipleData.setState(multipleState);
+                if (!(updateCaseMsg.getDataModelParent() instanceof Et1VettingDataModel)) {
+                    multipleData.setState(multipleState);
+                }
                 log.warn("Multiple {} completed with {} failed case update(s); details added to multipleNote",
                         multipleReference, multipleErrorsList.size());
             } else {
@@ -129,6 +142,18 @@ public class MultipleUpdateService {
                                              jurisdiction,
                                              returnedRequest,
                                              caseId);
+    }
+
+    private String resolveCurrentMultipleNote(SubmitMultipleEvent submitMultipleEvent) {
+        if (multipleVettingCaseRepository != null && submitMultipleEvent.getCaseId() > 0) {
+            var fromDb = multipleVettingCaseRepository.findMultipleNoteByCaseId(submitMultipleEvent.getCaseId());
+            if (fromDb.isPresent()) {
+                return fromDb.get();
+            }
+        }
+        return submitMultipleEvent.getCaseData() != null
+                ? submitMultipleEvent.getCaseData().getMultipleNote()
+                : null;
     }
 
     private void sendMultipleCreation(String accessToken, UpdateCaseMsg updateCaseMsg,

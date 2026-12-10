@@ -49,6 +49,13 @@ class MultipleFailureNoteHelperTest {
     }
 
     @Test
+    void allTrackingKeys_returnsBaseAndAllScopedKeys() {
+        assertThat(MultipleFailureNoteHelper.allTrackingKeys("6000005"))
+                .containsExactly("6000005", "6000005:VET", "6000005:ACC", "6000005:REJ");
+        assertThat(MultipleFailureNoteHelper.allTrackingKeys(" ")).isEmpty();
+    }
+
+    @Test
     void buildFailureDescription_vettingDocumentErrorContainsCaseRefAndNoPii() {
         UpdateCaseMsg msg = buildMsg("6000005", "6000082/2026", Et1VettingDataModel.builder().build());
         DocumentManagementException docEx = new DocumentManagementException(

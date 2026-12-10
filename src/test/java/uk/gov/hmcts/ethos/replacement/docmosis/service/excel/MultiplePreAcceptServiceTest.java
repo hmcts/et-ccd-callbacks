@@ -95,12 +95,30 @@ class MultiplePreAcceptServiceTest {
         when(multipleVettingCaseRepository.findEligibleSingleCaseRefsForPreAccept(
                 ENGLANDWALES_CASE_TYPE_ID, "6000005", true))
                 .thenReturn(List.of());
+        when(multipleVettingCaseRepository.hasSubmittedSingleCases(ENGLANDWALES_CASE_TYPE_ID, "6000005"))
+                .thenReturn(false);
 
         multiplePreAcceptService.bulkPreAcceptLogic(userToken, multipleDetails, errors);
 
         verifyNoMoreInteractions(multipleHelperService);
         assertEquals(1, errors.size());
         assertEquals(MultiplePreAcceptService.ALL_CASES_ACCEPTED_OR_CLOSED_ERROR, errors.getFirst());
+    }
+
+    @Test
+    void bulkPreAcceptLogicETOnlineSubmittedNotYetVettedReturnsNotVettedError() {
+        multipleDetails.getCaseData().setMultipleSource(ET1_ONLINE_CASE_SOURCE);
+        when(multipleVettingCaseRepository.findEligibleSingleCaseRefsForPreAccept(
+                ENGLANDWALES_CASE_TYPE_ID, "6000005", true))
+                .thenReturn(List.of());
+        when(multipleVettingCaseRepository.hasSubmittedSingleCases(ENGLANDWALES_CASE_TYPE_ID, "6000005"))
+                .thenReturn(true);
+
+        multiplePreAcceptService.bulkPreAcceptLogic(userToken, multipleDetails, errors);
+
+        verifyNoMoreInteractions(multipleHelperService);
+        assertEquals(1, errors.size());
+        assertEquals(MultiplePreAcceptService.CASES_NOT_VETTED_ERROR, errors.getFirst());
     }
 
     @Test

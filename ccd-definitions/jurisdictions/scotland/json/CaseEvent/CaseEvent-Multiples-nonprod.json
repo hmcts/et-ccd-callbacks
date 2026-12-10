@@ -267,7 +267,7 @@
     "ID": "preAcceptMultipleApi",
     "Name": "Accept/Reject (Multiple API)",
     "Description": "Accept or reject a single case as part of a multiple",
-    "PreConditionState(s)": "Submitted;Vetted;Rejected",
+    "PreConditionState(s)": "Vetted;Rejected",
     "PostConditionState": "Accepted(preAcceptCase.caseAccepted=\"Yes\"):1;Rejected",
     "SecurityClassification": "Public",
     "ShowEventNotes": "N",

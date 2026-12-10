@@ -24,6 +24,9 @@ public class MultiplePreAcceptService {
 
     public static final String ALL_CASES_ACCEPTED_OR_CLOSED_ERROR =
             "Either all cases are in Accepted/Rejected state or are closed.";
+    public static final String CASES_NOT_VETTED_ERROR =
+            "Cases must be in Vetted state before they can be accepted or rejected. "
+                    + "Please complete ET1 Vetting or wait for the batch update to finish.";
 
     private final MultipleHelperService multipleHelperService;
     private final MultipleVettingCaseRepository multipleVettingCaseRepository;
@@ -49,6 +52,9 @@ public class MultiplePreAcceptService {
                     log.info("Rejecting cases");
                     rejectLogic(userToken, multipleDetails, eligibleCaseRefs, errors);
                 }
+            } else if (hasUnvettedSubmittedCases(multipleDetails)) {
+                log.info(CASES_NOT_VETTED_ERROR);
+                errors.add(CASES_NOT_VETTED_ERROR);
             } else {
                 log.info(ALL_CASES_ACCEPTED_OR_CLOSED_ERROR);
                 errors.add(ALL_CASES_ACCEPTED_OR_CLOSED_ERROR);
@@ -71,6 +77,16 @@ public class MultiplePreAcceptService {
         String singleCaseTypeId = UtilHelper.getCaseTypeId(multipleCaseTypeId);
         return multipleVettingCaseRepository.findEligibleSingleCaseRefsForPreAccept(
                 singleCaseTypeId, multipleRef, accepting);
+    }
+
+    private boolean hasUnvettedSubmittedCases(MultipleDetails multipleDetails) {
+        String multipleCaseTypeId = multipleDetails.getCaseTypeId();
+        String multipleRef = multipleDetails.getCaseData().getMultipleReference();
+        if (StringUtils.isBlank(multipleCaseTypeId) || StringUtils.isBlank(multipleRef)) {
+            return false;
+        }
+        String singleCaseTypeId = UtilHelper.getCaseTypeId(multipleCaseTypeId);
+        return multipleVettingCaseRepository.hasSubmittedSingleCases(singleCaseTypeId, multipleRef);
     }
 
     private void preAcceptLogic(String userToken, MultipleDetails multipleDetails,

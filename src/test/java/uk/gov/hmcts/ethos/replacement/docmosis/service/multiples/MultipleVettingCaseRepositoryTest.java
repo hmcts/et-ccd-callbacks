@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.jdbc.core.RowMapper;
@@ -20,6 +21,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.ENGLANDWALES_CASE_TYPE_ID;
@@ -131,7 +134,7 @@ class MultipleVettingCaseRepositoryTest {
     }
 
     @Test
-    void findEligibleSingleCaseRefsForPreAccept_acceptAndRejectReturnMatchingRefs() {
+    void findEligibleSingleCaseRefsForPreAccept_acceptAndRejectRequireVettedState() {
         when(jdbcTemplate.query(anyString(), any(MapSqlParameterSource.class), any(RowMapper.class)))
                 .thenReturn(List.of("6000082/2026", "6000083/2026"));
 
@@ -142,5 +145,30 @@ class MultipleVettingCaseRepositoryTest {
 
         assertThat(acceptRefs).containsExactly("6000082/2026", "6000083/2026");
         assertThat(rejectRefs).containsExactly("6000082/2026", "6000083/2026");
+
+        ArgumentCaptor<MapSqlParameterSource> paramsCaptor = ArgumentCaptor.forClass(MapSqlParameterSource.class);
+        verify(jdbcTemplate, times(2)).query(anyString(), paramsCaptor.capture(), any(RowMapper.class));
+        assertThat(paramsCaptor.getAllValues().get(0).getValue("states"))
+                .isEqualTo(List.of("Vetted", "Rejected"));
+        assertThat(paramsCaptor.getAllValues().get(1).getValue("states"))
+                .isEqualTo(List.of("Vetted"));
+    }
+
+    @Test
+    void hasSubmittedSingleCases_returnsTrueWhenSubmittedCasesExist() {
+        when(jdbcTemplate.query(anyString(), any(MapSqlParameterSource.class), any(RowMapper.class)))
+                .thenReturn(List.of("6000082/2026"));
+
+        assertThat(repository.hasSubmittedSingleCases(ENGLANDWALES_CASE_TYPE_ID, "6000005")).isTrue();
+    }
+
+    @Test
+    void findMultipleNoteByCaseId_returnsNoteAndHandlesInvalidCaseId() {
+        when(jdbcTemplate.query(anyString(), any(MapSqlParameterSource.class), any(RowMapper.class)))
+                .thenReturn(List.of("Existing failure note"));
+
+        assertThat(repository.findMultipleNoteByCaseId(1_700_000_000_000_001L))
+                .contains("Existing failure note");
+        assertThat(repository.findMultipleNoteByCaseId(0L)).isEmpty();
     }
 }

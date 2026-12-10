@@ -241,7 +241,7 @@ Before service-owned retain-and-dispose drives deletion timing, some decentralis
 
 Run via `TASK_NAME=ClearCaseTtlTask` (see `bin/tasks/ClearCaseTtlTask.sh`). It is **dry-run by default** (`CRON_CLEAR_CASE_TTL_DRY_RUN=true` in `application.yaml`); set `CRON_CLEAR_CASE_TTL_DRY_RUN=false` only after validating candidates. Limits and concurrency: `CRON_CLEAR_CASE_TTL_MAX_CASES_PER_SEARCH`, `CRON_CLEAR_CASE_TTL_MAX_CASES_TO_PROCESS`, `CRON_CLEAR_CASE_TTL_CONCURRENCY`. Tests: `ClearCaseTtlTaskTest` (`./gradlew integration --tests "uk.gov.hmcts.ethos.replacement.docmosis.tasks.ClearCaseTtlTaskTest"`).
 
-Production scheduling (CronJob env vars) is typically wired in **`cnp-flux-config`**, not in this repository—confirm with platform ops before a live run.
+Production scheduling (CronJob env vars) is typically wired in **`cnp-flux-config`**, not in this repository.
 
 ---
 

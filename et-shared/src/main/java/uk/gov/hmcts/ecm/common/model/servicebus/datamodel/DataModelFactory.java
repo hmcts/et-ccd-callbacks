@@ -6,6 +6,7 @@ import uk.gov.hmcts.ecm.common.model.servicebus.tasks.CreationSingleDataTask;
 import uk.gov.hmcts.ecm.common.model.servicebus.tasks.CreateMultiplesDataTask;
 import uk.gov.hmcts.ecm.common.model.servicebus.tasks.DataTaskParent;
 import uk.gov.hmcts.ecm.common.model.servicebus.tasks.DetachDataTask;
+import uk.gov.hmcts.ecm.common.model.servicebus.tasks.Et1VettingDataTask;
 import uk.gov.hmcts.ecm.common.model.servicebus.tasks.PreAcceptDataTask;
 import uk.gov.hmcts.ecm.common.model.servicebus.tasks.RejectDataTask;
 import uk.gov.hmcts.ecm.common.model.servicebus.tasks.ResetStateDataTask;
@@ -37,6 +38,8 @@ public class DataModelFactory {
             return new SendNotificationTask(dataModelParent);
         } else if (dataModelParent instanceof CreateMultiplesDataModel) {
             return new CreateMultiplesDataTask(dataModelParent);
+        } else if (dataModelParent instanceof Et1VettingDataModel) {
+            return new Et1VettingDataTask(dataModelParent);
         } else {
             return new PreAcceptDataTask(dataModelParent);
         }

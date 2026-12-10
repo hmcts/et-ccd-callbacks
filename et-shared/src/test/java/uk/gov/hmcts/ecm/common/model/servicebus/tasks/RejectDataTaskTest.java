@@ -17,6 +17,7 @@ import static uk.gov.hmcts.ecm.common.model.helper.Constants.NO;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.REJECTED_STATE;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.SUBMITTED_STATE;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.TRANSFERRED_STATE;
+import static uk.gov.hmcts.ecm.common.model.helper.Constants.VETTED_STATE;
 
 class RejectDataTaskTest {
 
@@ -54,7 +55,8 @@ class RejectDataTaskTest {
     @CsvSource({
         ACCEPTED_STATE + "," + NO,
         REJECTED_STATE + "," + NO,
-        SUBMITTED_STATE + "," + NO
+        SUBMITTED_STATE + "," + NO,
+        VETTED_STATE + "," + NO
     })
     void checkValidCaseStates(String state, String caseAcceptedStatus) {
         var rejectReasons = List.of("Defect", "Not on Prescribed Form");

@@ -8,20 +8,29 @@ import uk.gov.hmcts.ecm.common.client.CcdClient;
 import uk.gov.hmcts.ecm.common.helpers.UtilHelper;
 import uk.gov.hmcts.ecm.common.model.servicebus.UpdateCaseMsg;
 import uk.gov.hmcts.ecm.common.model.servicebus.datamodel.CloseDataModel;
+import uk.gov.hmcts.ecm.common.model.servicebus.datamodel.Et1VettingDataModel;
 import uk.gov.hmcts.ecm.common.model.servicebus.datamodel.PreAcceptDataModel;
 import uk.gov.hmcts.ecm.common.model.servicebus.datamodel.RejectDataModel;
 import uk.gov.hmcts.ecm.common.model.servicebus.datamodel.SendNotificationDataModel;
 import uk.gov.hmcts.ecm.common.model.servicebus.datamodel.UpdateDataModel;
 import uk.gov.hmcts.et.common.model.ccd.CCDRequest;
+import uk.gov.hmcts.et.common.model.ccd.CaseData;
+import uk.gov.hmcts.et.common.model.ccd.DocumentInfo;
 import uk.gov.hmcts.et.common.model.ccd.SubmitEvent;
 import uk.gov.hmcts.et.common.model.multiples.SubmitMultipleEvent;
+import uk.gov.hmcts.ethos.replacement.docmosis.helpers.Et1VettingHelper;
 import uk.gov.hmcts.ethos.replacement.docmosis.helpers.MultiplesHelper;
+import uk.gov.hmcts.ethos.replacement.docmosis.service.DocumentManagementService;
+import uk.gov.hmcts.ethos.replacement.docmosis.service.Et1VettingService;
 
 import java.io.IOException;
 import java.util.List;
 
 import static com.google.common.base.Strings.isNullOrEmpty;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
+import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.DocumentHelper.setDocumentNumbers;
+import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.FlagsImageHelper.buildFlagsImageFileName;
+import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.JurisdictionCodeHelper.populateJurCodesCollectionIds;
 
 /**
  * Service for updating single cases.
@@ -33,11 +42,15 @@ import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 public class SingleUpdateService {
 
     private final CcdClient ccdClient;
+    private final Et1VettingService et1VettingService;
+    private final DocumentManagementService documentManagementService;
 
     @Value("${ccd_gateway_base_url}")
     private String ccdGatewayBaseUrl;
 
     private static final String MULTIPLE_SEND_NOTIFICATION_EVENT = "sendNotificationMultiple";
+    private static final String MULTIPLE_ET1_VETTING_EVENT = "et1VettingMultipleApi";
+    private static final String MULTIPLE_PRE_ACCEPT_EVENT = "preAcceptMultipleApi";
 
     public void sendUpdate(SubmitEvent submitEvent, String accessToken,
                            UpdateCaseMsg updateCaseMsg) throws IOException {
@@ -55,6 +68,10 @@ public class SingleUpdateService {
 
         updateCaseMsg.runTask(submitEvent);
 
+        if (updateCaseMsg.getDataModelParent() instanceof Et1VettingDataModel) {
+            generateAndAttachSingleCaseEt1VettingDocument(submitEvent.getCaseData(), accessToken, caseTypeId);
+        }
+
         ccdClient.submitEventForCase(
             accessToken,
             submitEvent.getCaseData(),
@@ -65,16 +82,28 @@ public class SingleUpdateService {
         );
     }
 
+    private void generateAndAttachSingleCaseEt1VettingDocument(CaseData caseData,
+                                                               String accessToken,
+                                                               String caseTypeId) {
+        DocumentInfo documentInfo = et1VettingService.generateEt1VettingDocument(caseData, accessToken, caseTypeId);
+        caseData.setEt1VettingDocument(documentManagementService.addDocumentToDocumentField(documentInfo));
+        Et1VettingHelper.addEt1VettingToDocTab(caseData);
+        setDocumentNumbers(caseData);
+        populateJurCodesCollectionIds(caseData);
+        buildFlagsImageFileName(caseTypeId, caseData);
+    }
+
     private CCDRequest getReturnedRequest(String accessToken, String caseTypeId, String jurisdiction,
                                           String caseId, UpdateCaseMsg updateCaseMsg) throws IOException {
 
         if (updateCaseMsg.getDataModelParent() instanceof PreAcceptDataModel
             || updateCaseMsg.getDataModelParent() instanceof RejectDataModel) {
-            return ccdClient.startEventForCasePreAcceptBulkSingle(
+            return ccdClient.startEventForCase(
                 accessToken,
                 caseTypeId,
                 jurisdiction,
-                caseId
+                caseId,
+                MULTIPLE_PRE_ACCEPT_EVENT
             );
         } else if (updateCaseMsg.getDataModelParent() instanceof UpdateDataModel updateDataModel
             && YES.equals(updateDataModel.getIsRespondentRepRemovalUpdate())) {
@@ -98,6 +127,14 @@ public class SingleUpdateService {
                 jurisdiction,
                 caseId,
                 MULTIPLE_SEND_NOTIFICATION_EVENT
+            );
+        } else if (updateCaseMsg.getDataModelParent() instanceof Et1VettingDataModel) {
+            return ccdClient.startEventForCase(
+                accessToken,
+                caseTypeId,
+                jurisdiction,
+                caseId,
+                MULTIPLE_ET1_VETTING_EVENT
             );
         } else {
             return ccdClient.startEventForCaseAPIRole(

@@ -13,6 +13,7 @@ import uk.gov.hmcts.et.common.model.ccd.CCDRequest;
 import uk.gov.hmcts.et.common.model.multiples.MultipleData;
 import uk.gov.hmcts.et.common.model.multiples.SubmitMultipleEvent;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.MultipleErrors;
+import uk.gov.hmcts.ethos.replacement.docmosis.helpers.MultipleFailureNoteHelper;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.AdminUserService;
 
 import java.io.IOException;
@@ -93,8 +94,20 @@ public class MultipleUpdateService {
 
         var multipleData = new MultipleData();
         if (CollectionUtils.isNotEmpty(multipleErrorsList)) {
-            log.info("Updating multiple {} STATE to {}", multipleReference, ERRORED_STATE);
-            multipleData.setState(ERRORED_STATE);
+            if (MultipleFailureNoteHelper.tracksFailureInMultipleNote(updateCaseMsg.getDataModelParent())) {
+                String existingNote = submitMultipleEvent.getCaseData() != null
+                        ? submitMultipleEvent.getCaseData().getMultipleNote()
+                        : null;
+                String updatedNote = MultipleFailureNoteHelper.appendFailuresToMultipleNote(
+                        existingNote, updateCaseMsg.getDataModelParent(), multipleErrorsList);
+                multipleData.setMultipleNote(updatedNote);
+                multipleData.setState(multipleState);
+                log.warn("Multiple {} completed with {} failed case update(s); details added to multipleNote",
+                        multipleReference, multipleErrorsList.size());
+            } else {
+                log.info("Updating multiple {} STATE to {}", multipleReference, ERRORED_STATE);
+                multipleData.setState(ERRORED_STATE);
+            }
         } else {
             if (multipleState.equals(TRANSFERRED_STATE)) {
                 var dataModel = (CreationSingleDataModel)updateCaseMsg.getDataModelParent();

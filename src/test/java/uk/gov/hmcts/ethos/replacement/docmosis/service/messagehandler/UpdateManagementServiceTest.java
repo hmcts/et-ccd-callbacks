@@ -10,7 +10,9 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import uk.gov.hmcts.ecm.common.model.servicebus.UpdateCaseMsg;
 import uk.gov.hmcts.ecm.common.model.servicebus.datamodel.CloseDataModel;
+import uk.gov.hmcts.ecm.common.model.servicebus.datamodel.Et1VettingDataModel;
 import uk.gov.hmcts.ecm.common.model.servicebus.datamodel.LegalRepDataModel;
+import uk.gov.hmcts.ecm.common.model.servicebus.datamodel.PreAcceptDataModel;
 import uk.gov.hmcts.ecm.common.model.servicebus.datamodel.ResetStateDataModel;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.MultipleErrors;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.repository.MultipleCounterRepository;
@@ -113,6 +115,33 @@ class UpdateManagementServiceTest {
             updateCaseMsg.getEthosCaseReference(),
             "Unprocessable message");
         verifyNoMoreInteractions(multipleErrorsRepository);
+    }
+
+    @Test
+    void addUnrecoverableErrorToDatabase_vettingUsesScopedKeyAndPiiFreeReason() {
+        updateCaseMsg.setDataModelParent(Et1VettingDataModel.builder().build());
+
+        updateManagementService.addUnrecoverableErrorToDatabase(
+            updateCaseMsg, new NameNotFoundException("not found"));
+
+        verify(multipleErrorsRepository).persistentQLogMultipleError(
+            "6000001:VET",
+            "240001/2024",
+            "240001/2024 failed on vetting (case could not be found) - please vet this case manually.");
+    }
+
+    @Test
+    void updateLogic_preAcceptUsesScopedCounterAndErrorsKey() throws IOException, InterruptedException,
+        NameNotFoundException {
+        updateCaseMsg.setDataModelParent(PreAcceptDataModel.builder().build());
+        when(multipleCounterRepository.persistentQGetNextMultipleCountVal("6000001:ACC")).thenReturn(1);
+        when(multipleErrorsRepository.findByMultipleref("6000001:ACC")).thenReturn(new ArrayList<>());
+
+        updateManagementService.updateLogic(updateCaseMsg);
+
+        verify(multipleCounterRepository).persistentQGetNextMultipleCountVal("6000001:ACC");
+        verify(multipleErrorsRepository, times(2)).findByMultipleref("6000001:ACC");
+        verify(multipleUpdateService).sendUpdateToMultipleLogic(eq(updateCaseMsg), any());
     }
 
     @Test

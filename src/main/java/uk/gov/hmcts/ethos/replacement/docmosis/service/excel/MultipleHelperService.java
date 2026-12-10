@@ -6,6 +6,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.ecm.common.model.servicebus.datamodel.DataModelParent;
+import uk.gov.hmcts.ecm.common.model.servicebus.datamodel.Et1VettingDataModel;
 import uk.gov.hmcts.et.common.model.ccd.CaseData;
 import uk.gov.hmcts.et.common.model.ccd.SubmitEvent;
 import uk.gov.hmcts.et.common.model.ccd.types.CasePreAcceptType;
@@ -292,6 +293,19 @@ public class MultipleHelperService {
 
     }
 
+    public void sendPreAcceptToSinglesWithConfirmation(String userToken, MultipleDetails multipleDetails,
+                                                       List<String> ethosCaseRefCollection,
+                                                       List<String> errors) {
+        MultipleData multipleData = multipleDetails.getCaseData();
+        CasePreAcceptType casePreAcceptType = multipleData.getPreAcceptCase();
+
+        sendTaskToSinglesWithConfirmation(userToken, multipleDetails,
+                ethosCaseRefCollection,
+                PersistentQHelper.getPreAcceptDataModel(casePreAcceptType.getDateAccepted()),
+                errors,
+                YES);
+    }
+
     public void sendRejectToSinglesWithConfirmation(String userToken, MultipleDetails multipleDetails,
                                                     List<String> errors) {
 
@@ -306,6 +320,20 @@ public class MultipleHelperService {
 
     }
 
+    public void sendRejectToSinglesWithConfirmation(String userToken, MultipleDetails multipleDetails,
+                                                    List<String> ethosCaseRefCollection,
+                                                    List<String> errors) {
+        MultipleData multipleData = multipleDetails.getCaseData();
+        CasePreAcceptType casePreAcceptType = multipleData.getPreAcceptCase();
+
+        sendTaskToSinglesWithConfirmation(userToken, multipleDetails,
+                ethosCaseRefCollection,
+                PersistentQHelper.getRejectDataModel(casePreAcceptType.getDateRejected(),
+                        casePreAcceptType.getRejectReason()),
+                errors,
+                YES);
+    }
+
     public void sendCloseToSinglesWithoutConfirmation(String userToken, MultipleDetails multipleDetails,
                                                       List<String> errors) {
 
@@ -318,12 +346,42 @@ public class MultipleHelperService {
 
     }
 
+    public void sendEt1VettingToSinglesWithConfirmation(String userToken, MultipleDetails multipleDetails,
+                                                        List<String> ethosCaseRefCollection,
+                                                        Et1VettingDataModel et1VettingDataModel,
+                                                        List<String> errors) {
+        MultipleData multipleData = multipleDetails.getCaseData();
+        String username = userIdamService.getUserDetails(userToken).getEmail();
+
+        PersistentQHelper.sendSingleUpdatesPersistentQ(multipleDetails.getCaseTypeId(),
+                multipleDetails.getJurisdiction(),
+                username,
+                ethosCaseRefCollection,
+                et1VettingDataModel,
+                errors,
+                multipleData.getMultipleReference(),
+                YES,
+                createUpdatesBusSender,
+                String.valueOf(ethosCaseRefCollection.size()),
+                getFullLinkMarkUp(multipleDetails.getCaseId(), multipleData.getMultipleReference()));
+    }
+
     private void sendTaskToSinglesWithConfirmation(String userToken, MultipleDetails multipleDetails,
                                                    DataModelParent dataModelParent,
                                                    List<String> errors, String confirmation) {
 
         MultipleData multipleData = multipleDetails.getCaseData();
         List<String> ethosCaseRefCollection = getEthosCaseRefCollection(userToken, multipleData, errors);
+        sendTaskToSinglesWithConfirmation(userToken, multipleDetails, ethosCaseRefCollection,
+                dataModelParent, errors, confirmation);
+    }
+
+    private void sendTaskToSinglesWithConfirmation(String userToken, MultipleDetails multipleDetails,
+                                                   List<String> ethosCaseRefCollection,
+                                                   DataModelParent dataModelParent,
+                                                   List<String> errors, String confirmation) {
+
+        MultipleData multipleData = multipleDetails.getCaseData();
         String username = userIdamService.getUserDetails(userToken).getEmail();
 
         PersistentQHelper.sendSingleUpdatesPersistentQ(multipleDetails.getCaseTypeId(),

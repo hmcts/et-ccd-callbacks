@@ -13,15 +13,20 @@ import org.springframework.test.util.ReflectionTestUtils;
 import uk.gov.hmcts.ecm.common.client.CcdClient;
 import uk.gov.hmcts.ecm.common.helpers.UtilHelper;
 import uk.gov.hmcts.ecm.common.model.servicebus.UpdateCaseMsg;
+import uk.gov.hmcts.ecm.common.model.servicebus.datamodel.Et1VettingDataModel;
 import uk.gov.hmcts.ecm.common.model.servicebus.datamodel.SendNotificationDataModel;
 import uk.gov.hmcts.et.common.model.ccd.CCDRequest;
 import uk.gov.hmcts.et.common.model.ccd.CaseData;
 import uk.gov.hmcts.et.common.model.ccd.CaseDetails;
+import uk.gov.hmcts.et.common.model.ccd.DocumentInfo;
 import uk.gov.hmcts.et.common.model.ccd.SubmitEvent;
 import uk.gov.hmcts.et.common.model.ccd.types.SendNotificationTypeMultiple;
+import uk.gov.hmcts.et.common.model.ccd.types.UploadedDocumentType;
 import uk.gov.hmcts.et.common.model.multiples.MultipleData;
 import uk.gov.hmcts.et.common.model.multiples.SubmitMultipleEvent;
 import uk.gov.hmcts.ethos.replacement.docmosis.helpers.MessageHandlerTestHelper;
+import uk.gov.hmcts.ethos.replacement.docmosis.service.DocumentManagementService;
+import uk.gov.hmcts.ethos.replacement.docmosis.service.Et1VettingService;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -46,6 +51,10 @@ class SingleUpdateServiceTest {
     private SingleUpdateService singleUpdateService;
     @Mock
     private CcdClient ccdClient;
+    @Mock
+    private Et1VettingService et1VettingService;
+    @Mock
+    private DocumentManagementService documentManagementService;
 
     private SubmitEvent submitEvent;
     private List<SubmitMultipleEvent> submitMultipleEvents;
@@ -110,17 +119,18 @@ class SingleUpdateServiceTest {
     @Test
     void sendPreAcceptToSingleLogic() throws IOException {
         updateCaseMsg = MessageHandlerTestHelper.generatePreAcceptCaseMsg();
-        when(ccdClient.startEventForCasePreAcceptBulkSingle(anyString(), anyString(), anyString(), any()))
+        when(ccdClient.startEventForCase(anyString(), anyString(), anyString(), any(), anyString()))
             .thenReturn(returnedRequest);
         when(ccdClient.submitEventForCase(anyString(), any(), anyString(), anyString(), any(), anyString()))
             .thenReturn(submitEvent);
         singleUpdateService.sendUpdate(submitEvent, userToken, updateCaseMsg);
 
-        verify(ccdClient).startEventForCasePreAcceptBulkSingle(
+        verify(ccdClient).startEventForCase(
             eq(userToken),
             eq(UtilHelper.getCaseTypeId(updateCaseMsg.getCaseTypeId())),
             eq(updateCaseMsg.getJurisdiction()),
-            any()
+            any(),
+            eq("preAcceptMultipleApi")
         );
         verify(ccdClient).submitEventForCase(
             eq(userToken),
@@ -212,6 +222,53 @@ class SingleUpdateServiceTest {
             eq(updateCaseMsg.getJurisdiction()),
             any(),
             eq("sendNotificationMultiple")
+        );
+    }
+
+    @Test
+    void sendUpdateForEt1VettingGeneratesIndividualPdfAndSubmits() throws IOException {
+        when(ccdClient.startEventForCase(anyString(), anyString(), anyString(), any(), anyString()))
+            .thenReturn(returnedRequest);
+
+        DocumentInfo docInfo = DocumentInfo.builder()
+            .url("http://dm-store/documents/single/binary")
+            .description("ET1 Vetting - Claimant.pdf")
+            .build();
+        UploadedDocumentType uploadedDoc = UploadedDocumentType.builder()
+            .documentBinaryUrl("http://dm-store/documents/single/binary")
+            .documentUrl("http://dm-store/documents/single")
+            .documentFilename("ET1 Vetting - Claimant.pdf")
+            .build();
+        when(et1VettingService.generateEt1VettingDocument(any(CaseData.class), eq(userToken), anyString()))
+            .thenReturn(docInfo);
+        when(documentManagementService.addDocumentToDocumentField(docInfo)).thenReturn(uploadedDoc);
+
+        updateCaseMsg.setDataModelParent(Et1VettingDataModel.builder()
+            .et1VettingCompletedBy("Case Worker")
+            .build());
+
+        singleUpdateService.sendUpdate(submitEvent, userToken, updateCaseMsg);
+
+        verify(ccdClient).startEventForCase(
+            eq(userToken),
+            eq(UtilHelper.getCaseTypeId(updateCaseMsg.getCaseTypeId())),
+            eq(updateCaseMsg.getJurisdiction()),
+            any(),
+            eq("et1VettingMultipleApi")
+        );
+        verify(et1VettingService).generateEt1VettingDocument(
+            eq(submitEvent.getCaseData()),
+            eq(userToken),
+            eq(UtilHelper.getCaseTypeId(updateCaseMsg.getCaseTypeId()))
+        );
+        verify(documentManagementService).addDocumentToDocumentField(docInfo);
+        verify(ccdClient).submitEventForCase(
+            eq(userToken),
+            eq(submitEvent.getCaseData()),
+            eq(UtilHelper.getCaseTypeId(updateCaseMsg.getCaseTypeId())),
+            eq(updateCaseMsg.getJurisdiction()),
+            any(),
+            any()
         );
     }
 }

@@ -5,9 +5,12 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.apache.commons.collections4.CollectionUtils;
+import uk.gov.hmcts.ecm.common.model.servicebus.datamodel.Et1VettingDataModel;
 import uk.gov.hmcts.et.common.model.ccd.CaseData;
 import uk.gov.hmcts.et.common.model.ccd.items.DocumentTypeItem;
 import uk.gov.hmcts.et.common.model.ccd.items.VettingJurCodesTypeItem;
+import uk.gov.hmcts.et.common.model.generic.BaseCaseData;
+import uk.gov.hmcts.et.common.model.multiples.MultipleData;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.documents.Et1VettingData;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.documents.Et1VettingDocument;
 
@@ -178,7 +181,7 @@ public final class Et1VettingHelper {
                 .collect(Collectors.joining(", "));
     }
 
-    public static void addEt1VettingToDocTab(CaseData caseData) {
+    public static void addEt1VettingToDocTab(BaseCaseData caseData) {
         if (caseData.getEt1VettingDocument() == null) {
             return;
         }
@@ -189,6 +192,191 @@ public final class Et1VettingHelper {
             caseData.setDocumentCollection(new ArrayList<>());
         }
         caseData.getDocumentCollection().add(documentTypeItem);
+    }
+
+    public static CaseData buildVettingCaseDataForShellDocument(MultipleData multipleData) {
+        CaseData target = new CaseData();
+        String multipleRef = multipleData.getMultipleReference();
+        target.setEthosCaseReference(multipleRef);
+        target.setClaimant(multipleRef);
+        copyVettingFields(multipleData, target);
+        return target;
+    }
+
+    public static void copyVettingFields(BaseCaseData source, BaseCaseData target) {
+        target.setEt1VettingCompletedBy(source.getEt1VettingCompletedBy());
+        target.setEt1DateCompleted(source.getEt1DateCompleted());
+        target.setTrackType(source.getTrackType());
+        target.setEt1VettingCanServeClaimYesOrNo(source.getEt1VettingCanServeClaimYesOrNo());
+        target.setEt1VettingCanServeClaimNoReason(source.getEt1VettingCanServeClaimNoReason());
+        target.setEt1VettingCanServeClaimGeneralNote(source.getEt1VettingCanServeClaimGeneralNote());
+        target.setEt1VettingAcasCertIsYesOrNo1(source.getEt1VettingAcasCertIsYesOrNo1());
+        target.setEt1VettingAcasCertExemptYesOrNo1(source.getEt1VettingAcasCertExemptYesOrNo1());
+        target.setEt1VettingAcasCertIsYesOrNo2(source.getEt1VettingAcasCertIsYesOrNo2());
+        target.setEt1VettingAcasCertExemptYesOrNo2(source.getEt1VettingAcasCertExemptYesOrNo2());
+        target.setEt1VettingAcasCertIsYesOrNo3(source.getEt1VettingAcasCertIsYesOrNo3());
+        target.setEt1VettingAcasCertExemptYesOrNo3(source.getEt1VettingAcasCertExemptYesOrNo3());
+        target.setEt1VettingAcasCertIsYesOrNo4(source.getEt1VettingAcasCertIsYesOrNo4());
+        target.setEt1VettingAcasCertExemptYesOrNo4(source.getEt1VettingAcasCertExemptYesOrNo4());
+        target.setEt1VettingAcasCertIsYesOrNo5(source.getEt1VettingAcasCertIsYesOrNo5());
+        target.setEt1VettingAcasCertExemptYesOrNo5(source.getEt1VettingAcasCertExemptYesOrNo5());
+        target.setEt1VettingAcasCertIsYesOrNo6(source.getEt1VettingAcasCertIsYesOrNo6());
+        target.setEt1VettingAcasCertExemptYesOrNo6(source.getEt1VettingAcasCertExemptYesOrNo6());
+        target.setEt1VettingAcasCertGeneralNote(source.getEt1VettingAcasCertGeneralNote());
+        target.setEt1VettingEra(source.getEt1VettingEra());
+        target.setSubstantiveDefectsList(source.getSubstantiveDefectsList());
+        target.setRule121aTextArea(source.getRule121aTextArea());
+        target.setRule121bTextArea(source.getRule121bTextArea());
+        target.setRule121cTextArea(source.getRule121cTextArea());
+        target.setRule121dTextArea(source.getRule121dTextArea());
+        target.setRule121daTextArea(source.getRule121daTextArea());
+        target.setRule121eTextArea(source.getRule121eTextArea());
+        target.setRule121fTextArea(source.getRule121fTextArea());
+        target.setEt1SubstantiveDefectsGeneralNotes(source.getEt1SubstantiveDefectsGeneralNotes());
+        target.setAreTheseCodesCorrect(source.getAreTheseCodesCorrect());
+        target.setCodesCorrectGiveDetails(source.getCodesCorrectGiveDetails());
+        target.setEt1JurisdictionCodeGeneralNotes(source.getEt1JurisdictionCodeGeneralNotes());
+        target.setVettingJurisdictionCodeCollection(source.getVettingJurisdictionCodeCollection());
+        target.setIsTrackAllocationCorrect(source.getIsTrackAllocationCorrect());
+        target.setSuggestAnotherTrack(source.getSuggestAnotherTrack());
+        target.setWhyChangeTrackAllocation(source.getWhyChangeTrackAllocation());
+        target.setTrackAllocationGeneralNotes(source.getTrackAllocationGeneralNotes());
+        target.setIsLocationCorrect(source.getIsLocationCorrect());
+        target.setRegionalOfficeList(source.getRegionalOfficeList());
+        target.setWhyChangeOffice(source.getWhyChangeOffice());
+        target.setEt1LocationGeneralNotes(source.getEt1LocationGeneralNotes());
+        target.setEt1TribunalRegion(source.getEt1TribunalRegion());
+        target.setEt1HearingVenues(source.getEt1HearingVenues());
+        target.setEt1SuggestHearingVenue(source.getEt1SuggestHearingVenue());
+        target.setEt1HearingVenueGeneralNotes(source.getEt1HearingVenueGeneralNotes());
+        target.setEt1GovOrMajorQuestion(source.getEt1GovOrMajorQuestion());
+        target.setEt1ReasonableAdjustmentsQuestion(source.getEt1ReasonableAdjustmentsQuestion());
+        target.setEt1ReasonableAdjustmentsTextArea(source.getEt1ReasonableAdjustmentsTextArea());
+        target.setEt1VideoHearingQuestion(source.getEt1VideoHearingQuestion());
+        target.setEt1VideoHearingTextArea(source.getEt1VideoHearingTextArea());
+        target.setEt1FurtherQuestionsGeneralNotes(source.getEt1FurtherQuestionsGeneralNotes());
+        target.setReferralToJudgeOrLOList(source.getReferralToJudgeOrLOList());
+        target.setAclaimOfInterimReliefTextArea(source.getAclaimOfInterimReliefTextArea());
+        target.setAstatutoryAppealTextArea(source.getAstatutoryAppealTextArea());
+        target.setAnAllegationOfCommissionOfSexualOffenceTextArea(
+                source.getAnAllegationOfCommissionOfSexualOffenceTextArea());
+        target.setInsolvencyTextArea(source.getInsolvencyTextArea());
+        target.setJurisdictionsUnclearTextArea(source.getJurisdictionsUnclearTextArea());
+        target.setLengthOfServiceTextArea(source.getLengthOfServiceTextArea());
+        target.setPotentiallyLinkedCasesInTheEcmTextArea(source.getPotentiallyLinkedCasesInTheEcmTextArea());
+        target.setRule50IssuesTextArea(source.getRule50IssuesTextArea());
+        target.setAnotherReasonForJudicialReferralTextArea(source.getAnotherReasonForJudicialReferralTextArea());
+        target.setEt1JudgeReferralGeneralNotes(source.getEt1JudgeReferralGeneralNotes());
+        target.setReferralToREJOrVPList(source.getReferralToREJOrVPList());
+        target.setVexatiousLitigantOrderTextArea(source.getVexatiousLitigantOrderTextArea());
+        target.setAnationalSecurityIssueTextArea(source.getAnationalSecurityIssueTextArea());
+        target.setNationalMultipleOrPresidentialOrderTextArea(
+                source.getNationalMultipleOrPresidentialOrderTextArea());
+        target.setTransferToOtherRegionTextArea(source.getTransferToOtherRegionTextArea());
+        target.setServiceAbroadTextArea(source.getServiceAbroadTextArea());
+        target.setAsensitiveIssueTextArea(source.getAsensitiveIssueTextArea());
+        target.setAnyPotentialConflictTextArea(source.getAnyPotentialConflictTextArea());
+        target.setAnotherReasonREJOrVPTextArea(source.getAnotherReasonREJOrVPTextArea());
+        target.setEt1REJOrVPReferralGeneralNotes(source.getEt1REJOrVPReferralGeneralNotes());
+        target.setOtherReferralList(source.getOtherReferralList());
+        target.setClaimOutOfTimeTextArea(source.getClaimOutOfTimeTextArea());
+        target.setMultipleClaimTextArea(source.getMultipleClaimTextArea());
+        target.setEmploymentStatusIssuesTextArea(source.getEmploymentStatusIssuesTextArea());
+        target.setPidJurisdictionRegulatorTextArea(source.getPidJurisdictionRegulatorTextArea());
+        target.setVideoHearingPreferenceTextArea(source.getVideoHearingPreferenceTextArea());
+        target.setRule50IssuesForOtherReferralTextArea(source.getRule50IssuesForOtherReferralTextArea());
+        target.setAnotherReasonForOtherReferralTextArea(source.getAnotherReasonForOtherReferralTextArea());
+        target.setEt1OtherReferralGeneralNotes(source.getEt1OtherReferralGeneralNotes());
+        target.setEt1VettingAdditionalInformationTextArea(source.getEt1VettingAdditionalInformationTextArea());
+    }
+
+    public static Et1VettingDataModel buildEt1VettingDataModel(BaseCaseData source) {
+        return Et1VettingDataModel.builder()
+                .et1VettingCompletedBy(source.getEt1VettingCompletedBy())
+                .et1DateCompleted(source.getEt1DateCompleted())
+                .trackType(source.getTrackType())
+                .et1VettingCanServeClaimYesOrNo(source.getEt1VettingCanServeClaimYesOrNo())
+                .et1VettingCanServeClaimNoReason(source.getEt1VettingCanServeClaimNoReason())
+                .et1VettingCanServeClaimGeneralNote(source.getEt1VettingCanServeClaimGeneralNote())
+                .et1VettingAcasCertIsYesOrNo1(source.getEt1VettingAcasCertIsYesOrNo1())
+                .et1VettingAcasCertExemptYesOrNo1(source.getEt1VettingAcasCertExemptYesOrNo1())
+                .et1VettingAcasCertIsYesOrNo2(source.getEt1VettingAcasCertIsYesOrNo2())
+                .et1VettingAcasCertExemptYesOrNo2(source.getEt1VettingAcasCertExemptYesOrNo2())
+                .et1VettingAcasCertIsYesOrNo3(source.getEt1VettingAcasCertIsYesOrNo3())
+                .et1VettingAcasCertExemptYesOrNo3(source.getEt1VettingAcasCertExemptYesOrNo3())
+                .et1VettingAcasCertIsYesOrNo4(source.getEt1VettingAcasCertIsYesOrNo4())
+                .et1VettingAcasCertExemptYesOrNo4(source.getEt1VettingAcasCertExemptYesOrNo4())
+                .et1VettingAcasCertIsYesOrNo5(source.getEt1VettingAcasCertIsYesOrNo5())
+                .et1VettingAcasCertExemptYesOrNo5(source.getEt1VettingAcasCertExemptYesOrNo5())
+                .et1VettingAcasCertIsYesOrNo6(source.getEt1VettingAcasCertIsYesOrNo6())
+                .et1VettingAcasCertExemptYesOrNo6(source.getEt1VettingAcasCertExemptYesOrNo6())
+                .et1VettingAcasCertGeneralNote(source.getEt1VettingAcasCertGeneralNote())
+                .et1VettingEra(source.getEt1VettingEra())
+                .substantiveDefectsList(source.getSubstantiveDefectsList())
+                .rule121aTextArea(source.getRule121aTextArea())
+                .rule121bTextArea(source.getRule121bTextArea())
+                .rule121cTextArea(source.getRule121cTextArea())
+                .rule121dTextArea(source.getRule121dTextArea())
+                .rule121daTextArea(source.getRule121daTextArea())
+                .rule121eTextArea(source.getRule121eTextArea())
+                .rule121fTextArea(source.getRule121fTextArea())
+                .et1SubstantiveDefectsGeneralNotes(source.getEt1SubstantiveDefectsGeneralNotes())
+                .areTheseCodesCorrect(source.getAreTheseCodesCorrect())
+                .codesCorrectGiveDetails(source.getCodesCorrectGiveDetails())
+                .et1JurisdictionCodeGeneralNotes(source.getEt1JurisdictionCodeGeneralNotes())
+                .vettingJurisdictionCodeCollection(source.getVettingJurisdictionCodeCollection())
+                .isTrackAllocationCorrect(source.getIsTrackAllocationCorrect())
+                .suggestAnotherTrack(source.getSuggestAnotherTrack())
+                .whyChangeTrackAllocation(source.getWhyChangeTrackAllocation())
+                .trackAllocationGeneralNotes(source.getTrackAllocationGeneralNotes())
+                .isLocationCorrect(source.getIsLocationCorrect())
+                .regionalOfficeList(source.getRegionalOfficeList())
+                .whyChangeOffice(source.getWhyChangeOffice())
+                .et1LocationGeneralNotes(source.getEt1LocationGeneralNotes())
+                .et1TribunalRegion(source.getEt1TribunalRegion())
+                .et1HearingVenues(source.getEt1HearingVenues())
+                .et1SuggestHearingVenue(source.getEt1SuggestHearingVenue())
+                .et1HearingVenueGeneralNotes(source.getEt1HearingVenueGeneralNotes())
+                .et1GovOrMajorQuestion(source.getEt1GovOrMajorQuestion())
+                .et1ReasonableAdjustmentsQuestion(source.getEt1ReasonableAdjustmentsQuestion())
+                .et1ReasonableAdjustmentsTextArea(source.getEt1ReasonableAdjustmentsTextArea())
+                .et1VideoHearingQuestion(source.getEt1VideoHearingQuestion())
+                .et1VideoHearingTextArea(source.getEt1VideoHearingTextArea())
+                .et1FurtherQuestionsGeneralNotes(source.getEt1FurtherQuestionsGeneralNotes())
+                .referralToJudgeOrLOList(source.getReferralToJudgeOrLOList())
+                .aclaimOfInterimReliefTextArea(source.getAclaimOfInterimReliefTextArea())
+                .astatutoryAppealTextArea(source.getAstatutoryAppealTextArea())
+                .anAllegationOfCommissionOfSexualOffenceTextArea(
+                        source.getAnAllegationOfCommissionOfSexualOffenceTextArea())
+                .insolvencyTextArea(source.getInsolvencyTextArea())
+                .jurisdictionsUnclearTextArea(source.getJurisdictionsUnclearTextArea())
+                .lengthOfServiceTextArea(source.getLengthOfServiceTextArea())
+                .potentiallyLinkedCasesInTheEcmTextArea(source.getPotentiallyLinkedCasesInTheEcmTextArea())
+                .rule50IssuesTextArea(source.getRule50IssuesTextArea())
+                .anotherReasonForJudicialReferralTextArea(source.getAnotherReasonForJudicialReferralTextArea())
+                .et1JudgeReferralGeneralNotes(source.getEt1JudgeReferralGeneralNotes())
+                .referralToREJOrVPList(source.getReferralToREJOrVPList())
+                .vexatiousLitigantOrderTextArea(source.getVexatiousLitigantOrderTextArea())
+                .anationalSecurityIssueTextArea(source.getAnationalSecurityIssueTextArea())
+                .nationalMultipleOrPresidentialOrderTextArea(
+                        source.getNationalMultipleOrPresidentialOrderTextArea())
+                .transferToOtherRegionTextArea(source.getTransferToOtherRegionTextArea())
+                .serviceAbroadTextArea(source.getServiceAbroadTextArea())
+                .asensitiveIssueTextArea(source.getAsensitiveIssueTextArea())
+                .anyPotentialConflictTextArea(source.getAnyPotentialConflictTextArea())
+                .anotherReasonREJOrVPTextArea(source.getAnotherReasonREJOrVPTextArea())
+                .et1REJOrVPReferralGeneralNotes(source.getEt1REJOrVPReferralGeneralNotes())
+                .otherReferralList(source.getOtherReferralList())
+                .claimOutOfTimeTextArea(source.getClaimOutOfTimeTextArea())
+                .multipleClaimTextArea(source.getMultipleClaimTextArea())
+                .employmentStatusIssuesTextArea(source.getEmploymentStatusIssuesTextArea())
+                .pidJurisdictionRegulatorTextArea(source.getPidJurisdictionRegulatorTextArea())
+                .videoHearingPreferenceTextArea(source.getVideoHearingPreferenceTextArea())
+                .rule50IssuesForOtherReferralTextArea(source.getRule50IssuesForOtherReferralTextArea())
+                .anotherReasonForOtherReferralTextArea(source.getAnotherReasonForOtherReferralTextArea())
+                .et1OtherReferralGeneralNotes(source.getEt1OtherReferralGeneralNotes())
+                .et1VettingAdditionalInformationTextArea(source.getEt1VettingAdditionalInformationTextArea())
+                .build();
     }
 
 }

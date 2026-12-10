@@ -28,6 +28,9 @@ public final class Constants {
     public static final String BEFORE_LABEL_ACAS_OPEN_TAB =
             "<br><a target=\"_blank\" href=\"/cases/case-details/%s#Documents\">"
                     + "Open the Documents tab to view/open Acas certificates (opens in new tab)</a>";
+    public static final String BEFORE_LABEL_ADDITIONAL_CLAIMANTS =
+            "<br><a target=\"_blank\" href=\"/cases/case-details/%s#Cases\">"
+                    + "View list of additional claimants (opens in new tab)</a>";
     public static final String CASE_DETAILS_URL_PARTIAL = "/cases/case-details/";
     public static final String CLAIMANT_DETAILS_PERSON = "<hr><h3>Claimant</h3>"
             + "<table>"

@@ -47,14 +47,15 @@ public class Et3NotificationService {
         Map<String, String> personalisation;
         if (isClaimantRepresentedByMyHmctsOrganisation(caseDetails.getCaseData())) {
             personalisation = NotificationHelper.buildMapForClaimantRepresentative(caseDetails.getCaseData());
-            personalisation.put(LINK_TO_EXUI, emailService.getExuiCaseLink(caseDetails.getCaseId()));
             personalisation.put(CCD_ID, caseDetails.getCaseId());
+            personalisation.put(LINK_TO_EXUI, emailService.getExuiCaseLink(caseDetails.getCaseId()));
             if (isNullOrEmpty(personalisation.get(EMAIL_ADDRESS))) {
                 return;
             }
             emailService.sendEmail(et3MyHmctsTemplateId, personalisation.get(EMAIL_ADDRESS), personalisation);
         } else if (!isClaimantNonSystemUser(caseDetails.getCaseData())) {
             personalisation = NotificationHelper.buildMapForClaimant(caseDetails);
+            personalisation.put(CCD_ID, caseDetails.getCaseId());
             personalisation.put(LINK_TO_CITIZEN_HUB, emailService.getCitizenCaseLink(caseDetails.getCaseId()));
             if (isNullOrEmpty(personalisation.get(EMAIL_ADDRESS))) {
                 return;

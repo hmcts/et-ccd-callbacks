@@ -52,6 +52,7 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.constants.JurisdictionCode
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.JurisdictionCodeConstants.TRACK_OPEN;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.JurisdictionCodeConstants.TRACK_SHORT;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.JurisdictionCodeConstants.TRACK_STANDARD;
+import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.ClaimantHearingPreferencesValidator.VIDEO_PREFERENCE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Constants.ACAS_DOC_TYPE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Constants.BEFORE_LABEL_ACAS;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Constants.BEFORE_LABEL_ACAS_OPEN_TAB;
@@ -118,6 +119,7 @@ public class Et1VettingService {
         populateRespondentAcasDetailsMarkUp(leadCaseData, multipleData);
         populateEraAssessmentMarkUp(leadCaseData, multipleData);
         initialEt1ReasonableAdjustments(leadCaseData, multipleData);
+        initialEt1VideoHearing(leadCaseData, multipleData);
         List<JurCodesTypeItem> jurCodesCollection = leadCaseData.getJurCodesCollection();
         if (jurCodesCollection != null) {
             multipleData.setExistingJurisdictionCodes(generateJurisdictionCodesHtml(jurCodesCollection));
@@ -133,6 +135,17 @@ public class Et1VettingService {
                     targetCaseData.setEt1ReasonableAdjustmentsTextArea(
                             hearingPreference.getReasonableAdjustmentsDetail());
                 });
+    }
+
+    private static void initialEt1VideoHearing(CaseData sourceCaseData, BaseCaseData targetCaseData) {
+        ClaimantHearingPreference hearingPreference = sourceCaseData.getClaimantHearingPreference();
+        if (hearingPreference == null || CollectionUtils.isEmpty(hearingPreference.getHearingPreferences())) {
+            return;
+        }
+        boolean canAttendVideo = hearingPreference.getHearingPreferences().stream()
+                .anyMatch(VIDEO_PREFERENCE::equalsIgnoreCase);
+        targetCaseData.setEt1VideoHearingQuestion(canAttendVideo ? YES : NO);
+        targetCaseData.setEt1VideoHearingTextArea(canAttendVideo ? null : hearingPreference.getHearingAssistance());
     }
 
     /**

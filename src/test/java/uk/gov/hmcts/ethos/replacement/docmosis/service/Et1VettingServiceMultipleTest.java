@@ -28,6 +28,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
+import static uk.gov.hmcts.ecm.common.model.helper.Constants.NO;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 import static uk.gov.hmcts.ethos.replacement.docmosis.service.EmploymentRightsActService.NOT_APPLICABLE;
 
@@ -74,6 +75,7 @@ class Et1VettingServiceMultipleTest {
         ClaimantHearingPreference pref = new ClaimantHearingPreference();
         pref.setReasonableAdjustments(YES);
         pref.setReasonableAdjustmentsDetail("Wheelchair access");
+        pref.setHearingPreferences(List.of("Video", "Phone"));
         leadCaseData.setClaimantHearingPreference(pref);
 
         DocumentType et1Doc = new DocumentType();
@@ -116,7 +118,46 @@ class Et1VettingServiceMultipleTest {
         assertThat(multipleData.getEt1VettingEra()).isEqualTo(NOT_APPLICABLE);
         assertThat(multipleData.getEt1ReasonableAdjustmentsQuestion()).isEqualTo(YES);
         assertThat(multipleData.getEt1ReasonableAdjustmentsTextArea()).isEqualTo("Wheelchair access");
+        assertThat(multipleData.getEt1VideoHearingQuestion()).isEqualTo(YES);
+        assertThat(multipleData.getEt1VideoHearingTextArea()).isNull();
         assertThat(multipleData.getExistingJurisdictionCodes()).contains("ADT");
+    }
+
+    @Test
+    void initialiseMultipleEt1Vetting_videoHearingNeitherPopulatesNoAndAssistanceDetails() {
+        when(employmentRightsActService.isEraOctober2026(leadCaseDetails.getCaseData())).thenReturn(false);
+        ClaimantHearingPreference pref = leadCaseDetails.getCaseData().getClaimantHearingPreference();
+        pref.setHearingPreferences(List.of("Neither"));
+        pref.setHearingAssistance("No reliable internet connection");
+
+        et1VettingService.initialiseMultipleEt1Vetting(multipleData, leadCaseDetails, "1700000000000001");
+
+        assertThat(multipleData.getEt1VideoHearingQuestion()).isEqualTo(NO);
+        assertThat(multipleData.getEt1VideoHearingTextArea()).isEqualTo("No reliable internet connection");
+    }
+
+    @Test
+    void initialiseMultipleEt1Vetting_videoHearingPhoneOnlyPopulatesNo() {
+        when(employmentRightsActService.isEraOctober2026(leadCaseDetails.getCaseData())).thenReturn(false);
+        ClaimantHearingPreference pref = leadCaseDetails.getCaseData().getClaimantHearingPreference();
+        pref.setHearingPreferences(List.of("Phone"));
+        pref.setHearingAssistance(null);
+
+        et1VettingService.initialiseMultipleEt1Vetting(multipleData, leadCaseDetails, "1700000000000001");
+
+        assertThat(multipleData.getEt1VideoHearingQuestion()).isEqualTo(NO);
+        assertThat(multipleData.getEt1VideoHearingTextArea()).isNull();
+    }
+
+    @Test
+    void initialiseMultipleEt1Vetting_missingHearingPreferencesLeavesVideoHearingUnset() {
+        when(employmentRightsActService.isEraOctober2026(leadCaseDetails.getCaseData())).thenReturn(false);
+        leadCaseDetails.getCaseData().getClaimantHearingPreference().setHearingPreferences(null);
+
+        et1VettingService.initialiseMultipleEt1Vetting(multipleData, leadCaseDetails, "1700000000000001");
+
+        assertThat(multipleData.getEt1VideoHearingQuestion()).isNull();
+        assertThat(multipleData.getEt1VideoHearingTextArea()).isNull();
     }
 
     @Test

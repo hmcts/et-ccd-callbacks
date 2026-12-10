@@ -80,7 +80,8 @@ class Et3NotificationServiceTest {
         et3NotificationService.sendNotifications(caseDetails);
 
         // Should not send email to unrepresented respondent
-        verify(emailService, times(LoggerTestUtils.INTEGER_ZERO)).sendEmail(any(), eq(RESPONDENT_UNREPRESENTED_EMAIL_ADDRESS), any());
+        verify(emailService, times(LoggerTestUtils.INTEGER_ZERO)).sendEmail(any(),
+                eq(RESPONDENT_UNREPRESENTED_EMAIL_ADDRESS), any());
         // Should send email to represented respondent
         verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(any(),
                 eq(RESPONDENT_REPRESENTATIVE_EMAIL_ADDRESS), personalisation.capture());

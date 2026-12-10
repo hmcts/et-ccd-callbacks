@@ -203,5 +203,26 @@ class PdfUploadServiceTest {
                 CUSTOM_DOC_NAME);
 
         assertThat(pdfDecodedMultipartFile).isNotNull();
+        assertThat(pdfDecodedMultipartFile.getDocumentDescription())
+            .isEqualTo("Contact the tribunal - Amend response");
+    }
+
+    @Test
+    void shouldCreatePdfDecodedMultipartFileFromRespStrikeOutTseApplication() throws DocumentGenerationException {
+        RespondentTse respondentTse = caseTestData.getRespondentTse();
+        respondentTse.setContactApplicationType("Strike out all or part of a claim");
+        respondentTse.setContactApplicationClaimantType("Strike out all/part of response");
+
+        PdfDecodedMultipartFile pdfDecodedMultipartFile =
+            pdfUploadService.convertRespondentTseIntoMultipartFile(
+                respondentTse,
+                caseTestData.getCaseData().getEthosCaseReference(),
+                "Application 2 - Strike out all or part of a claim.pdf");
+
+        assertThat(pdfDecodedMultipartFile).isNotNull();
+        assertThat(pdfDecodedMultipartFile.getOriginalFilename())
+            .isEqualTo("Application 2 - Strike out all or part of a claim.pdf");
+        assertThat(pdfDecodedMultipartFile.getDocumentDescription())
+            .isEqualTo("Contact the tribunal - Strike out all or part of a claim");
     }
 }

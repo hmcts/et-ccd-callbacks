@@ -82,6 +82,7 @@ ccd:
       maximum-candidate-percentage-by-state:
         Delete: 100
         AWAITING_SUBMISSION_TO_HMCTS: ${ET_RETAIN_AND_DISPOSE_MAX_PCT_AWAITING:5}
+
       system-user:
         username: ${ET_COS_SYSTEM_USER}
         password: ${ET_COS_SYSTEM_USER_PASSWORD}

@@ -13,7 +13,7 @@ plugins {
     id 'io.freefair.lombok' version '8.14.4'
     id 'org.sonarqube' version '6.3.1.5724'
     id 'pmd'
-    id 'hmcts.ccd.sdk' version '8.11.0'
+    id 'hmcts.ccd.sdk' version '8.16.0'
     id 'com.github.hmcts.rse-cft-lib' version '0.19.2486'
 }
 
@@ -700,7 +700,7 @@ dependencies {
     implementation 'com.google.guava:guava'
     implementation group: 'joda-time', name: 'joda-time', version: '2.12.7'
 
-    implementation group: 'com.github.hmcts', name: 'befta-fw', version: '9.2.11', {
+    implementation group: 'com.github.hmcts', name: 'befta-fw', version: '9.2.13_CCD-7762', {
         exclude group: 'org.apache.commons', module: 'commons-compress'
         exclude group: 'com.google.guava', module: 'guava'
         exclude group: 'org.apache.poi', module: 'poi-ooxml'
@@ -762,6 +762,9 @@ dependencies {
     integrationTestImplementation group: 'commons-io', name: 'commons-io', version:  '2.22.0'
     integrationTestImplementation 'com.github.hmcts:ccd-sdk-test-support'
     integrationTestImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
+    integrationTestImplementation 'org.testcontainers:testcontainers-elasticsearch'
+    integrationTestImplementation 'org.testcontainers:testcontainers-junit-jupiter'
+    integrationTestImplementation 'org.awaitility:awaitility'
     integrationTestAnnotationProcessor group: 'org.projectlombok', name: 'lombok', version: '1.18.46'
 
     cftlibImplementation group: 'org.mockito', name: 'mockito-core', version: '5.19.0'
@@ -789,6 +792,13 @@ wrapper {
 // True when ET_WORK_ALLOCATION=true is set explicitly, or when the bootWithCcdAndWa task is invoked.
 def waEnabled = System.getenv('ET_WORK_ALLOCATION') == 'true'
         || gradle.startParameter.taskNames.any { it == 'bootWithCcdAndWa' }
+
+// True when bootWithCcdRetainDryRun is invoked (sets mode=dry-run and a short cron unless overridden).
+def retainDryRunBoot = gradle.startParameter.taskNames.any { it == 'bootWithCcdRetainDryRun' }
+def retainAndDisposeMode = retainDryRunBoot
+        ? 'dry-run'
+        : (System.getenv('ET_RETAIN_AND_DISPOSE_MODE') ?: 'off')
+def retainAndDisposeActive = !retainAndDisposeMode.equalsIgnoreCase('off')
 
 bootWithCCD {
     group = 'application'
@@ -862,7 +872,13 @@ bootWithCCD {
     environment 'SPRING_PROFILES_ACTIVE', 'cftlib'
     environment 'ET_COS_URL', System.getenv('ET_COS_URL') ?: 'http://localhost:8081'
     environment 'ET_COS_SYSTEM_USER', System.getenv('ET_COS_SYSTEM_USER') ?: 'admin@hmcts.net'
-    environment 'ET_COS_SYSTEM_USER_PASSWORD', System.getenv('ET_COS_SYSTEM_USER_PASSWORD') ?: 'Password'
+    environment 'ET_COS_SYSTEM_USER_PASSWORD', System.getenv('ET_COS_SYSTEM_USER_PASSWORD')
+            ?: (retainAndDisposeActive ? 'password' : 'Password')
+    environment 'ET_RETAIN_AND_DISPOSE_MODE', retainAndDisposeMode
+    environment 'ET_RETAIN_AND_DISPOSE_CRON', retainDryRunBoot
+            ? (System.getenv('ET_RETAIN_AND_DISPOSE_CRON') ?: '*/30 * * * * *')
+            : (System.getenv('ET_RETAIN_AND_DISPOSE_CRON') ?: '0 0 2 * * *')
+    environment 'ET_RETAIN_AND_DISPOSE_ZONE', System.getenv('ET_RETAIN_AND_DISPOSE_ZONE') ?: 'UTC'
     environment 'CFTLIB_IMPORT_CCD_DEFS_ON_BOOT', System.getenv('CFTLIB_IMPORT_CCD_DEFS_ON_BOOT') ?: 'true'
     // et-ccd-callbacks
     //environment 'SERVICEBUS_FAKE', 'true'*
@@ -922,6 +938,12 @@ cftlibTest {
 tasks.register('bootWithCcdAndWa') {
     group = 'Application'
     description = 'Starts bootWithCCD with Work Allocation enabled (equivalent to ET_WORK_ALLOCATION=true ./gradlew bootWithCCD)'
+    dependsOn 'bootWithCCD'
+}
+
+tasks.register('bootWithCcdRetainDryRun') {
+    group = 'application'
+    description = 'Starts bootWithCCD with decentralised retain-and-dispose in dry-run mode (logs candidates; does not mark or set TTL)'
     dependsOn 'bootWithCCD'
 }
 

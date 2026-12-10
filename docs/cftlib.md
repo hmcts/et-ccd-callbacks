@@ -55,6 +55,11 @@ The latest version of the RSE CFT lib can be found [here](https://github.com/hmc
 | ET_LAUNCH_DARKLY_SDK_KEY       | ET Launch Darkly SDK Key - this can be retrieved from the et-aat Key Vault             |
 | ET_WORK_ALLOCATION             | Optional<br/>Set to `true` to enable Work Allocation containers, services, and stubs (see [Work Allocation CFTLib](work-allocation-cftlib.md)) |
 | WA_LAUNCH_DARKLY_SDK_KEY       | Optional<br/>Work Allocation LaunchDarkly SDK key for `wa-workflow-api` and `wa-case-event-handler` (defaults to `sdk-key`) |
+| ET_RETAIN_AND_DISPOSE_MODE     | Optional<br/>Decentralised retain-and-dispose schedule: `off` (default), `dry-run`, or `live`. See [Retain and dispose dry-run](#retain-and-dispose-dry-run) |
+| ET_RETAIN_AND_DISPOSE_CRON     | Optional<br/>Spring cron for the retain-and-dispose task (default `0 0 2 * * *` UTC when mode is not `off`) |
+| ET_RETAIN_AND_DISPOSE_ZONE     | Optional<br/>Timezone for the cron (default `UTC`) |
+| ET_COS_SYSTEM_USER             | Required when retain-and-dispose mode is not `off`<br/>CFTLib default `admin@hmcts.net` (`caseworker-employment-api`) |
+| ET_COS_SYSTEM_USER_PASSWORD    | Required when retain-and-dispose mode is not `off`<br/>Use `password` for local IDAM (see [Logins](#logins)) |
 
 These can be set with the ./bin/set_env.sh script. Edit the script to add your own path to config-repos and any missing variables.
 Run the script with source, so that the environment variables are set in your current shell that you invoke the gradle command from.
@@ -175,3 +180,89 @@ Or using the environment variable:
 ```bash
 ET_WORK_ALLOCATION=true ./gradlew bootWithCCD
 ```
+
+## Retain and dispose dry-run
+
+Decentralised retain-and-dispose is **disabled** in CFTLib unless `ET_RETAIN_AND_DISPOSE_MODE` is set. Use **`dry-run`** to log eligible cases without firing `MarkForDisposal` / `ConfirmDisposal` or setting `resolved_ttl`.
+
+### Recommended: Gradle task
+
+After the usual CFTLib setup (`source ./bin/set_env.sh`, Docker images, etc.):
+
+```bash
+./gradlew bootWithCcdRetainDryRun
+```
+
+This sets:
+
+| Variable | Value |
+|----------|--------|
+| `ET_RETAIN_AND_DISPOSE_MODE` | `dry-run` |
+| `ET_RETAIN_AND_DISPOSE_CRON` | `*/30 * * * * *` (every 30 seconds while testing) |
+| `ET_COS_SYSTEM_USER` | `admin@hmcts.net` (unless already exported) |
+| `ET_COS_SYSTEM_USER_PASSWORD` | `password` (unless already exported) |
+
+Watch `et-cos` logs for `mode=DRY_RUN`, `Found retain and dispose candidates`, and `Dry run would mark case for disposal`.
+
+### Alternative: environment variables
+
+Equivalent to the task (custom cron allowed):
+
+```bash
+export ET_RETAIN_AND_DISPOSE_MODE=dry-run
+export ET_RETAIN_AND_DISPOSE_CRON='*/30 * * * * *'
+export ET_COS_SYSTEM_USER=admin@hmcts.net
+export ET_COS_SYSTEM_USER_PASSWORD=password
+
+./gradlew bootWithCCD
+```
+
+### Creating local dry-run candidates
+
+Retention only considers **E&W and Scotland** drafts in **`AWAITING_SUBMISSION_TO_HMCTS`** whose local **`created_date`** is more than 365 days old. CFTLib cannot backdate at create time, so use **two steps**: create a real draft, then age it in **`et_cos`**.
+
+#### 1. Create the draft
+
+Use **one** channel (same shared CFTLib: `et-cos` on `http://localhost:8081`, ExUI on `http://localhost:3000`).
+
+| Channel | Who | What to do | Case type |
+|---------|-----|------------|-----------|
+| **Claimant portal (SYA)** | `citizen@gmail.com` / `password` | Start ET1 and **save as draft** (do not submit). Point local SYA at `ET_SYA_API_HOST=http://localhost:8081`. | `ET_EnglandWales` or `ET_Scotland` from journey |
+| **Manage Cases (ExUI)** | `englandwales@hmcts.net` or `scotland@hmcts.net` / `password` | Create case → **Create Draft Case** (`INITIATE_CASE_DRAFT`). | Matching jurisdiction |
+
+Note the **CCD case ID** (numeric reference) from ExUI case details. To list recent local drafts after `source ./bin/set_env.sh`, use `psql` against the CFTLib `et_cos` database (`application-cftlib.yaml` — host `localhost`, port `6432`) with `PGPASSWORD` set from **`ET_COS_CFTLIB_DB_PASSWORD`**:
+
+```sql
+SELECT reference,
+       case_type_id,
+       state,
+       created_date::date AS created,
+       data->>'ethosCaseReference' AS ethos_case_reference
+FROM ccd.case_data
+WHERE case_type_id IN ('ET_EnglandWales', 'ET_Scotland')
+  AND state = 'AWAITING_SUBMISSION_TO_HMCTS'
+ORDER BY created_date DESC
+LIMIT 20;
+```
+
+The `reference` column is what retain-and-dispose uses.
+
+For **two candidates** (e.g. one E&W and one Scotland), repeat once per jurisdiction.
+
+#### 2. Backdate `created_date` in local `et_cos`
+
+```sql
+UPDATE ccd.case_data
+SET created_date = current_timestamp - interval '366 days'
+WHERE reference = <ccd_reference>
+  AND case_type_id IN ('ET_EnglandWales', 'ET_Scotland')
+  AND state = 'AWAITING_SUBMISSION_TO_HMCTS';
+```
+
+Use **366 days** so `findCandidatesForDisposal` treats the draft as eligible.
+
+After the next dry-run cron tick, confirm **state** stays `AWAITING_SUBMISSION_TO_HMCTS` and **`resolved_ttl`** stays null. Check `et-cos` logs for `Dry run would mark case for disposal caseReference=<ccd_reference>`.
+
+For live disposal behaviour see `RetainAndDisposeCftlibTest` (`./gradlew cftlibTest`).
+
+Further detail: [decentralisation.md](decentralisation.md) section 5 and the [DTSSE retain-and-dispose guide](https://github.com/hmcts/dtsse-ccd-config-generator/blob/master/docs/retain-and-dispose.md).

@@ -9,8 +9,10 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 import uk.gov.hmcts.et.common.model.ccd.CaseData;
 import uk.gov.hmcts.et.common.model.ccd.CaseDetails;
+import uk.gov.hmcts.et.common.model.multiples.MultipleData;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.REJECTED_STATE;
@@ -77,6 +79,13 @@ public class MultipleVettingCaseRepository {
 
     private static final String FIND_MULTIPLE_NOTE_BY_CASE_ID_SQL = """
             SELECT cd.data ->> 'multipleNote' AS multiple_note
+            FROM ccd.case_data cd
+            WHERE cd.reference = :multipleCaseId
+            LIMIT 1
+            """;
+
+    private static final String FIND_MULTIPLE_DATA_BY_CASE_ID_SQL = """
+            SELECT cd.data::text AS case_data
             FROM ccd.case_data cd
             WHERE cd.reference = :multipleCaseId
             LIMIT 1
@@ -151,6 +160,20 @@ public class MultipleVettingCaseRepository {
         return notes.stream().filter(StringUtils::isNotBlank).findFirst();
     }
 
+    public Optional<MultipleData> findMultipleDataByCaseId(long multipleCaseId) {
+        if (multipleCaseId <= 0) {
+            return Optional.empty();
+        }
+        MapSqlParameterSource params = new MapSqlParameterSource()
+                .addValue("multipleCaseId", multipleCaseId);
+        List<MultipleData> results = jdbcTemplate.query(
+                FIND_MULTIPLE_DATA_BY_CASE_ID_SQL,
+                params,
+                (resultSet, rowNum) -> deserializeMultipleData(resultSet.getString("case_data"), multipleCaseId)
+        );
+        return results.stream().filter(Objects::nonNull).findFirst();
+    }
+
     private List<String> findEligibleSingleCaseRefsByStates(String singleCaseTypeId,
                                                             String multipleReference,
                                                             List<String> states) {
@@ -185,7 +208,7 @@ public class MultipleVettingCaseRepository {
             return details;
         });
 
-        return results.stream().filter(details -> details != null).findFirst();
+        return results.stream().filter(Objects::nonNull).findFirst();
     }
 
     private CaseData deserializeCaseData(String rawJson, long caseRef) {
@@ -196,6 +219,18 @@ public class MultipleVettingCaseRepository {
             return objectMapper.readValue(rawJson, CaseData.class);
         } catch (Exception ex) {
             log.error("Failed to deserialize lead case data for case reference {}", caseRef, ex);
+            return null;
+        }
+    }
+
+    private MultipleData deserializeMultipleData(String rawJson, long caseRef) {
+        if (StringUtils.isBlank(rawJson)) {
+            return null;
+        }
+        try {
+            return objectMapper.readValue(rawJson, MultipleData.class);
+        } catch (Exception ex) {
+            log.error("Failed to deserialize multiple case data for case reference {}", caseRef, ex);
             return null;
         }
     }

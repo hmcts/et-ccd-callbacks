@@ -17,12 +17,14 @@ import uk.gov.hmcts.et.common.model.ccd.CCDRequest;
 import uk.gov.hmcts.et.common.model.ccd.CaseData;
 import uk.gov.hmcts.et.common.model.ccd.DocumentInfo;
 import uk.gov.hmcts.et.common.model.ccd.SubmitEvent;
+import uk.gov.hmcts.et.common.model.multiples.MultipleData;
 import uk.gov.hmcts.et.common.model.multiples.SubmitMultipleEvent;
 import uk.gov.hmcts.ethos.replacement.docmosis.helpers.Et1VettingHelper;
 import uk.gov.hmcts.ethos.replacement.docmosis.helpers.MultiplesHelper;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.DocumentManagementService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.Et1VettingService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.FeatureToggleService;
+import uk.gov.hmcts.ethos.replacement.docmosis.service.multiples.MultipleVettingCaseRepository;
 
 import java.io.IOException;
 import java.util.List;
@@ -46,6 +48,7 @@ public class SingleUpdateService {
     private final Et1VettingService et1VettingService;
     private final DocumentManagementService documentManagementService;
     private final FeatureToggleService featureToggleService;
+    private final MultipleVettingCaseRepository multipleVettingCaseRepository;
 
     @Value("${ccd_gateway_base_url}")
     private String ccdGatewayBaseUrl;
@@ -70,8 +73,8 @@ public class SingleUpdateService {
 
         updateCaseMsg.runTask(submitEvent);
 
-        if (updateCaseMsg.getDataModelParent() instanceof Et1VettingDataModel) {
-            generateAndAttachSingleCaseEt1VettingDocument(submitEvent.getCaseData(), accessToken, caseTypeId);
+        if (updateCaseMsg.getDataModelParent() instanceof Et1VettingDataModel et1VettingDataModel) {
+            applyMultipleEt1Vetting(submitEvent.getCaseData(), et1VettingDataModel, accessToken, caseTypeId);
         }
 
         ccdClient.submitEventForCase(
@@ -82,6 +85,34 @@ public class SingleUpdateService {
             returnedRequest,
             caseId
         );
+    }
+
+    private void applyMultipleEt1Vetting(CaseData caseData,
+                                         Et1VettingDataModel et1VettingDataModel,
+                                         String accessToken,
+                                         String caseTypeId) {
+        MultipleData shellData = loadMultipleShellData(et1VettingDataModel);
+        log.info("Applying multiple ET1 vetting data to case {}", caseData.getEthosCaseReference());
+        Et1VettingHelper.applyMultipleVettingToSingleCase(shellData, caseData);
+        generateAndAttachSingleCaseEt1VettingDocument(caseData, accessToken, caseTypeId);
+    }
+
+    private MultipleData loadMultipleShellData(Et1VettingDataModel et1VettingDataModel) {
+        long multipleCaseId = parseMultipleCaseId(et1VettingDataModel.getMultipleCaseId());
+        return multipleVettingCaseRepository.findMultipleDataByCaseId(multipleCaseId)
+                .orElseThrow(() -> new IllegalStateException(
+                        "Multiple shell case data not found for ET1 vetting: " + multipleCaseId));
+    }
+
+    private long parseMultipleCaseId(String multipleCaseId) {
+        if (isNullOrEmpty(multipleCaseId)) {
+            throw new IllegalStateException("Multiple case ID is missing for ET1 vetting");
+        }
+        try {
+            return Long.parseLong(multipleCaseId.trim());
+        } catch (NumberFormatException ex) {
+            throw new IllegalStateException("Invalid multiple case ID for ET1 vetting: " + multipleCaseId, ex);
+        }
     }
 
     private void generateAndAttachSingleCaseEt1VettingDocument(CaseData caseData,

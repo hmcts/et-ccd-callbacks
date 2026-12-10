@@ -12,6 +12,7 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import uk.gov.hmcts.et.common.model.ccd.CaseData;
 import uk.gov.hmcts.et.common.model.ccd.CaseDetails;
+import uk.gov.hmcts.et.common.model.multiples.MultipleData;
 
 import java.sql.ResultSet;
 import java.util.List;
@@ -170,5 +171,41 @@ class MultipleVettingCaseRepositoryTest {
         assertThat(repository.findMultipleNoteByCaseId(1_700_000_000_000_001L))
                 .contains("Existing failure note");
         assertThat(repository.findMultipleNoteByCaseId(0L)).isEmpty();
+    }
+
+    @Test
+    void findMultipleDataByCaseId_returnsDeserializedMultipleData() throws Exception {
+        try (ResultSet resultSet = mock(ResultSet.class)) {
+            when(resultSet.getString("case_data"))
+                    .thenReturn("{\"multipleReference\":\"6000001\",\"et1VettingCompletedBy\":\"Case Worker\"}");
+            when(jdbcTemplate.query(anyString(), any(MapSqlParameterSource.class), any(RowMapper.class)))
+                    .thenAnswer(invocation -> {
+                        RowMapper<MultipleData> mapper = invocation.getArgument(2);
+                        return List.of(mapper.mapRow(resultSet, 0));
+                    });
+
+            Optional<MultipleData> result = repository.findMultipleDataByCaseId(1_700_000_000_000_001L);
+
+            assertThat(result).isPresent();
+            assertThat(result.get().getMultipleReference()).isEqualTo("6000001");
+            assertThat(result.get().getEt1VettingCompletedBy()).isEqualTo("Case Worker");
+        }
+    }
+
+    @Test
+    void findMultipleDataByCaseId_handlesInvalidCaseIdAndInvalidJson() throws Exception {
+        assertThat(repository.findMultipleDataByCaseId(0L)).isEmpty();
+
+        try (ResultSet resultSet = mock(ResultSet.class)) {
+            when(resultSet.getString("case_data")).thenReturn("{invalid-json");
+            when(jdbcTemplate.query(anyString(), any(MapSqlParameterSource.class), any(RowMapper.class)))
+                    .thenAnswer(invocation -> {
+                        RowMapper<MultipleData> mapper = invocation.getArgument(2);
+                        MultipleData mapped = mapper.mapRow(resultSet, 0);
+                        return mapped == null ? java.util.Collections.singletonList(null) : List.of(mapped);
+                    });
+
+            assertThat(repository.findMultipleDataByCaseId(1_700_000_000_000_001L)).isEmpty();
+        }
     }
 }

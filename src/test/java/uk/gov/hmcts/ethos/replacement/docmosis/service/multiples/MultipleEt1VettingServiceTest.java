@@ -203,7 +203,7 @@ class MultipleEt1VettingServiceTest {
     }
 
     @Test
-    void aboutToSubmit_savesShellPdfAndQueuesOnlyEligibleSubmittedOrVettedCases() {
+    void aboutToSubmit_savesShellPdfAndClearsTransientFields() {
         multipleDetails.getCaseData().setEt1VettingCanServeClaimYesOrNo(YES);
         when(multipleVettingCaseRepository.findLeadCase(ENGLANDWALES_CASE_TYPE_ID, MULTIPLE_REF, LEAD_REF))
                 .thenReturn(Optional.of(leadCaseDetails));
@@ -224,11 +224,6 @@ class MultipleEt1VettingServiceTest {
                 .build();
         when(documentManagementService.addDocumentToDocumentField(shellDocInfo)).thenReturn(shellUploaded);
 
-        List<String> eligibleRefs = List.of(LEAD_REF, CHILD_REF);
-        when(multipleVettingCaseRepository.findEligibleSingleCaseRefsForVetting(
-                ENGLANDWALES_CASE_TYPE_ID, MULTIPLE_REF))
-                .thenReturn(eligibleRefs);
-
         List<String> errors = new ArrayList<>();
         multipleEt1VettingService.aboutToSubmit(multipleDetails, USER_TOKEN, errors);
 
@@ -248,32 +243,32 @@ class MultipleEt1VettingServiceTest {
 
         verify(et1VettingService).setEraFieldsForMultiple(resultData, leadCaseDetails.getCaseData());
         verify(et1VettingService).clearEt1FieldsFromCaseData(resultData);
-
-        ArgumentCaptor<Et1VettingDataModel> modelCaptor = ArgumentCaptor.forClass(Et1VettingDataModel.class);
-        verify(multipleHelperService).sendEt1VettingToSinglesWithConfirmation(
-                eq(USER_TOKEN), eq(multipleDetails), eq(eligibleRefs), modelCaptor.capture(), eq(errors));
-        assertThat(modelCaptor.getValue().getEt1VettingCanServeClaimYesOrNo()).isEqualTo(YES);
+        verifyNoInteractions(multipleHelperService);
     }
 
     @Test
-    void aboutToSubmit_noEligibleCasesDoesNotQueueOrSetUpdatingState() {
-        when(multipleVettingCaseRepository.findLeadCase(ENGLANDWALES_CASE_TYPE_ID, MULTIPLE_REF, LEAD_REF))
-                .thenReturn(Optional.of(leadCaseDetails));
-        when(reportDataService.getUserFullName(USER_TOKEN)).thenReturn("Case Worker");
+    void queueSingleCaseVetting_queuesThinPointerForEligibleSubmittedOrVettedCases() {
+        List<String> eligibleRefs = List.of(LEAD_REF, CHILD_REF);
+        when(multipleVettingCaseRepository.findEligibleSingleCaseRefsForVetting(
+                ENGLANDWALES_CASE_TYPE_ID, MULTIPLE_REF))
+                .thenReturn(eligibleRefs);
 
-        DocumentInfo shellDocInfo = DocumentInfo.builder().url("http://dm-store/documents/shell/binary").build();
-        when(et1VettingService.generateEt1VettingDocument(any(), eq(USER_TOKEN), eq(ENGLANDWALES_BULK_CASE_TYPE_ID)))
-                .thenReturn(shellDocInfo);
-        when(documentManagementService.addDocumentToDocumentField(shellDocInfo))
-                .thenReturn(UploadedDocumentType.builder().documentBinaryUrl("http://dm-store/shell/binary").build());
+        multipleEt1VettingService.queueSingleCaseVetting(multipleDetails, USER_TOKEN);
+
+        ArgumentCaptor<Et1VettingDataModel> modelCaptor = ArgumentCaptor.forClass(Et1VettingDataModel.class);
+        verify(multipleHelperService).sendEt1VettingToSinglesWithConfirmation(
+                eq(USER_TOKEN), eq(multipleDetails), eq(eligibleRefs), modelCaptor.capture(), any());
+        assertThat(modelCaptor.getValue().getMultipleCaseId()).isEqualTo(MULTIPLE_CASE_ID);
+    }
+
+    @Test
+    void queueSingleCaseVetting_noEligibleCasesDoesNotQueue() {
         when(multipleVettingCaseRepository.findEligibleSingleCaseRefsForVetting(
                 ENGLANDWALES_CASE_TYPE_ID, MULTIPLE_REF))
                 .thenReturn(List.of());
 
-        List<String> errors = new ArrayList<>();
-        multipleEt1VettingService.aboutToSubmit(multipleDetails, USER_TOKEN, errors);
+        multipleEt1VettingService.queueSingleCaseVetting(multipleDetails, USER_TOKEN);
 
-        assertThat(errors).isEmpty();
         assertThat(multipleDetails.getCaseData().getState()).isEqualTo(OPEN_STATE);
         verifyNoInteractions(multipleHelperService);
     }

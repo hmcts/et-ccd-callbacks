@@ -15,25 +15,33 @@ import uk.gov.hmcts.ecm.common.helpers.UtilHelper;
 import uk.gov.hmcts.ecm.common.model.servicebus.UpdateCaseMsg;
 import uk.gov.hmcts.ecm.common.model.servicebus.datamodel.Et1VettingDataModel;
 import uk.gov.hmcts.ecm.common.model.servicebus.datamodel.SendNotificationDataModel;
+import uk.gov.hmcts.et.common.model.bulk.types.DynamicFixedListType;
+import uk.gov.hmcts.et.common.model.bulk.types.DynamicValueType;
 import uk.gov.hmcts.et.common.model.ccd.CCDRequest;
 import uk.gov.hmcts.et.common.model.ccd.CaseData;
 import uk.gov.hmcts.et.common.model.ccd.CaseDetails;
 import uk.gov.hmcts.et.common.model.ccd.DocumentInfo;
 import uk.gov.hmcts.et.common.model.ccd.SubmitEvent;
+import uk.gov.hmcts.et.common.model.ccd.items.VettingJurCodesTypeItem;
 import uk.gov.hmcts.et.common.model.ccd.types.SendNotificationTypeMultiple;
 import uk.gov.hmcts.et.common.model.ccd.types.UploadedDocumentType;
+import uk.gov.hmcts.et.common.model.ccd.types.VettingJurisdictionCodesType;
 import uk.gov.hmcts.et.common.model.multiples.MultipleData;
 import uk.gov.hmcts.et.common.model.multiples.SubmitMultipleEvent;
 import uk.gov.hmcts.ethos.replacement.docmosis.helpers.MessageHandlerTestHelper;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.DocumentManagementService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.Et1VettingService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.FeatureToggleService;
+import uk.gov.hmcts.ethos.replacement.docmosis.service.multiples.MultipleVettingCaseRepository;
 
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -42,6 +50,7 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.ACCEPTED_STATE;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.MULTIPLE_CASE_TYPE;
+import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -58,6 +67,8 @@ class SingleUpdateServiceTest {
     private DocumentManagementService documentManagementService;
     @Mock
     private FeatureToggleService featureToggleService;
+    @Mock
+    private MultipleVettingCaseRepository multipleVettingCaseRepository;
 
     private SubmitEvent submitEvent;
     private List<SubmitMultipleEvent> submitMultipleEvents;
@@ -257,9 +268,24 @@ class SingleUpdateServiceTest {
     }
 
     @Test
-    void sendUpdateForEt1VettingGeneratesIndividualPdfAndSubmits() throws IOException {
+    void sendUpdateForEt1VettingLoadsShellDataGeneratesIndividualPdfAndSubmits() throws IOException {
         when(ccdClient.startEventForCase(anyString(), anyString(), anyString(), any(), anyString()))
             .thenReturn(returnedRequest);
+
+        MultipleData shellData = new MultipleData();
+        shellData.setEt1VettingCompletedBy("Case Worker");
+        shellData.setTrackType("Open");
+        shellData.setEt1VettingEra(YES);
+        shellData.setEt1HearingVenues(DynamicFixedListType.of(DynamicValueType.create("Manchester", "Manchester")));
+        VettingJurisdictionCodesType jurCode = new VettingJurisdictionCodesType();
+        jurCode.setEt1VettingJurCodeList("DAG");
+        VettingJurCodesTypeItem jurItem = new VettingJurCodesTypeItem();
+        jurItem.setValue(jurCode);
+        shellData.setVettingJurisdictionCodeCollection(List.of(jurItem));
+
+        long multipleCaseId = 1_649_258_182_799_287L;
+        when(multipleVettingCaseRepository.findMultipleDataByCaseId(multipleCaseId))
+            .thenReturn(Optional.of(shellData));
 
         DocumentInfo docInfo = DocumentInfo.builder()
             .url("http://dm-store/documents/single/binary")
@@ -275,11 +301,21 @@ class SingleUpdateServiceTest {
         when(documentManagementService.addDocumentToDocumentField(docInfo)).thenReturn(uploadedDoc);
 
         updateCaseMsg.setDataModelParent(Et1VettingDataModel.builder()
-            .et1VettingCompletedBy("Case Worker")
+            .multipleCaseId(String.valueOf(multipleCaseId))
             .build());
 
         singleUpdateService.sendUpdate(submitEvent, userToken, updateCaseMsg);
 
+        CaseData updatedData = submitEvent.getCaseData();
+        assertThat(updatedData.getEt1VettingCompletedBy()).isEqualTo("Case Worker");
+        assertThat(updatedData.getTrackType()).isEqualTo("Open");
+        assertThat(updatedData.getAdditionalCaseInfoType().getEra()).isEqualTo(YES);
+        assertThat(updatedData.getSuggestedHearingVenues().getValue().getCode()).isEqualTo("Manchester");
+        assertThat(updatedData.getJurCodesCollection()).hasSize(1);
+        assertThat(updatedData.getJurCodesCollection().getFirst().getValue().getJuridictionCodesList())
+            .isEqualTo("DAG");
+
+        verify(multipleVettingCaseRepository).findMultipleDataByCaseId(multipleCaseId);
         verify(ccdClient).startEventForCase(
             eq(userToken),
             eq(UtilHelper.getCaseTypeId(updateCaseMsg.getCaseTypeId())),
@@ -288,18 +324,41 @@ class SingleUpdateServiceTest {
             eq("et1VettingMultipleApi")
         );
         verify(et1VettingService).generateEt1VettingDocument(
-            eq(submitEvent.getCaseData()),
+            eq(updatedData),
             eq(userToken),
             eq(UtilHelper.getCaseTypeId(updateCaseMsg.getCaseTypeId()))
         );
         verify(documentManagementService).addDocumentToDocumentField(docInfo);
         verify(ccdClient).submitEventForCase(
             eq(userToken),
-            eq(submitEvent.getCaseData()),
+            eq(updatedData),
             eq(UtilHelper.getCaseTypeId(updateCaseMsg.getCaseTypeId())),
             eq(updateCaseMsg.getJurisdiction()),
             any(),
             any()
         );
+    }
+
+    @Test
+    void sendUpdateForEt1VettingThrowsWhenShellNotFoundOrCaseIdInvalid() throws IOException {
+        when(ccdClient.startEventForCase(anyString(), anyString(), anyString(), any(), anyString()))
+            .thenReturn(returnedRequest);
+
+        updateCaseMsg.setDataModelParent(Et1VettingDataModel.builder().multipleCaseId("1700000000000001").build());
+        when(multipleVettingCaseRepository.findMultipleDataByCaseId(1_700_000_000_000_001L))
+            .thenReturn(Optional.empty());
+        assertThatThrownBy(() -> singleUpdateService.sendUpdate(submitEvent, userToken, updateCaseMsg))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("Multiple shell case data not found");
+
+        updateCaseMsg.setDataModelParent(Et1VettingDataModel.builder().multipleCaseId("not-a-number").build());
+        assertThatThrownBy(() -> singleUpdateService.sendUpdate(submitEvent, userToken, updateCaseMsg))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("Invalid multiple case ID");
+
+        updateCaseMsg.setDataModelParent(Et1VettingDataModel.builder().build());
+        assertThatThrownBy(() -> singleUpdateService.sendUpdate(submitEvent, userToken, updateCaseMsg))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("Multiple case ID is missing");
     }
 }

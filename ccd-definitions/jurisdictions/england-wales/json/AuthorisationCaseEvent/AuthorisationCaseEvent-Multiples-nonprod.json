@@ -368,18 +368,6 @@
   {
     "CaseTypeId": "ET_EnglandWales_Multiple",
     "CaseEventID": "et1Vetting",
-    "UserRole": "caseworker-employment",
-    "CRUD": "R"
-  },
-  {
-    "CaseTypeId": "ET_EnglandWales_Multiple",
-    "CaseEventID": "et1Vetting",
-    "UserRole": "caseworker-employment-etjudge",
-    "CRUD": "R"
-  },
-  {
-    "CaseTypeId": "ET_EnglandWales_Multiple",
-    "CaseEventID": "et1Vetting",
     "UserRole": "caseworker-employment-englandwales",
     "CRUD": "CRU"
   },

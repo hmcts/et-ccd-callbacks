@@ -23,6 +23,7 @@ import uk.gov.hmcts.ethos.replacement.docmosis.service.excel.SingleCasesReadingS
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -107,8 +108,11 @@ public class MultipleEt1VettingService {
         Et1VettingHelper.addEt1VettingToDocTab(multipleData);
         setDocumentNumbers(multipleData);
         et1VettingService.clearEt1FieldsFromCaseData(multipleData);
+    }
 
-        String singleCaseTypeId = UtilHelper.getCaseTypeId(multipleCaseTypeId);
+    public void queueSingleCaseVetting(MultipleDetails multipleDetails, String userToken) {
+        MultipleData multipleData = multipleDetails.getCaseData();
+        String singleCaseTypeId = UtilHelper.getCaseTypeId(multipleDetails.getCaseTypeId());
         List<String> eligibleCaseRefs = multipleVettingCaseRepository.findEligibleSingleCaseRefsForVetting(
                 singleCaseTypeId, multipleData.getMultipleReference());
 
@@ -118,11 +122,18 @@ public class MultipleEt1VettingService {
             return;
         }
 
-        Et1VettingDataModel dataModel = Et1VettingHelper.buildEt1VettingDataModel(multipleData);
+        Et1VettingDataModel dataModel = Et1VettingDataModel.builder()
+                .multipleCaseId(multipleDetails.getCaseId())
+                .build();
         log.info("Queueing ET1 vetting updates for {} eligible single case(s) in multiple {}",
                 eligibleCaseRefs.size(), multipleData.getMultipleReference());
+        List<String> errors = new ArrayList<>();
         multipleHelperService.sendEt1VettingToSinglesWithConfirmation(
                 userToken, multipleDetails, eligibleCaseRefs, dataModel, errors);
+        if (!errors.isEmpty()) {
+            log.error("Failed to queue ET1 vetting updates for multiple {}: {}",
+                    multipleData.getMultipleReference(), errors);
+        }
     }
 
     private Optional<CaseDetails> retrieveLeadCaseDetails(String userToken, MultipleDetails multipleDetails) {

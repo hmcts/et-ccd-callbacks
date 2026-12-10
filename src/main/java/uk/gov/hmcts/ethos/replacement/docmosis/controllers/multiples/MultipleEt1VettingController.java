@@ -127,8 +127,10 @@ public class MultipleEt1VettingController {
         @ApiResponse(responseCode = "500", description = "Internal Server Error")
     })
     public ResponseEntity<MultipleCallbackResponse> submitted(
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String userToken,
             @RequestBody MultipleRequest multipleRequest) {
         MultipleDetails multipleDetails = multipleRequest.getCaseDetails();
+        multipleEt1VettingService.queueSingleCaseVetting(multipleDetails, userToken);
         String caseId = multipleDetails.getCaseId();
         return ResponseEntity.ok(MultipleCallbackResponse.builder()
                 .data(multipleDetails.getCaseData())

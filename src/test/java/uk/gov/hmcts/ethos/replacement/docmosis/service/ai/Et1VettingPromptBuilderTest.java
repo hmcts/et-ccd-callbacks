@@ -56,6 +56,7 @@ class Et1VettingPromptBuilderTest {
                 .contains("Rule 10(2)/(3)")
                 .contains("Rule 12(1)")
                 .contains("Rule 13(3)-(4)")
+                .contains("\"Fast Track\" is legacy wording for \"Short\" track")
                 .contains("Return a SINGLE JSON object (NEVER wrap in [])");
     }
 

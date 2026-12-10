@@ -2,6 +2,8 @@ package uk.gov.hmcts.ethos.replacement.docmosis.service.ai;
 
 import com.openai.client.OpenAIClient;
 import com.openai.client.okhttp.OpenAIOkHttpClient;
+import com.openai.models.Reasoning;
+import com.openai.models.ReasoningEffort;
 import com.openai.models.chat.completions.ChatCompletion;
 import com.openai.models.chat.completions.ChatCompletionContentPart;
 import com.openai.models.chat.completions.ChatCompletionContentPartImage;
@@ -95,6 +97,7 @@ public class OpenAiSdkClient {
                 .baseUrl(StringUtils.removeEnd(properties.getBaseUrl().trim(), "/"))
                 .apiKey(properties.getApiKey().trim())
                 .timeout(Duration.ofMillis(Math.max(1_000, properties.getReadTimeoutMs())))
+                .maxRetries(Math.max(0, properties.getMaxRetries()))
                 .build();
     }
 
@@ -117,6 +120,11 @@ public class OpenAiSdkClient {
         }
         if (properties.getTemperature() != null) {
             paramsBuilder.temperature(properties.getTemperature());
+        }
+        if (StringUtils.isNotBlank(properties.getReasoningEffort())) {
+            paramsBuilder.reasoning(Reasoning.builder()
+                    .effort(ReasoningEffort.of(properties.getReasoningEffort().trim()))
+                    .build());
         }
 
         Response response = client.responses().create(paramsBuilder.build());
@@ -150,6 +158,9 @@ public class OpenAiSdkClient {
 
         if (properties.getTemperature() != null) {
             paramsBuilder.temperature(properties.getTemperature());
+        }
+        if (StringUtils.isNotBlank(properties.getReasoningEffort())) {
+            paramsBuilder.reasoningEffort(ReasoningEffort.of(properties.getReasoningEffort().trim()));
         }
 
         ChatCompletion completion = client.chat().completions().create(paramsBuilder.build());

@@ -732,4 +732,31 @@ class Et1AiVettingServiceTest {
         assertThat(succeeded).isTrue();
         verify(ccdClient).submitEventForCase(any(CcdSubmitEventParams.class));
     }
+
+    @Test
+    void vetClaimAndPrepopulate_mapsFastTrackToShortTrack() throws Exception {
+        Et1AiVettingResult fastTrackResult = Et1AiVettingResult.builder()
+                .trackAllocation(Et1AiVettingResult.TrackAllocationAssessment.builder()
+                        .isTrackCorrect("No")
+                        .suggestedTrack("Fast Track")
+                        .build())
+                .confidence("HIGH")
+                .build();
+
+        when(pendingResultRepository.findById(CASE_REFERENCE)).thenReturn(Optional.empty());
+        when(documentReaderService.findClaimDocumentAttachments(any(CaseData.class), any()))
+                .thenReturn(List.of());
+        when(aiGatewayClient.generateContent(anyString(), anyString(), anyList()))
+                .thenReturn(objectMapper.writeValueAsString(fastTrackResult));
+
+        CaseDetails caseDetails = CaseDataBuilder.builder()
+                .withEthosCaseReference("6000015/2026")
+                .withManagingOffice("Leeds")
+                .buildAsCaseDetails(ENGLANDWALES_CASE_TYPE_ID);
+        caseDetails.setCaseId(CASE_ID);
+
+        aiVettingService.vetClaimAndPrepopulate(caseDetails, "Bearer user-token");
+
+        assertThat(caseDetails.getCaseData().getSuggestAnotherTrack()).isEqualTo("Short");
+    }
 }

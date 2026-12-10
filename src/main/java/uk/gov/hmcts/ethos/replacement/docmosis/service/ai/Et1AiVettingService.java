@@ -836,7 +836,7 @@ public class Et1AiVettingService {
         if (lower.contains("open")) {
             return "Open";
         }
-        if (lower.contains("short")) {
+        if (lower.contains("short") || lower.contains("fast")) {
             return "Short";
         }
         if (lower.contains("no track") || lower.equals("none")) {

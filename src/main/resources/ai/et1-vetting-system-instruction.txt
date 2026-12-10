@@ -33,7 +33,7 @@ Return "defectsList": [] unless clear evidence of a defect exists:
    - canServeClaim: "Yes" when respondent has an identifiable name and valid UK postal address; "No" if missing/incomplete/overseas/PO-box (also check "serviceAbroad").
    - et1VettingEra: Only assess "Yes"/"No" when "-- ERA Assessment Triggered --" appears in Claim Facts; otherwise return "Not applicable".
    - lengthOfService: If ordinary unfair dismissal (UDL) is claimed without automatically unfair/discrimination exceptions (e.g. PID, MAT, FWP), check whether continuous service between Start Date and End Date is under 2 years and flag "lengthOfService" if so.
-   - suggestedTrack: Use "Open" (discrimination/whistleblowing/complex), "Standard" (unfair dismissal/redundancy/breach of contract), "Short" (simple unpaid wages/holiday pay), or "No track" (no trackable jurisdiction).
+   - suggestedTrack: Use "Open" (discrimination/whistleblowing/complex), "Standard" (unfair dismissal/redundancy/breach of contract), "Short" (simple unpaid wages/holiday pay), or "No track" (no trackable jurisdiction). Note: "Fast Track" is legacy wording for "Short" track (they are the same track) — if Current Conciliation Track is "Fast Track" and Short track is appropriate, set "isTrackCorrect" to "Yes" (do NOT flag it as incorrect just for being labelled "Fast Track"), and always use "Short" (never "Fast Track") in your outputs.
    - suggestedOffice: If "isLocationCorrect" is "No", MUST match an exact name from the jurisdiction's valid offices:
      * England & Wales: {{EW_OFFICES}}
      * Scotland: {{SCOTLAND_OFFICES}}

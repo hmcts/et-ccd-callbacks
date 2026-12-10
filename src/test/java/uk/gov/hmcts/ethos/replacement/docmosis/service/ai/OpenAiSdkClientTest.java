@@ -75,6 +75,7 @@ class OpenAiSdkClientTest {
     @Test
     void generateContent_responsesMode_extractsTextAndSendsMultimodalParts() {
         properties.setTemperature(0.2);
+        properties.setReasoningEffort("low");
         when(openAiClient.responses()).thenReturn(responseService);
 
         Response response = mock(Response.class);
@@ -113,6 +114,7 @@ class OpenAiSdkClientTest {
         assertThat(captor.getValue().instructions()).contains("System rules");
         assertThat(captor.getValue().temperature()).contains(0.2);
         assertThat(captor.getValue().maxOutputTokens()).contains(8_192L);
+        assertThat(captor.getValue().reasoning()).isPresent();
     }
 
     @Test
@@ -134,6 +136,7 @@ class OpenAiSdkClientTest {
     void generateContent_chatMode_sendsMultimodalPartsAndReturnsContent() {
         properties.setApiMode("chat");
         properties.setTemperature(0.1);
+        properties.setReasoningEffort("low");
         when(openAiClient.chat()).thenReturn(chatService);
         when(chatService.completions()).thenReturn(completionService);
 
@@ -158,6 +161,7 @@ class OpenAiSdkClientTest {
         verify(completionService).create(captor.capture());
         assertThat(captor.getValue().temperature()).contains(0.1);
         assertThat(captor.getValue().maxCompletionTokens()).contains(8_192L);
+        assertThat(captor.getValue().reasoningEffort()).isPresent();
     }
 
     @Test

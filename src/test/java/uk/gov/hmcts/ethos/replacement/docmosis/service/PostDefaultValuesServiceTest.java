@@ -4,15 +4,23 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 import uk.gov.hmcts.ecm.common.model.helper.Constants;
 import uk.gov.hmcts.et.common.model.ccd.CCDRequest;
 import uk.gov.hmcts.et.common.model.ccd.CaseData;
 import uk.gov.hmcts.et.common.model.ccd.CaseDetails;
+import uk.gov.hmcts.et.common.model.ccd.items.FlagDetailType;
+import uk.gov.hmcts.et.common.model.ccd.items.ListTypeItem;
+import uk.gov.hmcts.et.common.model.ccd.types.AllPartyFlags;
+import uk.gov.hmcts.et.common.model.ccd.types.CaseFlagsType;
+import uk.gov.hmcts.et.common.model.ccd.types.SupportTaskState;
+import uk.gov.hmcts.ethos.replacement.docmosis.config.SupportTaskConfiguration;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.noc.NocRespondentRepresentativeService;
 import uk.gov.hmcts.ethos.utils.CCDRequestBuilder;
 import uk.gov.hmcts.ethos.utils.CaseDataBuilder;
@@ -115,6 +123,37 @@ class PostDefaultValuesServiceTest {
         assertThat(errors).isEmpty();
         verify(et1SubmissionService, never()).createAndUploadEt1Docs(any(), any());
         verify(et1SubmissionService, never()).vexationCheck(any(), any());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"ET_EnglandWales, true", "ET_Scotland, true", "ET_EnglandWales, false", "ET_Scotland, false"})
+    void submitDraftRetainsExistingAdminReviewOnlyWhenV2Enabled(String caseType, boolean enabled) {
+        ReflectionTestUtils.setField(postDefaultValuesService, "supportTaskService",
+                new SupportTaskService(new SupportTaskConfiguration()));
+        when(featureToggleService.isCaseFlagsV2Enabled(caseType)).thenReturn(enabled);
+        CCDRequest request = buildSubmitCaseDraftRequest(Constants.NO);
+        request.getCaseDetails().setCaseTypeId(caseType);
+        CaseData current = request.getCaseDetails().getCaseData();
+        current.setAllPartyFlags(AllPartyFlags.builder().claimantExternalFlags(CaseFlagsType.builder()
+                .details(ListTypeItem.from(FlagDetailType.builder().flagCode("RA0041")
+                        .status("Requested").build())).build()).build());
+        CaseData previous = new CaseData();
+        SupportTaskState savedState = new SupportTaskState();
+        savedState.setAdminTaskCreated(Constants.YES);
+        previous.setSupportTaskState(savedState);
+        CaseDetails before = new CaseDetails();
+        before.setCaseData(previous);
+        request.setCaseDetailsBefore(before);
+
+        List<String> errors = postDefaultValuesService.applyPostDefaultValues(request, USER_TOKEN);
+
+        assertThat(errors).isEmpty();
+        if (enabled) {
+            assertThat(current.getSupportTaskState().getAdminTaskCreated()).isEqualTo(Constants.YES);
+            assertThat(current.getSupportTaskState().getAdminTaskRequired()).isNull();
+        } else {
+            assertThat(current.getSupportTaskState()).isNull();
+        }
     }
 
     private CCDRequest buildSubmitCaseDraftRequest(String claimantRepresentedQuestion) {

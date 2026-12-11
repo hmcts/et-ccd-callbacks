@@ -7,6 +7,7 @@ export class InitialConsiderationPage extends BasePage {
   private readonly jurisdictionCodeInvalidYes: Locator;
   private readonly claimCamProceedYes: Locator;
   private readonly isThisUrgentYes: Locator;
+  private readonly isThisUrgentNo: Locator;
   private readonly proceedToHearingListed: Locator;
   private readonly preliminaryHearingOptions: Locator;
   private readonly alreadyDecided: Locator;
@@ -22,6 +23,7 @@ export class InitialConsiderationPage extends BasePage {
     this.jurisdictionCodeInvalidYes = page.locator('#etICJuridictionCodesInvalid_No');
     this.claimCamProceedYes = page.locator('#etICCanProceed_Yes');
     this.isThisUrgentYes = page.locator('#etICIsUrgent_Yes');
+    this.isThisUrgentNo = page.locator('#etICIsUrgent_No');
     this.proceedToHearingListed = page.locator('#etICHearingListedAnswers_etICHearingListed-Proceed to the hearing already listed');
     this.preliminaryHearingOptions = page.locator('#etICHearingNotListedListForPrelimHearingUpdated_prelimHearingLengthNumTypeV2');
     this.alreadyDecided = page.locator('#etICHearingListedAnswers_etICIsFinalHearingWithJudgeOrMembersJsaReason-Already decided');
@@ -79,16 +81,20 @@ export class InitialConsiderationPage extends BasePage {
     await this.clickCloseAndReturn();
   }
 
-  async proceedToSecondPageIC() {
+  async proceedToSecondPageIC(isUrgent: boolean = true) {
     await this.jurisdictionCodeInvalidYes.click();
     await this.claimCamProceedYes.click();
-    await this.isThisUrgentYes.click();
+    if (isUrgent) {
+      await this.isThisUrgentYes.click();
+    } else {
+      await this.isThisUrgentNo.click();
+    }
     await this.clickContinue();
     await this.delay(2000);
   }
 
-  async preliminaryHearingDetails() {
-    await this.proceedToSecondPageIC();
+  async preliminaryHearingDetails(isUrgent: boolean = true) {
+    await this.proceedToSecondPageIC(isUrgent);
     await this.page.getByRole('checkbox', { name: 'List for preliminary hearing' }).click();
     await this.page.getByRole('checkbox', { name: 'Video' }).click();
     await this.page.getByRole('checkbox', { name: 'Preliminary issue' }).click();

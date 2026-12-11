@@ -1,15 +1,18 @@
 package uk.gov.hmcts.ethos.replacement.docmosis.tasks;
 
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import uk.gov.hmcts.ccd.sdk.impl.PostgresAdvisoryLock;
 import uk.gov.hmcts.ecm.common.client.CcdClient;
 import uk.gov.hmcts.et.common.model.ccd.CCDRequest;
 import uk.gov.hmcts.et.common.model.ccd.CaseData;
 import uk.gov.hmcts.et.common.model.ccd.CaseDetails;
 import uk.gov.hmcts.et.common.model.ccd.types.CasePreAcceptType;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.AdminUserService;
+import uk.gov.hmcts.ethos.replacement.docmosis.service.EcmMigrationService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.EmailService;
 import uk.gov.hmcts.reform.authorisation.generators.AuthTokenGenerator;
 import uk.gov.hmcts.reform.ccd.client.CoreCaseDataApi;
@@ -25,9 +28,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import javax.sql.DataSource;
 
 import static com.google.common.base.Strings.isNullOrEmpty;
-import static uk.gov.hmcts.ecm.common.model.helper.Constants.CLOSED_STATE;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.EMPLOYMENT;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.ENGLANDWALES_CASE_TYPE_ID;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.NO;
@@ -43,10 +46,12 @@ import static uk.gov.service.notify.NotificationClient.prepareUpload;
  * <li>Resolves the case type by calling the CCD Data Store API.</li>
  * <li>Triggers the {@code fixCaseAPI} CCD event for either ET Reform
  * ({@code ET_EnglandWales}, {@code ET_Scotland}) or legacy ECM cases.</li>
+ * <li>If a legacy ECM case is in the {@code Migrated} state, resolves the linked ET Reform
+ * case via {@code reformCaseLink} and performs the fix on the Reform case instead.</li>
  * <li>Updates {@code preAcceptCase} by setting {@code caseAccepted} to {@code No},
  * copying {@code dateAccepted} to {@code dateRejected} (and clearing {@code dateAccepted}),
- * setting {@code rejectReason} to {@code ["Case Input in Error"]}, and setting
- * {@code stateAPI} to {@code Closed}.</li>
+ * setting {@code rejectReason} to {@code ["Case Input in Error"]}, and clearing
+ * {@code stateAPI} to {@code null}.</li>
  * <li>Submits the updated case back to CCD unless {@code cron.reconfigurationDryRun} is enabled.</li>
  * </ul>
  *
@@ -58,10 +63,14 @@ import static uk.gov.service.notify.NotificationClient.prepareUpload;
  */
 @Component
 @Slf4j
-@RequiredArgsConstructor
 public class DataQualityTask implements Runnable {
 
+    private static final String LOCK_NAMESPACE = "et-data-quality";
+    private static final String LOCK_NAME = "task";
     private static final String FIX_CASE_API_EVENT_ID = "fixCaseAPI";
+    private static final String MIGRATED_STATE = "Migrated";
+    private static final String REFORM_CASE_LINK_FIELD = "reformCaseLink";
+    private static final int MAX_THREADS = 20;
     static final String REJECT_REASON_CASE_INPUT_IN_ERROR = "Case Input in Error";
 
     private final AdminUserService adminUserService;
@@ -70,15 +79,48 @@ public class DataQualityTask implements Runnable {
     private final CoreCaseDataApi coreCaseDataApi;
     private final AuthTokenGenerator authTokenGenerator;
     private final EmailService emailService;
+    private final PostgresAdvisoryLock advisoryLock;
 
     @Value("${cron.reconfigurationCaseIds}")
     private String casesToUpdate;
     @Value("${cron.reconfigurationDryRun:false}")
     private boolean dryRun;
+    @Value("${cron.dataQualityTaskEnabled:false}")
+    private boolean enabled;
     @Value("${notifications.et1ServiceOwnerNotificationEmail}")
     private String serviceOwnerEmail;
     @Value("${notifications.dataQualityReportTemplateId}")
     private String dataQualityReportTemplateId;
+
+    @Autowired
+    public DataQualityTask(
+            AdminUserService adminUserService,
+            CcdClient ccdClient,
+            uk.gov.hmcts.ecm.compat.common.client.CcdClient ecmCcdClient,
+            CoreCaseDataApi coreCaseDataApi,
+            AuthTokenGenerator authTokenGenerator,
+            EmailService emailService,
+            DataSource dataSource) {
+        this(adminUserService, ccdClient, ecmCcdClient, coreCaseDataApi, authTokenGenerator,
+            emailService, new PostgresAdvisoryLock(dataSource));
+    }
+
+    DataQualityTask(
+            AdminUserService adminUserService,
+            CcdClient ccdClient,
+            uk.gov.hmcts.ecm.compat.common.client.CcdClient ecmCcdClient,
+            CoreCaseDataApi coreCaseDataApi,
+            AuthTokenGenerator authTokenGenerator,
+            EmailService emailService,
+            PostgresAdvisoryLock advisoryLock) {
+        this.adminUserService = adminUserService;
+        this.ccdClient = ccdClient;
+        this.ecmCcdClient = ecmCcdClient;
+        this.coreCaseDataApi = coreCaseDataApi;
+        this.authTokenGenerator = authTokenGenerator;
+        this.emailService = emailService;
+        this.advisoryLock = advisoryLock;
+    }
 
     private record UpdateTracker(AtomicInteger count,
             ConcurrentLinkedQueue<String> updated,
@@ -100,7 +142,24 @@ public class DataQualityTask implements Runnable {
     }
 
     @Override
+    @Scheduled(cron = "${cron.dataQualityTask:0 0 20 * * ?}")
     public void run() {
+        if (!enabled) {
+            log.debug("Data Quality Task is disabled; skipping this invocation");
+            return;
+        }
+        boolean acquired = advisoryLock.runIfAcquired(
+            LOCK_NAMESPACE,
+            LOCK_NAME,
+            this::executeDataQualityFixes
+        );
+
+        if (!acquired) {
+            log.info("Data Quality Task is already running; skipping this invocation");
+        }
+    }
+
+    private void executeDataQualityFixes() {
         log.info("Data Quality Task started");
         if (isNullOrEmpty(casesToUpdate)) {
             log.info("No cases to update");
@@ -124,7 +183,7 @@ public class DataQualityTask implements Runnable {
 
         String adminUserToken = adminUserService.getAdminUserToken();
 
-        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+        try (var executor = Executors.newFixedThreadPool(MAX_THREADS, Thread.ofVirtual().factory())) {
             caseIds.forEach(caseId -> executor.submit(() -> processCaseUpdate(adminUserToken, caseId, tracker)));
         }
 
@@ -141,10 +200,14 @@ public class DataQualityTask implements Runnable {
                 authTokenGenerator.generate(), caseId);
             String caseTypeId = caseDetails.getCaseTypeId();
             log.info("Case {} resolved to type {}", caseId, caseTypeId);
-            if (ENGLANDWALES_CASE_TYPE_ID.equals(caseTypeId) || SCOTLAND_CASE_TYPE_ID.equals(caseTypeId)) {
+            if (isReformCaseType(caseTypeId)) {
                 triggerEventForCase(adminUserToken, caseId, caseTypeId, tracker.corrections());
             } else if (ECM_CASE_TYPES.contains(caseTypeId)) {
-                triggerEcmEventForCase(adminUserToken, caseId, caseTypeId, tracker.corrections());
+                if (MIGRATED_STATE.equalsIgnoreCase(caseDetails.getState())) {
+                    processMigratedEcmCase(adminUserToken, caseId, caseDetails, tracker.corrections());
+                } else {
+                    triggerEcmEventForCase(adminUserToken, caseId, caseTypeId, tracker.corrections());
+                }
             } else {
                 log.warn("Skipping case {} — unknown case type {}", caseId, caseTypeId);
             }
@@ -155,13 +218,47 @@ public class DataQualityTask implements Runnable {
         }
     }
 
+    private void processMigratedEcmCase(String adminUserToken, String ecmCaseId,
+                                        uk.gov.hmcts.reform.ccd.client.model.CaseDetails ecmCaseDetails,
+                                        ConcurrentLinkedQueue<Correction> corrections) throws IOException {
+        String reformCaseId = getReformCaseId(ecmCaseId, ecmCaseDetails);
+        log.info("ECM case {} is in {} state; resolving Reform case {}",
+            ecmCaseId, ecmCaseDetails.getState(), reformCaseId);
+        uk.gov.hmcts.reform.ccd.client.model.CaseDetails reformCaseDetails = coreCaseDataApi.getCase(
+            adminUserToken, authTokenGenerator.generate(), reformCaseId);
+        if (reformCaseDetails == null || !isReformCaseType(reformCaseDetails.getCaseTypeId())) {
+            throw new IllegalStateException(
+                "Migrated ECM case " + ecmCaseId + " resolved to unexpected case type "
+                    + (reformCaseDetails == null ? null : reformCaseDetails.getCaseTypeId())
+                    + " for Reform case " + reformCaseId);
+        }
+        String reformCaseTypeId = reformCaseDetails.getCaseTypeId();
+        log.info("Reform case {} resolved to type {}", reformCaseId, reformCaseTypeId);
+        triggerEventForCase(adminUserToken, reformCaseId, reformCaseTypeId, corrections);
+    }
+
+    private boolean isReformCaseType(String caseTypeId) {
+        return ENGLANDWALES_CASE_TYPE_ID.equals(caseTypeId) || SCOTLAND_CASE_TYPE_ID.equals(caseTypeId);
+    }
+
+    private String getReformCaseId(String ecmCaseId, uk.gov.hmcts.reform.ccd.client.model.CaseDetails ecmCaseDetails) {
+        Object reformCaseLink = ecmCaseDetails.getData() != null
+            ? ecmCaseDetails.getData().get(REFORM_CASE_LINK_FIELD)
+            : null;
+        if (!(reformCaseLink instanceof String link)) {
+            throw new IllegalArgumentException(
+                "Migrated ECM case " + ecmCaseId + " is missing " + REFORM_CASE_LINK_FIELD);
+        }
+        return EcmMigrationService.getCaseIdFromLink(link);
+    }
+
     private void triggerEventForCase(String adminUserToken, String caseId, String caseTypeId,
                                      ConcurrentLinkedQueue<Correction> corrections) throws IOException {
         CCDRequest ccdRequest = ccdClient.startEventForCase(adminUserToken, caseTypeId, EMPLOYMENT,
             caseId, FIX_CASE_API_EVENT_ID);
         CaseDetails caseDetails = ccdRequest.getCaseDetails();
         CaseData caseData = caseDetails.getCaseData();
-        caseData.setStateAPI(CLOSED_STATE);
+        caseData.setStateAPI(null);
         boolean updated = updatePreAcceptCase(
             caseId,
             caseTypeId,
@@ -194,7 +291,7 @@ public class DataQualityTask implements Runnable {
             caseTypeId, EMPLOYMENT, caseId, FIX_CASE_API_EVENT_ID);
         uk.gov.hmcts.ecm.common.model.ccd.CaseDetails caseDetails = ccdRequest.getCaseDetails();
         uk.gov.hmcts.ecm.common.model.ccd.CaseData caseData = caseDetails.getCaseData();
-        caseData.setStateAPI(CLOSED_STATE);
+        caseData.setStateAPI(null);
         boolean updated = updatePreAcceptCase(
             caseId,
             caseTypeId,

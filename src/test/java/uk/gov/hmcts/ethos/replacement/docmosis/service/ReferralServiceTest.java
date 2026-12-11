@@ -159,6 +159,7 @@ class ReferralServiceTest {
         expected.put("claimant", "claimant");
         expected.put("replyReferral", "Referred by");
         expected.put("username", "Test Person");
+        expected.put("migratedFromEcm", "");
 
         verify(emailService).sendEmail(any(), eq(multipleData.getReferentEmail()), eq(expected));
     }

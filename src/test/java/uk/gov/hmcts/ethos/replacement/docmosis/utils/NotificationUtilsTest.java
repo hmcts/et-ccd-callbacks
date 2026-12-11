@@ -1,5 +1,6 @@
 package uk.gov.hmcts.ethos.replacement.docmosis.utils;
 
+import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -15,7 +16,9 @@ import uk.gov.hmcts.et.common.model.ccd.types.RepresentedTypeR;
 import uk.gov.hmcts.et.common.model.ccd.types.RespondentSumType;
 import uk.gov.hmcts.ethos.replacement.docmosis.test.utils.LoggerTestUtils;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -30,6 +33,11 @@ final class NotificationUtilsTest {
     private static final String REPRESENTATIVE_ID = "Representative ID";
     private static final String ORGANISATION_ID = "Organisation ID";
     private static final String ORGANISATION_EMAIL = "organisation@hmcts.org";
+    private static final String YES_LOWERCASE = "yes";
+    private static final String YES_UPPERCASE = "YES";
+    private static final String MIGRATED_FROM_ECM = "migratedFromEcm";
+    private static final String DUMMY_KEY = "key";
+    private static final String DUMMY_VALUE = "true";
 
     @BeforeEach
     void setUp() {
@@ -159,5 +167,44 @@ final class NotificationUtilsTest {
         retrieveOrgByIdResponse.setSuperUser(RetrieveOrgByIdResponse.SuperUser.builder().build());
         orgResponse = new ResponseEntity<>(retrieveOrgByIdResponse, HttpStatus.OK);
         assertThat(OrganisationUtils.hasOrganisationSuperuserEmail(orgResponse)).isFalse();
+    }
+
+    @Test
+    void theIsCaseMigratedFromEcm() {
+        // when personalisation is null should return false
+        assertThat(NotificationUtils.isCaseMigratedFromEcm(null)).isFalse();
+        // when personalisation does not contain migrated from ECM key should return false
+        Map<String, String> personalisation = new HashMap<>();
+        assertThat(NotificationUtils.isCaseMigratedFromEcm(personalisation)).isFalse();
+        // when personalisation not contains migrated from ECM key should return false
+        personalisation.put(DUMMY_KEY, YES_LOWERCASE);
+        assertThat(NotificationUtils.isCaseMigratedFromEcm(Map.of(DUMMY_KEY, YES_LOWERCASE))).isFalse();
+        // when personalisation contains migrated from ECM key but value is null should return false
+        personalisation.remove(MIGRATED_FROM_ECM);
+        personalisation.put(MIGRATED_FROM_ECM, null);
+        // when personalisation contains migrated from ECM key but not equals to yes should return false
+        personalisation.remove(MIGRATED_FROM_ECM);
+        personalisation.put(MIGRATED_FROM_ECM, DUMMY_VALUE);
+        assertThat(NotificationUtils.isCaseMigratedFromEcm(Map.of(MIGRATED_FROM_ECM, DUMMY_VALUE))).isFalse();
+        // when personalisation contains migrated from ECM key and equals to yes should return true
+        personalisation.remove(MIGRATED_FROM_ECM);
+        personalisation.put(MIGRATED_FROM_ECM, YES_UPPERCASE);
+        assertThat(NotificationUtils.isCaseMigratedFromEcm(Map.of(MIGRATED_FROM_ECM, YES_UPPERCASE))).isTrue();
+        // when personalisation contains migrated from ECM key and equals to yes should return true
+        personalisation.remove(MIGRATED_FROM_ECM);
+        personalisation.put(MIGRATED_FROM_ECM, YES_LOWERCASE);
+        assertThat(NotificationUtils.isCaseMigratedFromEcm(Map.of(MIGRATED_FROM_ECM, YES_LOWERCASE))).isTrue();
+    }
+
+    @Test
+    void theGetMigratedFromEcmOrEmpty() {
+        // when case data is null should return empty string
+        assertThat(NotificationUtils.getMigratedFromEcmOrEmpty(null)).isEqualTo(StringUtils.EMPTY);
+        // when case data does not contain migrated from ECM key should return empty string
+        CaseData caseData = new CaseData();
+        assertThat(NotificationUtils.getMigratedFromEcmOrEmpty(caseData)).isEqualTo(StringUtils.EMPTY);
+        // when case data contains migrated from ECM key should return value
+        caseData.setMigratedFromEcm(YES_UPPERCASE);
+        assertThat(NotificationUtils.getMigratedFromEcmOrEmpty(caseData)).isEqualTo(YES_UPPERCASE);
     }
 }

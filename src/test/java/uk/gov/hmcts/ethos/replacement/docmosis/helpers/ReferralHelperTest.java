@@ -51,7 +51,10 @@ import static uk.gov.hmcts.ecm.common.model.helper.Constants.CONCILIATION_TRACK_
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.CONCILIATION_TRACK_NO_CONCILIATION;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.HEARING_STATUS_LISTED;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.HEARING_STATUS_POSTPONED;
+import static uk.gov.hmcts.ecm.common.model.helper.Constants.NO;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.OLD_DATE_TIME_PATTERN;
+import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.MIGRATED_FROM_ECM;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.ReferralHelper.PARTY_NOT_RESPONDED_COMPILED;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.ReferralHelper.PARTY_NOT_RESPONDED_COMPLIED;
 
@@ -517,6 +520,46 @@ class ReferralHelperTest {
         assertEquals(expected, actual);
     }
 
+    @ParameterizedTest
+    @MethodSource("migratedFromEcmArguments")
+    void buildPersonalisation_withMigratedFromEcm(String migratedFromEcm, String expectedMigratedFromEcm) {
+        caseData.setReferralCollection(List.of(createReferralTypeItem()));
+        caseData.setEthosCaseReference("caseRef");
+        caseData.setClaimant("claimant");
+        caseData.setIsUrgent(YES);
+        caseData.setRespondentCollection(new ArrayList<>(Collections.singletonList(createRespondentType())));
+        caseData.setReferralSubject("ET1");
+        caseData.setMigratedFromEcm(migratedFromEcm);
+
+        MultipleData multipleData = new MultipleData();
+        multipleData.setMultipleReference("caseRef");
+        multipleData.setReferralCollection(caseData.getReferralCollection());
+        multipleData.setIsUrgent(YES);
+        multipleData.setReferralSubject("ET1");
+
+        Map<String, String> expected = getExpectedPersonalisation();
+        expected.put(MIGRATED_FROM_ECM, expectedMigratedFromEcm);
+
+        Map<String, String> singleActual = ReferralHelper.buildPersonalisation(
+                caseData, "1", true, "First Last", "linkToExui"
+        );
+        Map<String, String> multipleActual = ReferralHelper.buildPersonalisation(
+                multipleData, caseData, "1", true, "First Last", "linkToExui"
+        );
+
+        assertEquals(expected, singleActual);
+        assertEquals(expected, multipleActual);
+    }
+
+    private static Stream<Arguments> migratedFromEcmArguments() {
+        return Stream.of(
+                Arguments.of(null, ""),
+                Arguments.of("   ", ""),
+                Arguments.of(YES, YES),
+                Arguments.of(NO, NO)
+        );
+    }
+
     @Test
     void documentRequestNewReferral() throws JsonProcessingException {
         setReferralReplyData();
@@ -665,6 +708,7 @@ class ReferralHelperTest {
         personalisation.put("username", "First Last");
         personalisation.put("replyReferral", "Referred by");
         personalisation.put("linkToExUI", "linkToExui");
+        personalisation.put("migratedFromEcm", "");
         return personalisation;
     }
 

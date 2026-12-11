@@ -26,6 +26,7 @@ import uk.gov.hmcts.et.common.model.ccd.types.SendNotificationType;
 import uk.gov.hmcts.et.common.model.ccd.types.SendNotificationTypeItem;
 import uk.gov.hmcts.ethos.replacement.docmosis.helpers.NotificationHelper;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.hearings.HearingSelectionService;
+import uk.gov.hmcts.ethos.replacement.docmosis.utils.NotificationUtils;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -54,6 +55,7 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServ
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.EXUI_HEARING_DOCUMENTS_LINK;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.HEARING_DATE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_CITIZEN_HUB;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.MIGRATED_FROM_ECM;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.RESPONDENT_NAMES;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Constants.DOCGEN_ERROR;
@@ -427,7 +429,8 @@ public class SendNotificationService {
     private Map<String, String> buildPersonalisation(CaseDetails caseDetails, String envUrl) {
         return Map.of(CASE_NUMBER, caseDetails.getCaseData().getEthosCaseReference(), "sendNotificationTitle",
                 caseDetails.getCaseData().getSendNotificationTitle(), "environmentUrl", envUrl,
-                CASE_ID, caseDetails.getCaseId());
+                CASE_ID, caseDetails.getCaseId(),
+                MIGRATED_FROM_ECM, NotificationUtils.getMigratedFromEcmOrEmpty(caseDetails.getCaseData()));
     }
 
     public void notify(CaseDetails caseDetails) {
@@ -522,6 +525,7 @@ public class SendNotificationService {
         emailData.put(CASE_NUMBER, caseData.getEthosCaseReference());
         emailData.put(RESPONDENT_NAMES, caseData.getRespondent());
         emailData.put(HEARING_DATE, caseData.getTargetHearingDate());
+        emailData.put(MIGRATED_FROM_ECM, NotificationUtils.getMigratedFromEcmOrEmpty(caseData));
         return emailData;
     }
 
@@ -533,6 +537,7 @@ public class SendNotificationService {
         emailData.put(RESPONDENT_NAMES, caseData.getRespondent());
         emailData.put(HEARING_DATE, caseData.getTargetHearingDate());
         emailData.put(LINK_TO_CITIZEN_HUB, emailService.getCitizenCaseLink(caseId));
+        emailData.put(MIGRATED_FROM_ECM, NotificationUtils.getMigratedFromEcmOrEmpty(caseData));
         return emailData;
     }
 

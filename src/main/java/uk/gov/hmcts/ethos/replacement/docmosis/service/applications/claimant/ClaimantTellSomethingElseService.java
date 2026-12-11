@@ -24,6 +24,7 @@ import uk.gov.hmcts.ethos.replacement.docmosis.service.EmailService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.FeatureToggleService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.TornadoService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.exceptions.EmailServiceException;
+import uk.gov.hmcts.ethos.replacement.docmosis.utils.NotificationUtils;
 import uk.gov.hmcts.ethos.replacement.docmosis.utils.TSEApplicationTypeData;
 import uk.gov.service.notify.NotificationClient;
 import uk.gov.service.notify.NotificationClientException;
@@ -51,6 +52,7 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServ
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.HEARING_DATE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_CITIZEN_HUB;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_DOCUMENT;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.MIGRATED_FROM_ECM;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.NOT_SET;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.NOT_SET_CY;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.RESPONDENT_NAMES;
@@ -97,8 +99,6 @@ public class ClaimantTellSomethingElseService {
     private String tseClaimantRepToRespAcknowledgeTypeATemplateId;
     @Value("${template.tse.claimant-rep.application.respondent-type-b}")
     private String tseClaimantRepToRespAcknowledgeTypeBTemplateId;
-    @Value("${template.tse.claimant-rep.application.tribunal}")
-    private String tseClaimantRepNewApplicationTemplateId;
     @Value("${template.tse.claimant-rep.application.cyRespondent-type-a}")
     private String cyTseClaimantToRespondentTypeATemplateId;
     @Value("${template.tse.claimant-rep.application.cyRespondent-type-b}")
@@ -211,7 +211,8 @@ public class ClaimantTellSomethingElseService {
                 CASE_NUMBER, caseData.getEthosCaseReference(),
                 CLAIMANT, caseData.getClaimant(),
                 RESPONDENT_NAMES, getRespondentNames(caseData),
-                EXUI_CASE_DETAILS_LINK, emailService.getExuiCaseLink(caseDetails.getCaseId())
+                EXUI_CASE_DETAILS_LINK, emailService.getExuiCaseLink(caseDetails.getCaseId()),
+                MIGRATED_FROM_ECM, NotificationUtils.getMigratedFromEcmOrEmpty(caseData)
         );
     }
 
@@ -225,6 +226,7 @@ public class ClaimantTellSomethingElseService {
         content.put(HEARING_DATE, getNearestHearingToReferral(caseData, NOT_SET));
         content.put(SHORT_TEXT, caseData.getClaimantTseSelectApplication());
         content.put(EXUI_CASE_DETAILS_LINK, emailService.getExuiCaseLink(caseDetails.getCaseId()));
+        content.put(MIGRATED_FROM_ECM, NotificationUtils.getMigratedFromEcmOrEmpty(caseData));
 
         return content;
     }
@@ -336,7 +338,8 @@ public class ClaimantTellSomethingElseService {
                 SHORT_TEXT, shortText,
                 DATE_PLUS_7, datePlus7,
                 LINK_TO_DOCUMENT, documentJson,
-                LINK_TO_CITIZEN_HUB, caseLink
+                LINK_TO_CITIZEN_HUB, caseLink,
+                MIGRATED_FROM_ECM, NotificationUtils.getMigratedFromEcmOrEmpty(caseData)
         );
     }
 

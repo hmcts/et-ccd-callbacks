@@ -2,6 +2,9 @@ package uk.gov.hmcts.ethos.replacement.docmosis.helpers;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import uk.gov.hmcts.et.common.model.ccd.CaseData;
 import uk.gov.hmcts.et.common.model.ccd.CaseDetails;
 import uk.gov.hmcts.et.common.model.ccd.items.RespondentSumTypeItem;
@@ -10,9 +13,13 @@ import uk.gov.hmcts.ethos.utils.CaseDataBuilder;
 
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.ENGLANDWALES_CASE_TYPE_ID;
+import static uk.gov.hmcts.ecm.common.model.helper.Constants.NO;
+import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.MIGRATED_FROM_ECM;
 
 class NotificationHelperTest {
     private CaseData caseData;
@@ -149,5 +156,42 @@ class NotificationHelperTest {
         String result = NotificationHelper.getEmailAddressForUnrepresentedRespondent(caseData, representedRespondent);
 
         assertThat(result).isNull();
+    }
+
+    @ParameterizedTest
+    @MethodSource("migratedFromEcmArguments")
+    void buildMaps_withMigratedFromEcm(String migratedFromEcm, String expectedMigratedFromEcm) {
+        caseData.setMigratedFromEcm(migratedFromEcm);
+        RespondentSumType unrepresentedRespondent = caseData.getRespondentCollection().getFirst().getValue();
+
+        Map<String, String> claimantMap = NotificationHelper.buildMapForClaimant(caseDetails);
+        Map<String, String> respondentMap = NotificationHelper.buildMapForRespondent(caseDetails,
+                unrepresentedRespondent);
+        Map<String, String> claimantRepMap = NotificationHelper.buildMapForClaimantRepresentative(caseData);
+
+        assertThat(claimantMap).containsEntry(MIGRATED_FROM_ECM, expectedMigratedFromEcm);
+        assertThat(respondentMap).containsEntry(MIGRATED_FROM_ECM, expectedMigratedFromEcm);
+        assertThat(claimantRepMap).containsEntry(MIGRATED_FROM_ECM, expectedMigratedFromEcm);
+    }
+
+    private static Stream<Arguments> migratedFromEcmArguments() {
+        return Stream.of(
+                Arguments.of(null, ""),
+                Arguments.of("   ", ""),
+                Arguments.of(YES, YES),
+                Arguments.of(NO, NO)
+        );
+    }
+
+    @Test
+    void buildMapForRespondent_withEmptyRepCollectionAndTrailingSpaceRepName() {
+        RespondentSumType representedRespondent = caseData.getRespondentCollection().get(1).getValue();
+        caseData.getRepCollection().getFirst().getValue().setNameOfRepresentative("Rep ");
+
+        Map<String, String> repNameMap = NotificationHelper.buildMapForRespondent(caseDetails, representedRespondent);
+        assertThat(repNameMap).containsEntry("name", "R");
+
+        caseData.setRepCollection(List.of());
+        assertThat(NotificationHelper.getRespondentRepresentative(caseData, representedRespondent)).isNull();
     }
 }

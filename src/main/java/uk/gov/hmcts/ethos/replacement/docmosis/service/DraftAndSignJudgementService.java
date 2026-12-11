@@ -14,6 +14,7 @@ import uk.gov.hmcts.et.common.model.ccd.CaseDetails;
 import uk.gov.hmcts.et.common.model.ccd.UploadedDocument;
 import uk.gov.hmcts.et.common.model.ccd.items.DocumentTypeItem;
 import uk.gov.hmcts.et.common.model.ccd.types.DraftAndSignJudgement;
+import uk.gov.hmcts.ethos.replacement.docmosis.utils.NotificationUtils;
 import uk.gov.service.notify.NotificationClientException;
 
 import java.io.IOException;
@@ -24,6 +25,7 @@ import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_NUMBER;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CLAIMANT;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_DOCUMENT;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.MIGRATED_FROM_ECM;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.NOT_PROVIDED;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.REASON_FOR_PUBLICATION;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.RESPONDENT_NAMES;
@@ -110,7 +112,8 @@ public class DraftAndSignJudgementService {
             REASON_FOR_PUBLICATION, reasonForPublication,
             SUBMITTED_DATE, UtilHelper.formatCurrentDate(LocalDate.now()),
             USER_NAME, reportDataService.getUserFullName(userToken),
-            LINK_TO_DOCUMENT, getLinkToDocument(judgement, userToken)
+            LINK_TO_DOCUMENT, getLinkToDocument(judgement, userToken),
+            MIGRATED_FROM_ECM, NotificationUtils.getMigratedFromEcmOrEmpty(caseData)
         );
     }
 

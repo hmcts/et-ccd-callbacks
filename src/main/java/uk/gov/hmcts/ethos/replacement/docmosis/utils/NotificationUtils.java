@@ -4,9 +4,16 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
+import uk.gov.hmcts.et.common.model.ccd.CaseData;
 import uk.gov.hmcts.et.common.model.ccd.CaseDetails;
 import uk.gov.hmcts.et.common.model.ccd.items.RepresentedTypeRItem;
 import uk.gov.hmcts.et.common.model.ccd.types.RepresentedTypeC;
+
+import java.util.Map;
+
+import static uk.gov.hmcts.ecm.compat.common.model.helper.Constants.YES;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.MIGRATED_FROM_ECM;
 
 @Slf4j
 public final class NotificationUtils {
@@ -79,4 +86,27 @@ public final class NotificationUtils {
                 ? StringUtils.EMPTY : claimantRepresentative.getMyHmctsOrganisation().getOrganisationID();
     }
 
+    /**
+     * Checks whether the case was migrated from ECM based on the provided personalisation map.
+     *
+     * @param personalisation a map containing personalisation key-value pairs; may be {@code null}
+     * @return {@code true} if the map is non-null and the {@code MIGRATED_FROM_ECM} entry equals
+     *         {@code YES} (case-insensitive); {@code false} otherwise
+     */
+    public static boolean isCaseMigratedFromEcm(Map<String, ?> personalisation) {
+        return personalisation != null
+                && Strings.CI.equals(YES, String.valueOf(personalisation.get(MIGRATED_FROM_ECM)));
+    }
+
+    /**
+     * Safely retrieves the {@code migratedFromEcm} flag value from the provided {@link CaseData}.
+     *
+     * @param caseData the case data object to extract the value from; may be {@code null}
+     * @return the {@code migratedFromEcm} value if {@code caseData} is non-null and the value is not
+     *         blank; an empty string ({@link StringUtils#EMPTY}) otherwise
+     */
+    public static String getMigratedFromEcmOrEmpty(CaseData caseData) {
+        return caseData == null || StringUtils.isBlank(caseData.getMigratedFromEcm())
+                ? StringUtils.EMPTY : caseData.getMigratedFromEcm();
+    }
 }

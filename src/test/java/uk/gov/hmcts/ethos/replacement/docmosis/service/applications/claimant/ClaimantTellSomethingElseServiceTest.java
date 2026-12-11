@@ -75,6 +75,7 @@ import static uk.gov.hmcts.ecm.common.model.helper.DocumentConstants.WITHDRAWAL_
 import static uk.gov.hmcts.ecm.common.model.helper.DocumentConstants.WITHDRAWAL_SETTLED;
 import static uk.gov.hmcts.et.common.model.ccd.types.citizenhub.ClaimantTse.CY_APP_TYPE_MAP;
 import static uk.gov.hmcts.et.common.model.ccd.types.citizenhub.ClaimantTse.CY_MONTHS_MAP;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.MIGRATED_FROM_ECM;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE_PARAM;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.TSEConstants.APPLICATION_COMPLETE_RULE92_ANSWERED_NO;
@@ -500,6 +501,44 @@ class ClaimantTellSomethingElseServiceTest {
         verify(emailService).sendEmail(TEMPLATE_ID_C, LEGAL_REP_EMAIL, expectedPersonalisation);
     }
 
+    @ParameterizedTest
+    @MethodSource("acknowledgementMigratedFromEcmArguments")
+    void sendAcknowledgementEmail_withMigratedFromEcm(String selectedApplication,
+                                                      String rule92Selection,
+                                                      String migratedFromEcm,
+                                                      String expectedTemplateId,
+                                                      String expectedMigratedFromEcm) {
+        CaseData caseData = createCaseData(selectedApplication, rule92Selection);
+        caseData.setMigratedFromEcm(migratedFromEcm);
+        CaseDetails caseDetails = new CaseDetails();
+        caseDetails.setCaseData(caseData);
+        caseDetails.setCaseId(CASE_ID);
+
+        CaseUserAssignment mockAssignment = CaseUserAssignment.builder()
+                .userId("claimantSolicitorUserId")
+                .caseRole(ClaimantSolicitorRole.CLAIMANTSOLICITOR.getCaseRoleLabel())
+                .build();
+        when(emailNotificationService.getCaseClaimantSolicitorEmails(List.of(mockAssignment)))
+                .thenReturn(List.of(LEGAL_REP_EMAIL));
+
+        claimantTellSomethingElseService.sendAcknowledgementEmail(caseDetails, List.of(mockAssignment));
+
+        Map<String, String> expectedPersonalisation = CLAIMANT_TSE_ORDER_A_WITNESS_TO_ATTEND.equals(selectedApplication)
+                ? createEmailContentTypeC(caseData)
+                : createEmailContent(caseData, selectedApplication);
+        expectedPersonalisation.put(MIGRATED_FROM_ECM, expectedMigratedFromEcm);
+        verify(emailService).sendEmail(expectedTemplateId, LEGAL_REP_EMAIL, expectedPersonalisation);
+    }
+
+    private static Stream<Arguments> acknowledgementMigratedFromEcmArguments() {
+        return Stream.of(
+                Arguments.of(CLAIMANT_TSE_ORDER_A_WITNESS_TO_ATTEND, NO, null, TEMPLATE_ID_C, ""),
+                Arguments.of(CLAIMANT_TSE_ORDER_A_WITNESS_TO_ATTEND, NO, YES, TEMPLATE_ID_C, YES),
+                Arguments.of(CLAIMANT_TSE_AMEND_CLAIM, I_DO_WANT_TO_COPY, "   ", TEMPLATE_ID_A, ""),
+                Arguments.of(CLAIMANT_TSE_AMEND_CLAIM, I_DO_WANT_TO_COPY, YES, TEMPLATE_ID_A, YES)
+        );
+    }
+
     @Test
     void displayRespondentApplicationsTable_hasApplications() {
         CaseData caseData = createCaseData(TSE_APP_AMEND_RESPONSE, NO);
@@ -571,6 +610,7 @@ class ClaimantTellSomethingElseServiceTest {
         content.put("hearingDate", "Not set");
         content.put("shortText", selectedApplication);
         content.put("exuiCaseDetailsLink", "exuiUrl669718251103419");
+        content.put("migratedFromEcm", "");
         return content;
     }
 
@@ -580,6 +620,7 @@ class ClaimantTellSomethingElseServiceTest {
         content.put("claimant", caseData.getClaimant());
         content.put("respondentNames", getRespondentNames(caseData));
         content.put("exuiCaseDetailsLink", "exuiUrl669718251103419");
+        content.put("migratedFromEcm", "");
         return content;
     }
 

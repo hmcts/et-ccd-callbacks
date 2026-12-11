@@ -17,11 +17,13 @@ import uk.gov.hmcts.et.common.model.ccd.types.RepresentedTypeR;
 import uk.gov.hmcts.ethos.replacement.docmosis.helpers.CaseLinksHelper;
 import uk.gov.hmcts.ethos.replacement.docmosis.helpers.Helper;
 import uk.gov.hmcts.ethos.replacement.docmosis.helpers.NotificationHelper;
+import uk.gov.hmcts.ethos.replacement.docmosis.utils.NotificationUtils;
 
 import java.util.List;
 import java.util.Map;
 
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.NO;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.MIGRATED_FROM_ECM;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.NotificationHelper.getRespondentRepresentative;
 
 @Slf4j
@@ -106,7 +108,8 @@ public class CaseLinksEmailService {
             Map<String, Object> claimantPersonalisation = Map.of(
                     CASE_NUMBER, caseData.getEthosCaseReference(),
                     CASE_LINK, "To manage your case, go to "
-                            + emailService.getCitizenCaseLink(caseId)
+                            + emailService.getCitizenCaseLink(caseId),
+                    MIGRATED_FROM_ECM, NotificationUtils.getMigratedFromEcmOrEmpty(caseData)
             );
             String emailAddress = caseData.getClaimantType().getClaimantEmailAddress();
             if (StringUtils.isNotEmpty(emailAddress)) {
@@ -131,7 +134,8 @@ public class CaseLinksEmailService {
             Map<String, Object> repPersonalisation = Map.of(
                     CASE_TITLE, claimant + " vs " + respondents,
                     CASE_NUMBER, caseData.getEthosCaseReference(),
-                    CASE_LINK, emailService.getExuiCaseLink(caseId)
+                    CASE_LINK, emailService.getExuiCaseLink(caseId),
+                    MIGRATED_FROM_ECM, NotificationUtils.getMigratedFromEcmOrEmpty(caseData)
             );
             emailService.sendEmail(repEmailTemplateId, legalRepEmail, repPersonalisation);
         }
@@ -145,7 +149,8 @@ public class CaseLinksEmailService {
         if (StringUtils.isNotEmpty(respondentEmail)) {
             Map<String, Object> respondentPersonalisation = Map.of(
                     CASE_NUMBER, caseData.getEthosCaseReference(),
-                    CASE_LINK, ""
+                    CASE_LINK, "",
+                    MIGRATED_FROM_ECM, NotificationUtils.getMigratedFromEcmOrEmpty(caseData)
             );
             emailService.sendEmail(templateId, respondentEmail, respondentPersonalisation);
         }

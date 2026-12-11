@@ -66,6 +66,7 @@ class NocNotificationHelperTest {
     private static final String TRIBUNAL_AND_OFFICE_LOCATION = "Leeds";
     private static final String NEW_ORGANISATION_NAME = "New Organisation Name";
     private static final String OLD_ORGANISATION_NAME = "Old Organisation Name";
+    private static final String FIELD_MIGRATED_FROM_ECM = "migratedFromEcm";
 
     @Mock
     private NocRespondentHelper nocRespondentHelper;
@@ -121,20 +122,23 @@ class NocNotificationHelperTest {
         Map<String, String> claimantPersonalisation =
             NocNotificationHelper.buildPersonalisationWithPartyName(caseDetails, PARTY_NAME, LINK_TO_CIT_UI);
         assertThat(claimantPersonalisation)
-                .hasSize(LoggerTestUtils.INTEGER_SIX)
+                .hasSize(LoggerTestUtils.INTEGER_SEVEN)
                 .containsEntry(FIELD_PARTY_NAME, PARTY_NAME)
                 .containsEntry(FIELD_CCD_ID, CASE_ID)
                 .containsEntry(FIELD_CLAIMANT, CLAIMANT)
                 .containsEntry(FIELD_LIST_OF_RESPONDENTS, LIST_OF_RESPONDENTS)
                 .containsEntry(FIELD_CASE_NUMBER, CASE_NUMBER)
-                .containsEntry(FIELD_LINK_TO_CIT_UI, LINK_TO_CIT_UI);
+                .containsEntry(FIELD_LINK_TO_CIT_UI, LINK_TO_CIT_UI)
+                .containsEntry(FIELD_MIGRATED_FROM_ECM, "");
     }
 
     @Test
     void testAddCommonEmailValues() {
         Map<String, String> claimantPersonalisation =
             NocNotificationHelper.addCommonEmailValues(caseData);
-        assertThat(claimantPersonalisation).hasSize(LoggerTestUtils.INTEGER_THREE);
+        assertThat(claimantPersonalisation)
+                .hasSize(LoggerTestUtils.INTEGER_FOUR)
+                .containsEntry(FIELD_MIGRATED_FROM_ECM, "");
         for (String value : claimantPersonalisation.values()) {
             assertThat(value).isNotNull();
         }
@@ -144,16 +148,40 @@ class NocNotificationHelperTest {
     void testBuildRespondentPersonalisation() {
         Map<String, String> claimantPersonalisation =
             NocNotificationHelper.buildNoCPersonalisation(caseDetails, respondentSumType.getRespondentName());
-        assertThat(claimantPersonalisation).hasSize(LoggerTestUtils.INTEGER_SIX);
+        assertThat(claimantPersonalisation)
+                .hasSize(LoggerTestUtils.INTEGER_SEVEN)
+                .containsEntry(FIELD_HEARING_DATE, HEARING_DATE);
         for (String value : claimantPersonalisation.values()) {
             assertThat(value).isNotNull();
         }
     }
 
     @Test
+    void testBuildRespondentPersonalisation_noFutureHearingDate() {
+        caseData.setHearingCollection(new ArrayList<>());
+        Map<String, String> personalisation =
+            NocNotificationHelper.buildNoCPersonalisation(caseDetails, respondentSumType.getRespondentName());
+        assertThat(personalisation)
+                .hasSize(LoggerTestUtils.INTEGER_SEVEN)
+                .containsEntry(FIELD_HEARING_DATE, NOT_SET);
+    }
+
+    @Test
+    void testBuildRespondentPersonalisation_invalidHearingDateFormat() {
+        caseData.getHearingCollection().getFirst().getValue()
+                .getHearingDateCollection().getFirst().getValue()
+                .setListedDate("2029-11-25T12:11:00");
+        Map<String, String> personalisation =
+            NocNotificationHelper.buildNoCPersonalisation(caseDetails, respondentSumType.getRespondentName());
+        assertThat(personalisation)
+                .hasSize(LoggerTestUtils.INTEGER_SEVEN)
+                .containsEntry(FIELD_HEARING_DATE, NOT_SET);
+    }
+
+    @Test
     void testBuildTribunalPersonalisation() {
         Map<String, String> claimantPersonalisation = NocNotificationHelper.buildTribunalPersonalisation(caseData);
-        assertThat(claimantPersonalisation).hasSize(LoggerTestUtils.INTEGER_FIVE)
+        assertThat(claimantPersonalisation).hasSize(LoggerTestUtils.INTEGER_SIX)
                 .containsEntry(FIELD_HEARING_DATE, HEARING_DATE);
         for (String value : claimantPersonalisation.values()) {
             assertThat(value).isNotNull();
@@ -164,7 +192,7 @@ class NocNotificationHelperTest {
     void testBuildTribunalPersonalisationWithHearingDate() {
         caseData.setHearingCollection(new ArrayList<>());
         Map<String, String> claimantPersonalisation = NocNotificationHelper.buildTribunalPersonalisation(caseData);
-        assertThat(claimantPersonalisation).hasSize(LoggerTestUtils.INTEGER_FIVE)
+        assertThat(claimantPersonalisation).hasSize(LoggerTestUtils.INTEGER_SIX)
                 .containsEntry(FIELD_HEARING_DATE, NOT_SET);
         for (String value : claimantPersonalisation.values()) {
             assertThat(value).isNotNull();

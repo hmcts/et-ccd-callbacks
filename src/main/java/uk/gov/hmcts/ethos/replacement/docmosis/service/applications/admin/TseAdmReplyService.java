@@ -28,6 +28,7 @@ import uk.gov.hmcts.ethos.replacement.docmosis.service.EmailService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.FeatureToggleService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.TornadoService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.applications.TseService;
+import uk.gov.hmcts.ethos.replacement.docmosis.utils.NotificationUtils;
 import uk.gov.hmcts.ethos.replacement.docmosis.utils.TSEAdminEmailRecipientsData;
 import uk.gov.service.notify.NotificationClientException;
 
@@ -58,6 +59,7 @@ import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_NUMBER;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_CITIZEN_HUB;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_EXUI;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.MIGRATED_FROM_ECM;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Constants.TSE_ADMIN_CORRESPONDENCE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.DocumentHelper.setDocumentNumbers;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Helper.isClaimantRepresentedByMyHmctsOrganisation;
@@ -253,6 +255,7 @@ public class TseAdmReplyService {
         for (final TSEAdminEmailRecipientsData emailRecipient : emailsToSend) {
             personalisationHashMap = buildPersonalisation(caseNumber, caseId,
                     emailRecipient.getCustomisedText(), uploadedDocContent);
+            personalisationHashMap.put(MIGRATED_FROM_ECM, NotificationUtils.getMigratedFromEcmOrEmpty(caseData));
             if (isClaimantRepresentedByMyHmctsOrganisation(caseData)) {
                 personalisationHashMap.put(LINK_TO_CITIZEN_HUB, emailService.getExuiCaseLink(caseId));
             }
@@ -295,7 +298,7 @@ public class TseAdmReplyService {
         Map<String, Object> personalisationHashMap;
         personalisationHashMap = buildPersonalisation(caseData.getEthosCaseReference(),
                 caseDetails.getCaseId(), customisedText, getUploadedDocumentContent(caseData, userToken));
-
+        personalisationHashMap.put(MIGRATED_FROM_ECM, NotificationUtils.getMigratedFromEcmOrEmpty(caseData));
         String caseId = caseDetails.getCaseId();
         List<CaseUserAssignment> caseUserAssignments = caseAccessService.getCaseUserAssignmentsById(caseId);
         emailNotificationService.getRespondentsAndRepsEmailAddresses(caseData, caseUserAssignments)

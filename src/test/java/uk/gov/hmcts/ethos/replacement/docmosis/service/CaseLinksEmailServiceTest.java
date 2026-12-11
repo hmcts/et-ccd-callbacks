@@ -1,5 +1,6 @@
 package uk.gov.hmcts.ethos.replacement.docmosis.service;
 
+import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -26,13 +27,25 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.ENGLANDWALES_CASE_TYPE_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CCD_ID;
 
 @ExtendWith(SpringExtension.class)
 class CaseLinksEmailServiceTest {
     private static final String RESPONDENT_NAME = "Respondent";
     private static final String REP_EMAIL = "rep1@test.com";
+    private static final String CLAIMANT_UNREPRESENTED_EMAIL = "claimant@unrepresented.com";
     private static final String LEGAL_REP = "legalRep";
     private static final String AUTH_TOKEN = "Bearer eyJhbGJbpjciOiJIUzI1NiJ9";
+
+    private static final String CASE_LINKED_TEMPLATE_ID_FIELD_NAME = "caseLinkedTemplateId";
+    private static final String CASE_LINKED_TEMPLATE_ID_VALUE = "1";
+    private static final String CASE_UNLINKED_TEMPLATE_ID_FIELD_NAME = "caseUnlinkedTemplateId";
+    private static final String CASE_UNLINKED_TEMPLATE_ID_VALUE = "2";
+    private static final String CASE_LINKED_LEGAL_REP_TEMPLATE_ID_FIELD_NAME = "caseLinkedLegalRepTemplateId";
+    private static final String CASE_LINKED_LEGAL_REP_TEMPLATE_ID_VALUE = "3";
+    private static final String CASE_UNLINKED_LEGAL_REP_TEMPLATE_ID_FIELD_NAME = "caseUnlinkedLegalRepTemplateId";
+    private static final String CASE_UNLINKED_LEGAL_REP_TEMPLATE_ID_VALUE = "4";
 
     private CaseLinksEmailService caseLinksEmailService;
     @MockitoBean
@@ -50,21 +63,29 @@ class CaseLinksEmailServiceTest {
         caseLinksEmailService = new CaseLinksEmailService(
                 caseRetrievalForCaseWorkerService,
                 emailService);
-        ReflectionTestUtils.setField(caseLinksEmailService, "caseLinkedTemplateId", "1");
-        ReflectionTestUtils.setField(caseLinksEmailService, "caseUnlinkedTemplateId", "2");
-        ReflectionTestUtils.setField(caseLinksEmailService, "caseLinkedLegalRepTemplateId", "3");
-        ReflectionTestUtils.setField(caseLinksEmailService, "caseUnlinkedLegalRepTemplateId", "4");
+        ReflectionTestUtils.setField(caseLinksEmailService, CASE_LINKED_TEMPLATE_ID_FIELD_NAME,
+                CASE_LINKED_TEMPLATE_ID_VALUE);
+        ReflectionTestUtils.setField(caseLinksEmailService, CASE_UNLINKED_TEMPLATE_ID_FIELD_NAME,
+                CASE_UNLINKED_TEMPLATE_ID_VALUE);
+        ReflectionTestUtils.setField(caseLinksEmailService, CASE_LINKED_LEGAL_REP_TEMPLATE_ID_FIELD_NAME,
+                CASE_LINKED_LEGAL_REP_TEMPLATE_ID_VALUE);
+        ReflectionTestUtils.setField(caseLinksEmailService, CASE_UNLINKED_LEGAL_REP_TEMPLATE_ID_FIELD_NAME,
+                CASE_UNLINKED_LEGAL_REP_TEMPLATE_ID_VALUE);
         when(emailService.getCitizenCaseLink("1234")).thenReturn("citizenUrl/1234");
         when(emailService.getExuiCaseLink("1234")).thenReturn("manageCase/1234");
 
         claimantPersonalisation = Map.of(
                 "caseNumber", "12345/6789",
-                "linkToManageCase", "To manage your case, go to citizenUrl/1234");
+                "linkToManageCase", "To manage your case, go to citizenUrl/1234",
+                CASE_ID, "1234",
+                CCD_ID, "1234");
 
         repPersonalisation = Map.of(
                 "caseTitle", "Claimant LastName vs Respondent, Respondent Unrepresented, Respondent Represented",
                 "caseNumber", "12345/6789",
-                "linkToManageCase", "manageCase/1234");
+                "linkToManageCase", "manageCase/1234",
+                CASE_ID, "1234",
+                CCD_ID, "1234");
 
         RespondentSumType respondentSumType = new RespondentSumType();
         respondentSumType.setRespondentName(RESPONDENT_NAME);
@@ -75,7 +96,7 @@ class CaseLinksEmailServiceTest {
 
         caseDetails = CaseDataBuilder.builder()
                 .withEthosCaseReference("12345/6789")
-                .withClaimantType("claimant@unrepresented.com")
+                .withClaimantType(CLAIMANT_UNREPRESENTED_EMAIL)
                 .withClaimantRepresentedQuestion("No")
                 .withRepresentativeClaimantType("Claimant Rep", "claimant@represented.com")
                 .withClaimantIndType("Claimant", "LastName", "Mr", "Mr")
@@ -89,7 +110,7 @@ class CaseLinksEmailServiceTest {
                         "Manchester", "M11 4ED", "United Kingdom",
                         null)
                 .withRespondentRepresentative("Respondent Represented", LEGAL_REP, REP_EMAIL)
-                .withHearing("1", "test", "Judy", "Venue", List.of("Telephone", "Video"),
+                .withHearing(CASE_LINKED_TEMPLATE_ID_VALUE, "test", "Judy", "Venue", List.of("Telephone", "Video"),
                         "length num", "type", "Yes")
                 .withHearingSession(
                         0, "2029-11-25T12:11:00.000",
@@ -112,34 +133,32 @@ class CaseLinksEmailServiceTest {
         caseLinksEmailService.sendMailWhenCaseLinkForHearing(ccdRequest,
                 AUTH_TOKEN,
                 true);
-
         verify(emailService, times(2)).sendEmail(any(), any(), any());
-        verify(emailService).sendEmail("1", "claimant@unrepresented.com", claimantPersonalisation);
-        verify(emailService).sendEmail("3", REP_EMAIL, repPersonalisation);
+        verify(emailService).sendEmail(CASE_LINKED_TEMPLATE_ID_VALUE, CLAIMANT_UNREPRESENTED_EMAIL,
+                claimantPersonalisation);
+        verify(emailService).sendEmail(CASE_LINKED_LEGAL_REP_TEMPLATE_ID_VALUE, REP_EMAIL, repPersonalisation);
     }
 
     @Test
     void shouldNotSendCaseLinkingEmailWhenNoRespondentEmail() {
-        ccdRequest.getCaseDetails().getCaseData().getRespondentCollection().get(0).getValue().setRespondentEmail("");
-        caseLinksEmailService.sendMailWhenCaseLinkForHearing(ccdRequest,
-                AUTH_TOKEN,
-                true);
-
+        ccdRequest.getCaseDetails().getCaseData().getRespondentCollection().getFirst().getValue()
+                .setRespondentEmail(StringUtils.EMPTY);
+        caseLinksEmailService.sendMailWhenCaseLinkForHearing(ccdRequest, AUTH_TOKEN, true);
         verify(emailService, times(2)).sendEmail(any(), any(), any());
-        verify(emailService).sendEmail("1", "claimant@unrepresented.com", claimantPersonalisation);
-        verify(emailService).sendEmail("3", "rep1@test.com", repPersonalisation);
+        verify(emailService).sendEmail(CASE_LINKED_TEMPLATE_ID_VALUE, CLAIMANT_UNREPRESENTED_EMAIL,
+                claimantPersonalisation);
+        verify(emailService).sendEmail(CASE_LINKED_LEGAL_REP_TEMPLATE_ID_VALUE, REP_EMAIL, repPersonalisation);
     }
 
     @Test
     void shouldNotSendCaseLinkingEmailWhenRespondentEmailNull() {
-        ccdRequest.getCaseDetails().getCaseData().getRespondentCollection().get(0).getValue().setRespondentEmail(null);
-        caseLinksEmailService.sendMailWhenCaseLinkForHearing(ccdRequest,
-                AUTH_TOKEN,
-                true);
-
+        ccdRequest.getCaseDetails().getCaseData().getRespondentCollection().getFirst().getValue()
+                .setRespondentEmail(null);
+        caseLinksEmailService.sendMailWhenCaseLinkForHearing(ccdRequest, AUTH_TOKEN, true);
         verify(emailService, times(2)).sendEmail(any(), any(), any());
-        verify(emailService).sendEmail("1", "claimant@unrepresented.com", claimantPersonalisation);
-        verify(emailService).sendEmail("3", "rep1@test.com", repPersonalisation);
+        verify(emailService).sendEmail(CASE_LINKED_TEMPLATE_ID_VALUE, CLAIMANT_UNREPRESENTED_EMAIL,
+                claimantPersonalisation);
+        verify(emailService).sendEmail(CASE_LINKED_LEGAL_REP_TEMPLATE_ID_VALUE, REP_EMAIL, repPersonalisation);
     }
 
     @Test
@@ -169,8 +188,9 @@ class CaseLinksEmailServiceTest {
                 true);
 
         verify(emailService, times(2)).sendEmail(any(), any(), any());
-        verify(emailService).sendEmail("1", "claimant@unrepresented.com", claimantPersonalisation);
-        verify(emailService).sendEmail("3", REP_EMAIL, repPersonalisation);
+        verify(emailService).sendEmail(CASE_LINKED_TEMPLATE_ID_VALUE, CLAIMANT_UNREPRESENTED_EMAIL,
+                claimantPersonalisation);
+        verify(emailService).sendEmail(CASE_LINKED_LEGAL_REP_TEMPLATE_ID_VALUE, REP_EMAIL, repPersonalisation);
     }
 
     @Test
@@ -187,8 +207,9 @@ class CaseLinksEmailServiceTest {
                 false);
 
         verify(emailService, times(2)).sendEmail(any(), any(), any());
-        verify(emailService).sendEmail("2", "claimant@unrepresented.com", claimantPersonalisation);
-        verify(emailService).sendEmail("4", REP_EMAIL, repPersonalisation);
+        verify(emailService).sendEmail(CASE_UNLINKED_TEMPLATE_ID_VALUE, CLAIMANT_UNREPRESENTED_EMAIL,
+                claimantPersonalisation);
+        verify(emailService).sendEmail(CASE_UNLINKED_LEGAL_REP_TEMPLATE_ID_VALUE, REP_EMAIL, repPersonalisation);
     }
 
     @Test
@@ -204,8 +225,9 @@ class CaseLinksEmailServiceTest {
                 false);
 
         verify(emailService, times(2)).sendEmail(any(), any(), any());
-        verify(emailService).sendEmail("2", "claimant@unrepresented.com", claimantPersonalisation);
-        verify(emailService).sendEmail("4", REP_EMAIL, repPersonalisation);
+        verify(emailService).sendEmail(CASE_UNLINKED_TEMPLATE_ID_VALUE, CLAIMANT_UNREPRESENTED_EMAIL,
+                claimantPersonalisation);
+        verify(emailService).sendEmail(CASE_UNLINKED_LEGAL_REP_TEMPLATE_ID_VALUE, REP_EMAIL, repPersonalisation);
     }
 
     @Test
@@ -221,8 +243,9 @@ class CaseLinksEmailServiceTest {
                 false);
 
         verify(emailService, times(2)).sendEmail(any(), any(), any());
-        verify(emailService).sendEmail("2", "claimant@unrepresented.com", claimantPersonalisation);
-        verify(emailService).sendEmail("4", REP_EMAIL, repPersonalisation);
+        verify(emailService).sendEmail(CASE_UNLINKED_TEMPLATE_ID_VALUE, CLAIMANT_UNREPRESENTED_EMAIL,
+                claimantPersonalisation);
+        verify(emailService).sendEmail(CASE_UNLINKED_LEGAL_REP_TEMPLATE_ID_VALUE, REP_EMAIL, repPersonalisation);
     }
 
     @Test
@@ -243,9 +266,9 @@ class CaseLinksEmailServiceTest {
     private CaseLink getCaseLink(String linkReasonCode) {
         LinkReason linkReason = new LinkReason();
         linkReason.setReason(linkReasonCode);
-        ListTypeItem<LinkReason> linkReasons = ListTypeItem.from(linkReason, "1");
+        ListTypeItem<LinkReason> linkReasons = ListTypeItem.from(linkReason, CASE_LINKED_TEMPLATE_ID_VALUE);
 
-        return CaseLink.builder().caseReference("1").caseType(ENGLANDWALES_CASE_TYPE_ID)
+        return CaseLink.builder().caseReference(CASE_LINKED_TEMPLATE_ID_VALUE).caseType(ENGLANDWALES_CASE_TYPE_ID)
                 .reasonForLink(linkReasons).build();
     }
 

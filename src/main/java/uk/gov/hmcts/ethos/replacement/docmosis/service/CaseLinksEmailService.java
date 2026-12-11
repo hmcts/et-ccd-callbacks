@@ -22,6 +22,8 @@ import java.util.List;
 import java.util.Map;
 
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.NO;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CCD_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.NotificationHelper.getRespondentRepresentative;
 
 @Slf4j
@@ -106,7 +108,9 @@ public class CaseLinksEmailService {
             Map<String, Object> claimantPersonalisation = Map.of(
                     CASE_NUMBER, caseData.getEthosCaseReference(),
                     CASE_LINK, "To manage your case, go to "
-                            + emailService.getCitizenCaseLink(caseId)
+                            + emailService.getCitizenCaseLink(caseId),
+                    CCD_ID, caseId,
+                    CASE_ID, caseId
             );
             String emailAddress = caseData.getClaimantType().getClaimantEmailAddress();
             if (StringUtils.isNotEmpty(emailAddress)) {
@@ -131,7 +135,9 @@ public class CaseLinksEmailService {
             Map<String, Object> repPersonalisation = Map.of(
                     CASE_TITLE, claimant + " vs " + respondents,
                     CASE_NUMBER, caseData.getEthosCaseReference(),
-                    CASE_LINK, emailService.getExuiCaseLink(caseId)
+                    CASE_LINK, emailService.getExuiCaseLink(caseId),
+                    CCD_ID, caseId,
+                    CASE_ID, caseId
             );
             emailService.sendEmail(repEmailTemplateId, legalRepEmail, repPersonalisation);
         }

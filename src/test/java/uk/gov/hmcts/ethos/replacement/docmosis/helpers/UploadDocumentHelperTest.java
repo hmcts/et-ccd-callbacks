@@ -1,5 +1,6 @@
 package uk.gov.hmcts.ethos.replacement.docmosis.helpers;
 
+import org.apache.tika.utils.StringUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -50,25 +51,35 @@ import static uk.gov.hmcts.ecm.common.model.helper.DocumentConstants.STARTING_A_
 import static uk.gov.hmcts.ecm.common.model.helper.DocumentConstants.TRIBUNAL_CASE_FILE;
 import static uk.gov.hmcts.ecm.common.model.helper.DocumentConstants.TRIBUNAL_CORRESPONDENCE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.InitialConsiderationConstants.RULE_29_NOTICE;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_NUMBER;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CCD_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.INITIAL_TITLE;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LAST_NAME;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_CITIZEN_HUB;
 
 public class UploadDocumentHelperTest {
     CCDRequest ccdRequest;
     CaseDetails caseDetails;
     CaseData caseData;
 
+    private static final String INITIAL_TITLE_F = "F";
+    private static final String CITIZEN_HUB_LINK = "link";
+    private static final String ETHOS_CASE_REFERENCE = "6000001/2026";
+    private static final String CLAIMANT_FIRST_NAMES = "First";
+    private static final String CLAIMANT_LAST_NAME = "Last";
+    private static final String SUBMISSION_REFERENCE = "1234567890123456";
+
     @BeforeEach
     void setUp() {
         caseData = CaseDataBuilder.builder()
-                .withClaimantIndType("First", "Last")
-                .withEthosCaseReference("1234")
+                .withClaimantIndType(CLAIMANT_FIRST_NAMES, CLAIMANT_LAST_NAME)
+                .withEthosCaseReference(ETHOS_CASE_REFERENCE)
                 .build();
-
-        caseData.setClaimant("First Last");
-
+        caseData.setClaimant(CLAIMANT_FIRST_NAMES + StringUtils.SPACE + CLAIMANT_LAST_NAME);
         ccdRequest = CCDRequestBuilder.builder()
                 .withState(ACCEPTED_STATE)
-                .withCaseId("1234")
+                .withCaseId(SUBMISSION_REFERENCE)
                 .withCaseData(caseData)
                 .build();
 
@@ -110,12 +121,12 @@ public class UploadDocumentHelperTest {
 
     @Test
     void buildPersonalisationForCaseRejection_givenNoClaimantTitle_returnsWithInitialAndLastName() {
-        Map<String, String> expected = buildPersonalisation("F");
+        Map<String, String> expected = buildPersonalisation(INITIAL_TITLE_F);
         Map<String, String> actual = UploadDocumentHelper.buildPersonalisationForCaseRejection(
                 caseDetails.getCaseData(),
-                "link"
+                CITIZEN_HUB_LINK,
+                caseDetails.getCaseId()
         );
-
         assertThat(actual, is(expected));
     }
 
@@ -125,7 +136,8 @@ public class UploadDocumentHelperTest {
         Map<String, String> expected = buildPersonalisation("Mr");
         Map<String, String> actual = UploadDocumentHelper.buildPersonalisationForCaseRejection(
                 caseDetails.getCaseData(),
-                "link"
+                CITIZEN_HUB_LINK,
+                caseDetails.getCaseId()
         );
 
         assertThat(actual, is(expected));
@@ -137,7 +149,8 @@ public class UploadDocumentHelperTest {
         Map<String, String> expected = buildPersonalisation("Professor");
         Map<String, String> actual = UploadDocumentHelper.buildPersonalisationForCaseRejection(
                 caseDetails.getCaseData(),
-                "link"
+                CITIZEN_HUB_LINK,
+                caseDetails.getCaseId()
         );
 
         assertThat(actual, is(expected));
@@ -151,7 +164,7 @@ public class UploadDocumentHelperTest {
                 .build();
         UploadDocumentHelper.convertLegacyDocsToNewDocNaming(caseData);
         assertNotNull(caseData.getDocumentCollection());
-        assertEquals(topLevel, caseData.getDocumentCollection().get(0).getValue().getTopLevelDocuments());
+        assertEquals(topLevel, caseData.getDocumentCollection().getFirst().getValue().getTopLevelDocuments());
     }
 
     private static Stream<Arguments> convertLegacyDocsToNewDocNaming() {
@@ -179,8 +192,8 @@ public class UploadDocumentHelperTest {
         UploadDocumentHelper.convertLegacyDocsToNewDocNaming(caseData);
         UploadDocumentHelper.setDocumentTypeForDocumentCollection(caseData);
         assertNotNull(caseData.getDocumentCollection());
-        assertEquals(documentType, caseData.getDocumentCollection().get(0).getValue().getDocumentType());
-        assertEquals("1", caseData.getDocumentCollection().get(0).getValue().getDocNumber());
+        assertEquals(documentType, caseData.getDocumentCollection().getFirst().getValue().getDocumentType());
+        assertEquals("1", caseData.getDocumentCollection().getFirst().getValue().getDocNumber());
     }
 
     private static Stream<Arguments> setDocumentTypeForDocumentCollection() {
@@ -217,10 +230,12 @@ public class UploadDocumentHelperTest {
 
     private Map<String, String> buildPersonalisation(String initialTitle) {
         Map<String, String> personalisation = new ConcurrentHashMap<>();
-        personalisation.put(CASE_NUMBER, "1234");
-        personalisation.put("initialTitle", initialTitle);
-        personalisation.put("lastName", "Last");
-        personalisation.put("linkToCitizenHub", "link");
+        personalisation.put(CASE_NUMBER, ETHOS_CASE_REFERENCE);
+        personalisation.put(INITIAL_TITLE, initialTitle);
+        personalisation.put(LAST_NAME, CLAIMANT_LAST_NAME);
+        personalisation.put(LINK_TO_CITIZEN_HUB, CITIZEN_HUB_LINK);
+        personalisation.put(CCD_ID, SUBMISSION_REFERENCE);
+        personalisation.put(CASE_ID, SUBMISSION_REFERENCE);
         return personalisation;
     }
 

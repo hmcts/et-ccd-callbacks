@@ -91,7 +91,8 @@ public class UploadDocumentController {
         if (UploadDocumentHelper.shouldSendRejectionEmail(caseDetails)) {
             String citizenCaseLink = emailService.getCitizenCaseLink(caseDetails.getCaseId());
             emailService.sendEmail(templateId, caseData.getClaimantType().getClaimantEmailAddress(),
-                UploadDocumentHelper.buildPersonalisationForCaseRejection(caseData, citizenCaseLink));
+                UploadDocumentHelper.buildPersonalisationForCaseRejection(caseData, citizenCaseLink,
+                        caseDetails.getCaseId()));
             caseData.setCaseRejectedEmailSent(YES);
         }
 

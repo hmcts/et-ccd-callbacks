@@ -58,6 +58,7 @@ import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.core.Is.is;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
@@ -476,7 +477,7 @@ class TseClaimantRepReplyServiceTest {
         GenericTseApplicationTypeItem genericTseApplicationTypeItem = getGenericTseApplicationTypeItem(NO);
         caseData.setGenericTseApplicationCollection(List.of(genericTseApplicationTypeItem));
 
-        tseClaimantRepReplyService.claimantReplyToTse(caseDetails, caseData);
+        assertDoesNotThrow(() -> tseClaimantRepReplyService.claimantReplyToTse(caseDetails, caseData));
     }
 
     @Test

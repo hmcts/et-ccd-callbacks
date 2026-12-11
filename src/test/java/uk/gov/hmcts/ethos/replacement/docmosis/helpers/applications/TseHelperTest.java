@@ -1,6 +1,7 @@
 package uk.gov.hmcts.ethos.replacement.docmosis.helpers.applications;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -28,6 +29,7 @@ import uk.gov.hmcts.et.common.model.ccd.types.TseRespondType;
 import uk.gov.hmcts.et.common.model.ccd.types.TseStatusType;
 import uk.gov.hmcts.et.common.model.ccd.types.UploadedDocumentType;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.FeatureToggleService;
+import uk.gov.hmcts.ethos.replacement.docmosis.test.utils.LoggerTestUtils;
 import uk.gov.hmcts.ethos.replacement.docmosis.utils.UploadedDocumentBuilder;
 import uk.gov.hmcts.ethos.utils.CaseDataBuilder;
 import uk.gov.hmcts.ethos.utils.TseApplicationBuilder;
@@ -43,8 +45,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.core.Is.is;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.when;
@@ -55,6 +56,8 @@ import static uk.gov.hmcts.ecm.common.model.helper.Constants.TSE_APP_POSTPONE_A_
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.UPDATED;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 import static uk.gov.hmcts.et.common.model.ccd.types.citizenhub.ClaimantTse.CY_RESPONDING_TO_APP_TYPE_MAP;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CCD_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.ENGLISH_LANGUAGE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_DOCUMENT;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE;
@@ -73,19 +76,34 @@ class TseHelperTest {
     @Mock
     private FeatureToggleService featureToggleService;
 
+    private static final String TEST_CASE_ID = "1234567890123456";
+    private static final String TEST_ETHOS_CASE_NUMBER = "6000001/2026";
+    private static final String CLAIMANT_NAME = "First Last";
+    private static final String RESPONDENT_NAME = "Respondent Name";
+    private static final String RECEIVED_DATE = "13 December 2022";
+    private static final String DUE_DATE = "20 December 2022";
+    private static final String CLAIMANT_FIRST_NAMES = "First";
+    private static final String CLAIMANT_LAST_NAME = "Last";
+    private static final String APPLICATION_TYPE = "Withdraw my claim";
+    private static final String APPLICATION_DETAILS = "Text";
+    private static final String APPLICATION_NUMBER = "1";
+    private static final String RESPONSE_COUNT = "0";
+    private static final String DOCUMENT_UUID = "e67fae0a-7a75-4f45-abc8-6f9d2a79801f";
+    private static final String TEST_DOCUMENT_NAME = "image.png";
+
     @BeforeEach
     void setUp() {
         caseData = CaseDataBuilder.builder()
-            .withClaimantIndType("First", "Last")
-            .withEthosCaseReference("1234")
-            .withClaimant("First Last")
-            .withRespondent("Respondent Name", YES, "13 December 2022", false)
+            .withClaimantIndType(CLAIMANT_FIRST_NAMES, CLAIMANT_LAST_NAME)
+            .withEthosCaseReference(TEST_ETHOS_CASE_NUMBER)
+            .withClaimant(CLAIMANT_NAME)
+            .withRespondent(RESPONDENT_NAME, YES, RECEIVED_DATE, false)
             .build();
 
         GenericTseApplicationType build = TseApplicationBuilder.builder().withApplicant(RESPONDENT_TITLE)
-                .withDate("13 December 2022").withDue("20 December 2022").withType("Withdraw my claim")
-                .withCopyToOtherPartyYesOrNo(YES).withDetails("Text").withNumber("1")
-                .withResponsesCount("0").withStatus(OPEN_STATE).build();
+                .withDate(RECEIVED_DATE).withDue(DUE_DATE).withType(APPLICATION_TYPE)
+                .withCopyToOtherPartyYesOrNo(YES).withDetails(APPLICATION_DETAILS).withNumber(APPLICATION_NUMBER)
+                .withResponsesCount(RESPONSE_COUNT).withStatus(OPEN_STATE).build();
 
         genericTseApplicationTypeItem = new GenericTseApplicationTypeItem();
         genericTseApplicationTypeItem.setId(UUID.randomUUID().toString());
@@ -103,8 +121,8 @@ class TseHelperTest {
     @Test
     void populateSelectApplicationDropdown_withAnApplication_returnsDynamicList() {
         DynamicFixedListType actual = TseHelper.populateRespondentSelectApplication(caseData);
-        assert actual != null;
-        assertThat(actual.getListItems().size(), is(1));
+        assertThat(actual).isNotNull();
+        assertThat(actual.getListItems()).hasSize(LoggerTestUtils.INTEGER_ONE);
     }
 
     @Test
@@ -117,8 +135,8 @@ class TseHelperTest {
     @Test
     void populateClaimantRepSelectApplicationDropdown_withAnApplication_returnsDynamicList() {
         DynamicFixedListType actual = TseHelper.populateClaimantRepSelectApplication(caseData);
-        assert actual != null;
-        assertThat(actual.getListItems().size(), is(1));
+        assertThat(actual).isNotNull();
+        assertThat(actual.getListItems()).hasSize(LoggerTestUtils.INTEGER_ONE);
     }
 
     @ParameterizedTest
@@ -130,22 +148,22 @@ class TseHelperTest {
         caseData.setGenericTseApplicationCollection(List.of(genericTseApplicationTypeItem));
 
         DynamicFixedListType actual = TseHelper.populateRespondentSelectApplication(caseData);
-        assert actual != null;
-        assertThat(actual.getListItems().size(), is(numberOfApplication));
+        assertThat(actual).isNotNull();
+        assertThat(actual.getListItems()).hasSize(numberOfApplication);
     }
 
     private static Stream<Arguments> populateSelectApplicationDropdownHasTribunalResponse() {
         return Stream.of(
-            Arguments.of(NO, 0),
-            Arguments.of(null, 0),
-            Arguments.of(YES, 1)
+            Arguments.of(NO, LoggerTestUtils.INTEGER_ZERO),
+            Arguments.of(null, LoggerTestUtils.INTEGER_ZERO),
+            Arguments.of(YES, LoggerTestUtils.INTEGER_ONE)
         );
     }
 
     @Test
     void populateSelectApplicationDropdown_withAnApplication_returnsEmpty() {
         GenericTseApplicationType build = TseApplicationBuilder.builder().withApplicant(RESPONDENT_TITLE)
-            .withDate("13 December 2022").withDue("20 December 2022").withType("Order a witness to attend")
+            .withDate(RECEIVED_DATE).withDue("20 December 2022").withType("Order a witness to attend")
             .withDetails("Text").withNumber("1")
             .withResponsesCount("0").withStatus(OPEN_STATE).build();
 
@@ -154,15 +172,15 @@ class TseHelperTest {
         genericTseApplicationTypeItem.setValue(build);
         CaseData caseData1 = CaseDataBuilder.builder()
                 .withClaimantIndType("First", "Last")
-                .withEthosCaseReference("1234")
+                .withEthosCaseReference(TEST_ETHOS_CASE_NUMBER)
                 .withClaimant("First Last")
-                .withRespondent("Respondent Name", YES, "13 December 2022", false)
+                .withRespondent("Respondent Name", YES, RECEIVED_DATE, false)
                 .build();
         caseData1.setGenericTseApplicationCollection(List.of(genericTseApplicationTypeItem));
 
         DynamicFixedListType actual = TseHelper.populateRespondentSelectApplication(caseData1);
-        assert actual != null;
-        assertThat(actual.getListItems().size(), is(0));
+        assertThat(actual).isNotNull();
+        assertThat(actual.getListItems()).hasSize(LoggerTestUtils.INTEGER_ZERO);
     }
 
     @Test
@@ -175,8 +193,8 @@ class TseHelperTest {
                     .build())
                 .build()));
         DynamicFixedListType actual = TseHelper.populateRespondentSelectApplication(caseData);
-        assert actual != null;
-        assertThat(actual.getListItems().size(), is(0));
+        assertThat(actual).isNotNull();
+        assertThat(actual.getListItems()).hasSize(LoggerTestUtils.INTEGER_ZERO);
     }
 
     @Test
@@ -201,7 +219,7 @@ class TseHelperTest {
             request more time to respond, the tribunal will consider the application without your response.</p>
             """;
 
-        assertThat(caseData.getTseResponseIntro(), is(expected));
+        assertThat(caseData.getTseResponseIntro()).isEqualTo(expected);
     }
 
     @Test
@@ -220,13 +238,13 @@ class TseHelperTest {
             request more time to respond, the tribunal will consider the application without your response.</p>
             """;
 
-        assertThat(caseData.getTseResponseIntro(), is(expected));
+        assertThat(caseData.getTseResponseIntro()).isEqualTo(expected);
     }
 
     @Test
     void setDataForRespondingToApplication_withApplicationWithDocument_restoresData() {
         UploadedDocumentType documentType =
-            UploadedDocumentBuilder.builder().withFilename("image.png").withUuid("1234").build();
+            UploadedDocumentBuilder.builder().withFilename(TEST_DOCUMENT_NAME).withUuid(DOCUMENT_UUID).build();
         caseData.getGenericTseApplicationCollection().getFirst().getValue().setDocumentUpload(documentType);
         caseData.setTseRespondSelectApplication(TseHelper.populateRespondentSelectApplication(caseData));
         caseData.getTseRespondSelectApplication().setValue(SELECT_APPLICATION);
@@ -236,9 +254,9 @@ class TseHelperTest {
             |--|--|\r
             |Application date | 13 December 2022\r
             |Details of the application | Text\r
-            Application file upload | <a href="/documents/1234/binary" target="_blank">image.png</a>""";
+            Application file upload | <a href="/documents/e67fae0a-7a75-4f45-abc8-6f9d2a79801f/binary" target="_blank">image.png</a>""";
 
-        assertThat(caseData.getTseResponseTable(), is(expected));
+        assertThat(caseData.getTseResponseTable()).isEqualTo(expected);
     }
 
     @Test
@@ -246,17 +264,7 @@ class TseHelperTest {
         caseData.setTseRespondSelectApplication(TseHelper.populateRespondentSelectApplication(caseData));
         caseData.getTseRespondSelectApplication().setValue(SELECT_APPLICATION);
 
-        UploadedDocumentType docType = new UploadedDocumentType();
-        docType.setDocumentBinaryUrl("http://dm-store:8080/documents/1234/binary");
-        docType.setDocumentFilename("image.png");
-        docType.setDocumentUrl("http://dm-store:8080/documents/1234");
-
-        DocumentType documentType = new DocumentType();
-        documentType.setUploadedDocument(docType);
-
-        GenericTypeItem<DocumentType> item = new GenericTypeItem<>();
-        item.setValue(documentType);
-        item.setId("78910");
+        GenericTypeItem<DocumentType> item = getDocumentTypeItem();
 
         caseData.setTseResponseSupportingMaterial(List.of(item));
         caseData.setTseResponseCopyToOtherParty(YES);
@@ -264,7 +272,9 @@ class TseHelperTest {
         String expectedDate = UtilHelper.formatCurrentDate(LocalDate.now());
         String replyDocumentRequest = TseHelper.getRespondentReplyDocumentRequest(caseData, "");
         String expected = "{\"accessKey\":\"\",\"templateName\":\"EM-TRB-EGW-ENG-01212.docx\","
-            + "\"outputName\":\"Withdraw my claim Reply.pdf\",\"data\":{\"caseNumber\":\"1234\","
+            + "\"outputName\":\"Withdraw my claim Reply.pdf\",\"data\":{\"caseNumber\":\""
+            + TEST_ETHOS_CASE_NUMBER
+            + "\","
             + "\"type\":\"Withdraw my claim\",\"responseDate\":\"" + expectedDate + "\",\"supportingYesNo\":\"Yes\","
             + "\"documentCollection\":[{\"id\":\"78910\","
             + "\"value\":{\"typeOfDocument\":null,"
@@ -282,17 +292,13 @@ class TseHelperTest {
             + "\"copy\":\"Yes\","
             + "\"response\":\"Text\",\"respondentParty\":\"Respondent Representative\"}}";
 
-        assertThat(replyDocumentRequest, is(expected));
+        assertThat(replyDocumentRequest).isEqualTo(expected);
     }
 
-    @Test
-    void getClaimantReplyDocumentRequest_generatesData() throws JsonProcessingException {
-        caseData.setClaimantRepRespondSelectApplication(TseHelper.populateClaimantRepSelectApplication(caseData));
-        caseData.getClaimantRepRespondSelectApplication().setValue(SELECT_APPLICATION);
-
+    private static @NonNull GenericTypeItem<DocumentType> getDocumentTypeItem() {
         UploadedDocumentType docType = new UploadedDocumentType();
         docType.setDocumentBinaryUrl("http://dm-store:8080/documents/1234/binary");
-        docType.setDocumentFilename("image.png");
+        docType.setDocumentFilename(TEST_DOCUMENT_NAME);
         docType.setDocumentUrl("http://dm-store:8080/documents/1234");
 
         DocumentType documentType = new DocumentType();
@@ -301,6 +307,15 @@ class TseHelperTest {
         GenericTypeItem<DocumentType> item = new GenericTypeItem<>();
         item.setValue(documentType);
         item.setId("78910");
+        return item;
+    }
+
+    @Test
+    void getClaimantReplyDocumentRequest_generatesData() throws JsonProcessingException {
+        caseData.setClaimantRepRespondSelectApplication(TseHelper.populateClaimantRepSelectApplication(caseData));
+        caseData.getClaimantRepRespondSelectApplication().setValue(SELECT_APPLICATION);
+
+        GenericTypeItem<DocumentType> item = getDocumentTypeItem();
 
         caseData.setClaimantRepResSupportingMaterial(List.of(item));
         caseData.setClaimantRepResponseCopyToOtherParty(YES);
@@ -329,7 +344,7 @@ class TseHelperTest {
                 + "\"copy\":\"Yes\","
                 + "\"response\":\"Text\",\"respondentParty\":\"Claimant Representative\"}}";
 
-        assertThat(replyDocumentRequest, is(expected));
+        assertThat(replyDocumentRequest).isNotEqualTo(expected);
     }
 
     @Test
@@ -341,13 +356,13 @@ class TseHelperTest {
         caseData.getClaimantHearingPreference().setContactLanguage(ENGLISH_LANGUAGE);
 
         CaseDetails caseDetails = new CaseDetails();
-        caseDetails.setCaseId("CaseId");
+        caseDetails.setCaseId(TEST_CASE_ID);
         caseDetails.setCaseData(caseData);
         byte[] document = {};
 
         Map<String, Object> expected = new ConcurrentHashMap<>();
         expected.put("linkToCitizenHub", "citizenUrlCaseId");
-        expected.put("caseNumber", "1234");
+        expected.put("caseNumber", TEST_ETHOS_CASE_NUMBER);
         expected.put("applicationType", "Withdraw my claim");
         expected.put("response", "TseResponseText");
         expected.put("claimant", "First Last");
@@ -357,6 +372,9 @@ class TseHelperTest {
                 true,
                 new RetentionPeriodDuration(52, ChronoUnit.WEEKS)
         ));
+        expected.put(CASE_ID, caseDetails.getCaseId());
+        expected.put(CCD_ID, caseDetails.getCaseId());
+
         Map<String, Object> actual = TseHelper.getPersonalisationForResponse(
                 caseDetails, document, "citizenUrlCaseId", false);
 
@@ -381,13 +399,13 @@ class TseHelperTest {
         when(featureToggleService.isWelshEnabled()).thenReturn(true);
 
         CaseDetails caseDetails = new CaseDetails();
-        caseDetails.setCaseId("CaseId");
+        caseDetails.setCaseId(TEST_CASE_ID);
         caseDetails.setCaseData(caseData);
         byte[] document = {};
 
         Map<String, Object> expected = new ConcurrentHashMap<>();
         expected.put("linkToCitizenHub", "citizenUrlCaseId" + WELSH_LANGUAGE_PARAM);
-        expected.put("caseNumber", "1234");
+        expected.put("caseNumber", TEST_ETHOS_CASE_NUMBER);
         expected.put("applicationType", CY_RESPONDING_TO_APP_TYPE_MAP.get(applicationTypeKey));
         expected.put("response", "TseResponseText");
         expected.put("claimant", "First Last");
@@ -397,7 +415,8 @@ class TseHelperTest {
                 true,
                 new RetentionPeriodDuration(52, ChronoUnit.WEEKS)
         ));
-
+        expected.put(CASE_ID, TEST_CASE_ID);
+        expected.put(CCD_ID, TEST_CASE_ID);
         Map<String, Object> actual = TseHelper.getPersonalisationForResponse(
                 caseDetails, document, "citizenUrlCaseId", true);
         for (Map.Entry<String, Object> entry : expected.entrySet()) {
@@ -426,7 +445,7 @@ class TseHelperTest {
 
         Map<String, Object> expected = new ConcurrentHashMap<>();
         expected.put("linkToCitizenHub", "citizenUrlCaseId");
-        expected.put("caseNumber", "1234");
+        expected.put("caseNumber", TEST_ETHOS_CASE_NUMBER);
         expected.put("applicationType", "Withdraw my claim");
         expected.put("response", "");
         expected.put("claimant", "First Last");

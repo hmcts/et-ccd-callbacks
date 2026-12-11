@@ -34,11 +34,11 @@ import uk.gov.hmcts.ethos.replacement.docmosis.domain.documents.ReferralTypeData
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.documents.ReferralTypeDocument;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.documents.TornadoDocument;
 
-import java.text.ParseException;
-import java.text.SimpleDateFormat;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -52,7 +52,9 @@ import static com.google.common.base.Strings.isNullOrEmpty;
 import static org.apache.commons.lang3.StringUtils.SPACE;
 import static org.apache.commons.lang3.StringUtils.defaultIfEmpty;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_NUMBER;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CCD_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CLAIMANT;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.DATE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.EMAIL_FLAG;
@@ -93,6 +95,10 @@ public final class ReferralHelper {
     private static final String DOCUMENTS = "Documents";
     private static final String CLOSE_PRE_TAG = "</pre>";
     private static final String BREAKS = "\r\n";
+    private static final DateTimeFormatter HEARING_DATE_INPUT_FORMATTER =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS", Locale.ENGLISH);
+    private static final DateTimeFormatter HEARING_DATE_OUTPUT_FORMATTER =
+            DateTimeFormatter.ofPattern(MONTH_STRING_DATE_FORMAT, Locale.ENGLISH);
 
     // Below needed to fix a typo issue introduced when referrals went live
     public static final String PARTY_NOT_RESPONDED_COMPLIED = "Party not responded/complied";
@@ -584,10 +590,10 @@ public final class ReferralHelper {
         }
 
         try {
-            Date hearingStartDate =
-                    new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS", Locale.ENGLISH).parse(earliestFutureHearingDate);
-            return new SimpleDateFormat(MONTH_STRING_DATE_FORMAT, Locale.ENGLISH).format(hearingStartDate);
-        } catch (ParseException e) {
+            LocalDateTime hearingStartDate =
+                    LocalDateTime.parse(earliestFutureHearingDate, HEARING_DATE_INPUT_FORMATTER);
+            return hearingStartDate.format(HEARING_DATE_OUTPUT_FORMATTER);
+        } catch (DateTimeParseException ex) {
             log.info("Failed to parse hearing date when creating new referral");
             return defaultValue;
         }
@@ -746,7 +752,7 @@ public final class ReferralHelper {
      * @param isNew Flag for if this is a new referral.
      */
     public static Map<String, String> buildPersonalisation(CaseData caseData, String referralNumber, boolean isNew,
-                                                           String username, String linkToExui) {
+                                                           String username, String linkToExui, String caseId) {
         Map<String, String> personalisation = new ConcurrentHashMap<>();
         personalisation.put(CASE_NUMBER, caseData.getEthosCaseReference());
         personalisation.put(EMAIL_FLAG, getEmailFlag(isNew ? caseData.getIsUrgent() : caseData.getIsUrgentReply()));
@@ -759,6 +765,8 @@ public final class ReferralHelper {
         personalisation.put(USERNAME, username);
         personalisation.put(REPLY_REFERRAL, isNew ? REPLY_REFERRAL_REF : REPLY_REFERRAL_REP);
         personalisation.put(LINK_TO_EXUI, linkToExui);
+        personalisation.put(CASE_ID, caseId);
+        personalisation.put(CCD_ID, caseId);
         return personalisation;
     }
 
@@ -772,7 +780,7 @@ public final class ReferralHelper {
      * @param isNew Flag for if this is a new referral.
      */
     public static Map<String, String> buildPersonalisation(MultipleData caseData, CaseData leadCase,
-            String referralNumber, boolean isNew, String username, String exuiLink) {
+            String referralNumber, boolean isNew, String username, String exuiLink, String caseId) {
 
         Map<String, String> personalisation = new ConcurrentHashMap<>();
         personalisation.put(CASE_NUMBER, caseData.getMultipleReference());
@@ -783,6 +791,8 @@ public final class ReferralHelper {
         personalisation.put(USERNAME, username);
         personalisation.put(REPLY_REFERRAL, isNew ? REPLY_REFERRAL_REF : REPLY_REFERRAL_REP);
         personalisation.put(LINK_TO_EXUI, exuiLink);
+        personalisation.put(CCD_ID, caseId);
+        personalisation.put(CASE_ID, caseId);
 
         if (isNew) {
             personalisation.put("body", EMAIL_BODY_NEW);

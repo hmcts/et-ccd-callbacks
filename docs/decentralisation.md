@@ -235,6 +235,14 @@ Deployed environments default to **`off`**. Use **`dry-run`** first to log candi
 
 Further reference: [DTSSE retain-and-dispose guide](https://github.com/hmcts/dtsse-ccd-config-generator/blob/master/docs/retain-and-dispose.md). Local dry-run and test candidates: [cftlib.md — Retain and dispose dry-run](cftlib.md#retain-and-dispose-dry-run). Automated live path: `RetainAndDisposeCftlibTest` (`./gradlew cftlibTest`).
 
+### Clearing legacy central TTL values (RET-7092)
+
+Before service-owned retain-and-dispose drives deletion timing, some decentralised cases still carry **legacy** `TTL` (`SystemTTL`, `OverrideTTL`, `Suspended`) from the central CCD model. The one-shot task **`ClearCaseTtlTask`** finds those rows in local `ccd.case_data`, starts CCD event `rollbackMigrateCaseTTLDetails`, submits an empty `TTL`, and pins `stateAPI` to the current case state so wider case data and state are not changed.
+
+Run via `TASK_NAME=ClearCaseTtlTask` (see `bin/tasks/ClearCaseTtlTask.sh`). It is **dry-run by default** (`CRON_CLEAR_CASE_TTL_DRY_RUN=true` in `application.yaml`); set `CRON_CLEAR_CASE_TTL_DRY_RUN=false` only after validating candidates. Limits and concurrency: `CRON_CLEAR_CASE_TTL_MAX_CASES_PER_SEARCH`, `CRON_CLEAR_CASE_TTL_MAX_CASES_TO_PROCESS`, `CRON_CLEAR_CASE_TTL_CONCURRENCY`. Tests: `ClearCaseTtlTaskTest` (`./gradlew integration --tests "uk.gov.hmcts.ethos.replacement.docmosis.tasks.ClearCaseTtlTaskTest"`).
+
+Production scheduling (CronJob env vars) is typically wired in **`cnp-flux-config`**, not in this repository.
+
 ---
 
 ## 6. Work Allocation Integration

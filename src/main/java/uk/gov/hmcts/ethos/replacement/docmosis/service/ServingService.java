@@ -24,6 +24,8 @@ import static com.google.common.base.Strings.isNullOrEmpty;
 import static java.net.URLEncoder.encode;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.apache.commons.collections4.CollectionUtils.isNotEmpty;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CCD_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_CITIZEN_HUB;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_EXUI;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Helper.addressIsEmpty;
@@ -141,7 +143,7 @@ public class ServingService {
      * URL encoder to ensure that special characters are handled correctly when the mailto is clicked.
      * @param caseData object that holds the case data.
      * @param isET3 boolean value to indicate if the notification is for ET1 Serving or ET3 Notification.
-     * @return markdown email link containing the claimant's name, respondent's names and case number.
+     * @return mark down email link containing the claimant's name, respondent's names and case number.
      */
     public String generateEmailLinkToAcas(CaseData caseData, boolean isET3) {
         StringBuilder respondentList = new StringBuilder();
@@ -190,7 +192,8 @@ public class ServingService {
         if (isClaimantRepresentedByMyHmctsOrganisation(caseDetails.getCaseData())) {
             personalisation = NotificationHelper.buildMapForClaimantRepresentative(caseDetails.getCaseData());
             personalisation.put(LINK_TO_EXUI, emailService.getExuiCaseLink(caseDetails.getCaseId()));
-
+            personalisation.put(CCD_ID, caseDetails.getCaseId());
+            personalisation.put(CASE_ID, caseDetails.getCaseId());
             emailNotificationService.getCaseClaimantSolicitorEmails(caseUserAssignments).stream()
                     .filter(email -> email != null && !email.isEmpty())
                     .forEach(email -> emailService.sendEmail(
@@ -200,6 +203,8 @@ public class ServingService {
         } else if (!isClaimantNonSystemUser(caseDetails.getCaseData())) {
             personalisation = NotificationHelper.buildMapForClaimant(caseDetails);
             personalisation.put(LINK_TO_CITIZEN_HUB, emailService.getCitizenCaseLink(caseDetails.getCaseId()));
+            personalisation.put(CCD_ID, caseDetails.getCaseId());
+            personalisation.put(CASE_ID, caseDetails.getCaseId());
             if (isNullOrEmpty(personalisation.get(EMAIL_ADDRESS))) {
                 return;
             }

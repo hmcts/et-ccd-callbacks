@@ -1,22 +1,28 @@
 package uk.gov.hmcts.ethos.replacement.docmosis.service;
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.ecm.common.idam.models.UserDetails;
+import uk.gov.hmcts.ethos.replacement.docmosis.domain.AccountIdByEmailResponse;
 import uk.gov.hmcts.ethos.replacement.docmosis.exceptions.GenericServiceException;
+import uk.gov.hmcts.ethos.replacement.docmosis.rdprofessional.OrganisationClient;
+import uk.gov.hmcts.ethos.replacement.docmosis.utils.UserUtils;
+import uk.gov.hmcts.reform.authorisation.generators.AuthTokenGenerator;
 
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.ET3ResponseConstants.ERROR_USER_ID_NOT_FOUND;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.ET3ResponseConstants.ERROR_USER_NOT_FOUND;
 
-@Slf4j
 @Service("userService")
 @RequiredArgsConstructor
 public class UserService {
 
+    private final AdminUserService adminUserService;
+    private final AuthTokenGenerator authTokenGenerator;
     private final UserIdamService userIdamService;
+    private final OrganisationClient organisationClient;
 
     private static final String CLASS_NAME = UserService.class.getName();
 
@@ -41,5 +47,27 @@ public class UserService {
                     methodName);
         }
         return userDetails;
+    }
+
+    /**
+     * Retrieves the user account identifier associated with the given email address.
+     *
+     * <p>If {@code email} is {@code null} or blank, an empty string is returned immediately
+     * without calling the organisation service. Otherwise, the RD Professional organisation
+     * client is queried using an admin user token and a generated service authorisation token,
+     * and the user identifier is extracted via {@link UserUtils#extractUserIdentifier(ResponseEntity)}.
+     *
+     * @param email the email address of the user whose account identifier is to be retrieved
+     * @return the user account identifier if a 2xx response containing a non-blank
+     *     {@code userIdentifier} is returned, or an empty string otherwise
+     */
+    public String getAccountIdByEmail(String email) {
+        if (StringUtils.isBlank(email)) {
+            return StringUtils.EMPTY;
+        }
+        ResponseEntity<AccountIdByEmailResponse> accountIdByEmailResponseEntity =
+                organisationClient.getAccountIdByEmail(adminUserService.getAdminUserToken(),
+                        authTokenGenerator.generate(), email);
+        return UserUtils.extractUserIdentifier(accountIdByEmailResponseEntity);
     }
 }

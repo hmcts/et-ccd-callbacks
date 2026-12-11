@@ -204,7 +204,7 @@ public class ReplyToReferralController {
                     referralTemplateId,
                     caseData.getReplyToEmailAddress(),
                     ReferralHelper.buildPersonalisation(caseData, referralCode, false,
-                            userDetails.getName(), caseLink)
+                            userDetails.getName(), caseLink, caseDetails.getCaseId())
             );
 
             log.info("Event: Referral Reply Email sent. "

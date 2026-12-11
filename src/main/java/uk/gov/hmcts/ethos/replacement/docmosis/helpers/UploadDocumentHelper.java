@@ -45,7 +45,11 @@ import static uk.gov.hmcts.ecm.common.model.helper.DocumentConstants.STARTING_A_
 import static uk.gov.hmcts.ecm.common.model.helper.DocumentConstants.TRIBUNAL_CASE_FILE;
 import static uk.gov.hmcts.ecm.common.model.helper.DocumentConstants.TRIBUNAL_CORRESPONDENCE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.InitialConsiderationConstants.RULE_29_NOTICE;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_NUMBER;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CCD_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.INITIAL_TITLE;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LAST_NAME;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_CITIZEN_HUB;
 
 /**
@@ -84,12 +88,16 @@ public final class UploadDocumentHelper {
      * @param caseData Contains all the case's data.
      * @param citizenHubLink link to the citizen hub with case id.
      */
-    public static Map<String, String> buildPersonalisationForCaseRejection(CaseData caseData, String citizenHubLink) {
+    public static Map<String, String> buildPersonalisationForCaseRejection(CaseData caseData,
+                                                                           String citizenHubLink,
+                                                                           String caseId) {
         Map<String, String> personalisation = new ConcurrentHashMap<>();
         personalisation.put(CASE_NUMBER, caseData.getEthosCaseReference());
-        personalisation.put("initialTitle", getClaimantTitleOrInitial(caseData));
-        personalisation.put("lastName", getLastName(caseData.getClaimant()));
+        personalisation.put(INITIAL_TITLE, getClaimantTitleOrInitial(caseData));
+        personalisation.put(LAST_NAME, getLastName(caseData.getClaimant()));
         personalisation.put(LINK_TO_CITIZEN_HUB, citizenHubLink);
+        personalisation.put(CASE_ID, caseId);
+        personalisation.put(CCD_ID, caseId);
         return personalisation;
     }
 

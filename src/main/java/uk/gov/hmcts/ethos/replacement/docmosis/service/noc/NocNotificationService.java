@@ -256,6 +256,9 @@ public class NocNotificationService {
                                                                    RepresentedTypeRItem representative,
                                                                    String partyName,
                                                                    String nocType) {
+        if (caseDetails == null) {
+            return;
+        }
         String organisationSuperUserEmail =
                 resolveRespondentRepresentativeOrganisationSuperuserEmail(caseDetails, representative, nocType);
         if (StringUtils.isBlank(organisationSuperUserEmail)) {
@@ -264,7 +267,7 @@ public class NocNotificationService {
         Map<String, String> personalisation;
         String templateId;
         if (NOC_TYPE_REMOVAL.equals(nocType)) {
-            personalisation = addCommonEmailValues(caseDetails.getCaseData());
+            personalisation = addCommonEmailValues(caseDetails.getCaseData(), caseDetails.getCaseId());
             templateId = previousRespondentSolicitorTemplateId;
         } else {
             String citUrl = emailService.getCitizenCaseLink(caseDetails.getCaseId());
@@ -386,7 +389,7 @@ public class NocNotificationService {
             return;
         }
         Map<String, String> personalisation = NocNotificationHelper.buildTribunalPersonalisation(
-                caseDetails.getCaseData());
+                caseDetails.getCaseData(), caseDetails.getCaseId());
         try {
             emailService.sendEmail(tribunalTemplateId, caseDetails.getCaseData().getTribunalCorrespondenceEmail(),
                     personalisation);
@@ -445,14 +448,14 @@ public class NocNotificationService {
         }
     }
 
-    private void sendEmailToOldOrgAdmin(String orgId, CaseData caseDataPrevious) {
+    private void sendEmailToOldOrgAdmin(String orgId, CaseData caseDataPrevious, String caseId) {
 
         SuperUser superUser = organisationService.findSuperUserByOrganisationId(orgId);
         if (ObjectUtils.isEmpty(superUser)) {
             log.warn("{} organisation {} is missing org admin email", OLD_CAPITALISED, orgId);
             return;
         }
-        Map<String, String> personalisation = addCommonEmailValues(caseDataPrevious);
+        Map<String, String> personalisation = addCommonEmailValues(caseDataPrevious, caseId);
         try {
             emailService.sendEmail(
                     previousRespondentSolicitorTemplateId,
@@ -575,7 +578,7 @@ public class NocNotificationService {
 
         if (changeRequest.getOrganisationToRemove() != null) {
             String previousOrgId = changeRequest.getOrganisationToRemove().getOrganisationID();
-            sendEmailToOldOrgAdmin(previousOrgId, caseDataPrevious);
+            sendEmailToOldOrgAdmin(previousOrgId, caseDataPrevious, caseDetailsNew.getCaseId());
         }
 
         if (changeRequest.getOrganisationToAdd() != null) {

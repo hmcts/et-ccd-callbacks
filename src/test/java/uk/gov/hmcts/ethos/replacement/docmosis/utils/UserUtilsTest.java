@@ -2,16 +2,20 @@ package uk.gov.hmcts.ethos.replacement.docmosis.utils;
 
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import uk.gov.hmcts.et.common.model.ccd.CaseData;
+import uk.gov.hmcts.ethos.replacement.docmosis.domain.AccountIdByEmailResponse;
 import uk.gov.hmcts.ethos.replacement.docmosis.exceptions.GenericServiceException;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.Assert.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 final class UserUtilsTest {
 
     private static final String DUMMY_SUBMISSION_REFERENCE = "1234567890123456";
+    private static final String USER_IDENTIFIER = "dda9d1c3-1a11-3c3a-819e-74174fbec26b";
 
     private static final String EXPECTED_EXCEPTION_INVALID_USER_TOKEN = "Invalid user token";
 
@@ -26,5 +30,26 @@ final class UserUtilsTest {
         // When token is not empty, should not throw exception.
         final CaseData caseData = new CaseData();
         assertDoesNotThrow(() -> CaseDataUtils.validateCaseData(caseData, DUMMY_SUBMISSION_REFERENCE));
+    }
+
+    @Test
+    void theExtractUserIdentifier() {
+        // when account id by email response entity is empty should return empty string
+        assertThat(UserUtils.extractUserIdentifier(null)).isEmpty();
+        // when account id by email response entity status code is not successful should return empty string
+        AccountIdByEmailResponse accountIdByEmailResponse = new AccountIdByEmailResponse();
+        ResponseEntity<AccountIdByEmailResponse> accountIdByEmailResponseEntity =
+                new ResponseEntity<>(accountIdByEmailResponse, HttpStatus.NOT_FOUND);
+        assertThat(UserUtils.extractUserIdentifier(accountIdByEmailResponseEntity)).isEmpty();
+        // when account id by email response entity does not have body should return empty string
+        accountIdByEmailResponseEntity = new ResponseEntity<>((AccountIdByEmailResponse) null, HttpStatus.OK);
+        assertThat(UserUtils.extractUserIdentifier(accountIdByEmailResponseEntity)).isEmpty();
+        // when account id by email response entity body does not have user identifier should return empty string
+        accountIdByEmailResponseEntity = new ResponseEntity<>(accountIdByEmailResponse, HttpStatus.OK);
+        assertThat(UserUtils.extractUserIdentifier(accountIdByEmailResponseEntity)).isEmpty();
+        // when account id by email response entity body has user identifier should return user identifier
+        accountIdByEmailResponse.setUserIdentifier(USER_IDENTIFIER);
+        accountIdByEmailResponseEntity = new ResponseEntity<>(accountIdByEmailResponse, HttpStatus.OK);
+        assertThat(UserUtils.extractUserIdentifier(accountIdByEmailResponseEntity)).isEqualTo(USER_IDENTIFIER);
     }
 }

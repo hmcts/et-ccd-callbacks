@@ -52,6 +52,8 @@ import static uk.gov.hmcts.ecm.common.model.helper.Constants.CONCILIATION_TRACK_
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.HEARING_STATUS_LISTED;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.HEARING_STATUS_POSTPONED;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.OLD_DATE_TIME_PATTERN;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CCD_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.ReferralHelper.PARTY_NOT_RESPONDED_COMPILED;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.ReferralHelper.PARTY_NOT_RESPONDED_COMPLIED;
 
@@ -63,18 +65,22 @@ class ReferralHelperTest {
     private static final String FALSE = "False";
     private static final String INVALID_EMAIL_ERROR_MESSAGE = "The email address entered is invalid.";
     private static final DateTimeFormatter REFERRAL_DATE_PATTERN = DateTimeFormatter.ofPattern("dd MMM yyyy");
+    private static final String TEST_CASE_ID = "1234567890123456";
+    private static final String REFERRAL_NUMBER = "1";
+    private static final String USER_NAME = "First Last";
+    private static final String LINK_TO_EXUI = "linkToExui";
 
     @BeforeEach
     void setUp() {
         caseData = CaseDataBuilder.builder().build();
-        caseData.setReferralDocument(List.of(createDocumentType("1"), createDocumentType("2")));
+        caseData.setReferralDocument(List.of(createDocumentType(REFERRAL_NUMBER), createDocumentType("2")));
         addHearingToCaseData(caseData);
     }
 
     @Test
     void populateSingleHearingDetails() {
         caseData = CaseDataBuilder.builder()
-            .withHearing("1", "Costs Hearing", "Judy", "Venue", List.of("Telephone", "Video"),
+            .withHearing(REFERRAL_NUMBER, "Costs Hearing", "Judy", "Venue", List.of("Telephone", "Video"),
                 "length num", "type", "Yes")
             .withHearingSession(0, LocalDateTime.now().plusYears(1).format(OLD_DATE_TIME_PATTERN),
                 HEARING_STATUS_LISTED, false)
@@ -88,7 +94,7 @@ class ReferralHelperTest {
     @Test
     void populateMultipleHearingDetails() {
         caseData = CaseDataBuilder.builder()
-            .withHearing("1", "Costs Hearing", "Judy", "Venue", List.of("Telephone", "Video"),
+            .withHearing(REFERRAL_NUMBER, "Costs Hearing", "Judy", "Venue", List.of("Telephone", "Video"),
                 "length num", "type", "Yes")
             .withHearingSession(0, LocalDateTime.now().plusYears(1).format(OLD_DATE_TIME_PATTERN),
                 HEARING_STATUS_POSTPONED, false)
@@ -200,12 +206,12 @@ class ReferralHelperTest {
     @Test
     void populateHearingReferralDetails_SingleReply() {
         String replyDateTime = Helper.getCurrentDateTime();
-        caseData.setSelectReferral(new DynamicFixedListType("1"));
+        caseData.setSelectReferral(new DynamicFixedListType(REFERRAL_NUMBER));
         ReferralType referral = new ReferralType();
-        referral.setReferralReplyCollection(List.of(createReferralReplyTypeItem("1", replyDateTime)));
-        referral.setReferralDocument(List.of(createDocumentType("1"), createDocumentType("2")));
+        referral.setReferralReplyCollection(List.of(createReferralReplyTypeItem(REFERRAL_NUMBER, replyDateTime)));
+        referral.setReferralDocument(List.of(createDocumentType(REFERRAL_NUMBER), createDocumentType("2")));
         ReferralTypeItem referralTypeItem = new ReferralTypeItem();
-        referralTypeItem.setId("1");
+        referralTypeItem.setId(REFERRAL_NUMBER);
         referralTypeItem.setValue(referral);
         caseData.setReferralCollection(List.of(referralTypeItem));
         caseData.setConciliationTrack(CONCILIATION_TRACK_NO_CONCILIATION);
@@ -220,15 +226,15 @@ class ReferralHelperTest {
         String replyDateTime = Helper.getCurrentDateTime();
 
         ReferralType referral = new ReferralType();
-        referral.setReferralReplyCollection(List.of(createReferralReplyTypeItem("1", replyDateTime)));
-        referral.setReferralDocument(List.of(createDocumentType("1"), createDocumentType("2")));
+        referral.setReferralReplyCollection(List.of(createReferralReplyTypeItem(REFERRAL_NUMBER, replyDateTime)));
+        referral.setReferralDocument(List.of(createDocumentType(REFERRAL_NUMBER), createDocumentType("2")));
         ReferralTypeItem referralTypeItem = new ReferralTypeItem();
-        referralTypeItem.setId("1");
+        referralTypeItem.setId(REFERRAL_NUMBER);
         referralTypeItem.setValue(referral);
 
         MultipleData multipleCase = new MultipleData();
         multipleCase.setReferralCollection(List.of(referralTypeItem));
-        multipleCase.setSelectReferral(new DynamicFixedListType("1"));
+        multipleCase.setSelectReferral(new DynamicFixedListType(REFERRAL_NUMBER));
         caseData.setConciliationTrack(CONCILIATION_TRACK_NO_CONCILIATION);
 
         String markdown = ReferralHelper.populateHearingReferralDetails(multipleCase, caseData);
@@ -239,14 +245,14 @@ class ReferralHelperTest {
     @Test
     void populateHearingReferralDetails_MultipleReplies() {
         String replyDateTime = Helper.getCurrentDateTime();
-        caseData.setSelectReferral(new DynamicFixedListType("1"));
+        caseData.setSelectReferral(new DynamicFixedListType(REFERRAL_NUMBER));
         ReferralType referral = new ReferralType();
         referral.setReferralReplyCollection(List.of(
-                createReferralReplyTypeItem("1", replyDateTime),
+                createReferralReplyTypeItem(REFERRAL_NUMBER, replyDateTime),
                 createReferralReplyTypeItem("2", replyDateTime)));
-        referral.setReferralDocument(List.of(createDocumentType("1"), createDocumentType("2")));
+        referral.setReferralDocument(List.of(createDocumentType(REFERRAL_NUMBER), createDocumentType("2")));
         ReferralTypeItem referralTypeItem = new ReferralTypeItem();
-        referralTypeItem.setId("1");
+        referralTypeItem.setId(REFERRAL_NUMBER);
         referralTypeItem.setValue(referral);
         caseData.setReferralCollection(List.of(referralTypeItem));
         caseData.setConciliationTrack(CONCILIATION_TRACK_FAST_TRACK);
@@ -258,11 +264,11 @@ class ReferralHelperTest {
 
     @Test
     void populateUpdateDetails() {
-        caseData.setSelectReferral(new DynamicFixedListType("1"));
+        caseData.setSelectReferral(new DynamicFixedListType(REFERRAL_NUMBER));
         ReferralType referral = new ReferralType();
         referral.setUpdateReferralCollection(ListTypeItem.from(createUpdateReferralType()));
         ReferralTypeItem referralTypeItem = new ReferralTypeItem();
-        referralTypeItem.setId("1");
+        referralTypeItem.setId(REFERRAL_NUMBER);
         referralTypeItem.setValue(referral);
         caseData.setReferralCollection(List.of(referralTypeItem));
         String markdown = ReferralHelper.populateHearingReferralDetails(caseData);
@@ -276,16 +282,16 @@ class ReferralHelperTest {
 
         ReferralType referral = new ReferralType();
         referral.setReferralReplyCollection(List.of(
-                createReferralReplyTypeItem("1", replyDateTime),
+                createReferralReplyTypeItem(REFERRAL_NUMBER, replyDateTime),
                 createReferralReplyTypeItem("2", replyDateTime)));
-        referral.setReferralDocument(List.of(createDocumentType("1"), createDocumentType("2")));
+        referral.setReferralDocument(List.of(createDocumentType(REFERRAL_NUMBER), createDocumentType("2")));
         ReferralTypeItem referralTypeItem = new ReferralTypeItem();
-        referralTypeItem.setId("1");
+        referralTypeItem.setId(REFERRAL_NUMBER);
         referralTypeItem.setValue(referral);
 
         MultipleData multipleCase = new MultipleData();
         multipleCase.setReferralCollection(List.of(referralTypeItem));
-        multipleCase.setSelectReferral(new DynamicFixedListType("1"));
+        multipleCase.setSelectReferral(new DynamicFixedListType(REFERRAL_NUMBER));
 
         caseData.setConciliationTrack(CONCILIATION_TRACK_FAST_TRACK);
 
@@ -296,7 +302,7 @@ class ReferralHelperTest {
 
     @Test
     void populateUpdateReferralDetails() {
-        caseData.setSelectReferral(new DynamicFixedListType("1"));
+        caseData.setSelectReferral(new DynamicFixedListType(REFERRAL_NUMBER));
         caseData.setReferralCollection(List.of(createReferralTypeItem()));
         ReferralType referral = caseData.getReferralCollection().getFirst().getValue();
         referral.setReferCaseTo("Judge");
@@ -317,7 +323,7 @@ class ReferralHelperTest {
     @ParameterizedTest
     @MethodSource("handleIncorrectAndRuleChangeSubjects")
     void handlePartyNotCompliedCorrectly(String subject, String expected) {
-        caseData.setSelectReferral(new DynamicFixedListType("1"));
+        caseData.setSelectReferral(new DynamicFixedListType(REFERRAL_NUMBER));
         caseData.setReferralCollection(List.of(createReferralTypeItem()));
         ReferralType referral = caseData.getReferralCollection().getFirst().getValue();
         referral.setReferralSubject(subject);
@@ -340,7 +346,7 @@ class ReferralHelperTest {
 
     @Test
     void updateReferral() {
-        caseData.setSelectReferral(new DynamicFixedListType("1"));
+        caseData.setSelectReferral(new DynamicFixedListType(REFERRAL_NUMBER));
         caseData.setReferralCollection(List.of(createReferralTypeItem()));
         caseData.setUpdateReferCaseTo("Judge");
         caseData.setUpdateReferralSubject("Subject");
@@ -382,7 +388,7 @@ class ReferralHelperTest {
         DynamicFixedListType selectReferralList =
             ReferralHelper.populateSelectReferralDropdown(caseData.getReferralCollection());
         selectReferralList.setValue(new DynamicValueType());
-        selectReferralList.getValue().setCode("1");
+        selectReferralList.getValue().setCode(REFERRAL_NUMBER);
         caseData.setSelectReferral(selectReferralList);
         setReferralReplyData();
 
@@ -428,7 +434,7 @@ class ReferralHelperTest {
         DynamicFixedListType selectReferralList =
                 ReferralHelper.populateSelectReferralDropdown(caseData.getReferralCollection());
         selectReferralList.setValue(new DynamicValueType());
-        selectReferralList.getValue().setCode("1");
+        selectReferralList.getValue().setCode(REFERRAL_NUMBER);
         caseData.setSelectReferral(selectReferralList);
 
         ReferralHelper.setReferralStatusToClosed(caseData);
@@ -456,11 +462,16 @@ class ReferralHelperTest {
         caseData.setReferralSubject("ET1");
 
         CaseDetails caseDetails = new CaseDetails();
-        caseDetails.setCaseId("123");
+        caseDetails.setCaseId(TEST_CASE_ID);
         caseDetails.setCaseData(caseData);
 
         Map<String, String> actual = ReferralHelper.buildPersonalisation(
-                caseDetails.getCaseData(), "1", true, "First Last", "linkToExui"
+                caseDetails.getCaseData(),
+                REFERRAL_NUMBER,
+                true,
+                USER_NAME,
+                LINK_TO_EXUI,
+                caseDetails.getCaseId()
         );
 
         assertEquals(getExpectedPersonalisation(), actual);
@@ -473,7 +484,7 @@ class ReferralHelperTest {
         caseData.setRespondentCollection(new ArrayList<>(Collections.singletonList(createRespondentType())));
 
         CaseDetails caseDetails = new CaseDetails();
-        caseDetails.setCaseId("123");
+        caseDetails.setCaseId(TEST_CASE_ID);
         caseDetails.setCaseData(caseData);
 
         MultipleData multipleData = new MultipleData();
@@ -483,8 +494,8 @@ class ReferralHelperTest {
         multipleData.setReferralSubject("ET1");
 
         Map<String, String> actual = ReferralHelper.buildPersonalisation(
-                multipleData, caseDetails.getCaseData(), "1", true, "First Last", "linkToExui"
-        );
+                multipleData, caseDetails.getCaseData(), REFERRAL_NUMBER, true, USER_NAME, LINK_TO_EXUI,
+                caseDetails.getCaseId());
 
         assertEquals(getExpectedPersonalisation(), actual);
     }
@@ -496,7 +507,7 @@ class ReferralHelperTest {
         caseData.setRespondentCollection(new ArrayList<>(Collections.singletonList(createRespondentType())));
 
         CaseDetails caseDetails = new CaseDetails();
-        caseDetails.setCaseId("123");
+        caseDetails.setCaseId(TEST_CASE_ID);
         caseDetails.setCaseData(caseData);
 
         MultipleData multipleData = new MultipleData();
@@ -504,12 +515,11 @@ class ReferralHelperTest {
         multipleData.setReferralCollection(caseData.getReferralCollection());
         multipleData.setIsUrgentReply("Yes");
         multipleData.setReferralSubject("ET1");
-        multipleData.setSelectReferral(new DynamicFixedListType("1"));
+        multipleData.setSelectReferral(new DynamicFixedListType(REFERRAL_NUMBER));
         multipleData.getReferralCollection().getFirst().getValue().setReferralSubject("ET1");
 
-        Map<String, String> actual = ReferralHelper.buildPersonalisation(
-                multipleData, caseDetails.getCaseData(), "1", false, "First Last", "linkToExui"
-        );
+        Map<String, String> actual = ReferralHelper.buildPersonalisation(multipleData, caseDetails.getCaseData(),
+                REFERRAL_NUMBER, false, USER_NAME, LINK_TO_EXUI, caseDetails.getCaseId());
 
         var expected = getExpectedPersonalisation();
         expected.put("body", "You have a reply to a referral on this case.");
@@ -598,7 +608,7 @@ class ReferralHelperTest {
     void documentRequestExistingReferral() throws JsonProcessingException {
         ReferralType referralType = createReferralTypeItem().getValue();
         String replyDateTime = Helper.getCurrentDateTime();
-        referralType.setReferralReplyCollection(List.of(createReferralReplyTypeItem("1", replyDateTime)));
+        referralType.setReferralReplyCollection(List.of(createReferralReplyTypeItem(REFERRAL_NUMBER, replyDateTime)));
         ReferralTypeItem referralTypeItem = new ReferralTypeItem();
         referralTypeItem.setValue(referralType);
         caseData.setReferralCollection(List.of(referralTypeItem));
@@ -606,7 +616,7 @@ class ReferralHelperTest {
         DynamicFixedListType selectReferralList =
             ReferralHelper.populateSelectReferralDropdown(caseData.getReferralCollection());
         selectReferralList.setValue(new DynamicValueType());
-        selectReferralList.getValue().setCode("1");
+        selectReferralList.getValue().setCode(REFERRAL_NUMBER);
         caseData.setSelectReferral(selectReferralList);
         String replyDate = referralType.getReferralDate();
 
@@ -660,11 +670,13 @@ class ReferralHelperTest {
         personalisation.put("respondents", "Andrew Smith");
         personalisation.put("date", "11 Nov 2030");
         personalisation.put("body", "You have a new referral on this case.");
-        personalisation.put("refNumber", "1");
+        personalisation.put("refNumber", REFERRAL_NUMBER);
         personalisation.put("subject", "ET1");
         personalisation.put("username", "First Last");
         personalisation.put("replyReferral", "Referred by");
         personalisation.put("linkToExUI", "linkToExui");
+        personalisation.put(CASE_ID, TEST_CASE_ID);
+        personalisation.put(CCD_ID, TEST_CASE_ID);
         return personalisation;
     }
 
@@ -682,7 +694,7 @@ class ReferralHelperTest {
         DynamicFixedListType selectReferralList =
                 ReferralHelper.populateSelectReferralDropdown(caseData.getReferralCollection());
         selectReferralList.setValue(new DynamicValueType());
-        selectReferralList.getValue().setCode("1");
+        selectReferralList.getValue().setCode(REFERRAL_NUMBER);
         caseData.setSelectReferral(selectReferralList);
     }
 
@@ -699,9 +711,9 @@ class ReferralHelperTest {
 
     private ReferralTypeItem createReferralTypeItem() {
         ReferralTypeItem referralTypeItem = new ReferralTypeItem();
-        referralTypeItem.setId("1");
+        referralTypeItem.setId(REFERRAL_NUMBER);
         ReferralType referralType = new ReferralType();
-        referralType.setReferralNumber("1");
+        referralType.setReferralNumber(REFERRAL_NUMBER);
         referralType.setReferralSubject("Other");
         referralTypeItem.setValue(referralType);
         referralType.setReferralStatus(ReferralStatus.AWAITING_INSTRUCTIONS);
@@ -728,10 +740,10 @@ class ReferralHelperTest {
         referralReplyType.setDirectionDetails("details");
         referralReplyType.setReplyToEmailAddress("replyToEmail");
         referralReplyType.setDirectionTo("directionTo");
-        referralReplyType.setReplyDocument(List.of(createDocumentType("1")));
+        referralReplyType.setReplyDocument(List.of(createDocumentType(REFERRAL_NUMBER)));
         referralReplyType.setReplyDateTime(replyDateTime);
         referralReplyType.setReferralSubject("Other");
-        referralReplyType.setReferralNumber("1");
+        referralReplyType.setReferralNumber(REFERRAL_NUMBER);
 
         ReferralReplyTypeItem referralReplyTypeItem = new ReferralReplyTypeItem();
         referralReplyTypeItem.setId(id);
@@ -755,7 +767,7 @@ class ReferralHelperTest {
 
     private static void addHearingToCaseData(CaseData caseData) {
         HearingType hearingType = new HearingType();
-        hearingType.setHearingNumber("1");
+        hearingType.setHearingNumber(REFERRAL_NUMBER);
         DateListedType dateListedType = new DateListedType();
         dateListedType.setHearingVenueDay(DynamicFixedListType.of(DynamicValueType.create("Manchester", "Manchester")));
         dateListedType.setListedDate("2030-11-11T00:00:00.000");
@@ -777,7 +789,7 @@ class ReferralHelperTest {
         DynamicFixedListType selectReferralList =
             ReferralHelper.populateSelectReferralDropdown(caseData.getReferralCollection());
         selectReferralList.setValue(new DynamicValueType());
-        selectReferralList.getValue().setCode("1");
+        selectReferralList.getValue().setCode(REFERRAL_NUMBER);
         caseData.setSelectReferral(selectReferralList);
         ReferralHelper.addReferralDocumentToDocumentCollection(caseData);
         assertEquals(1, caseData.getDocumentCollection().size());
@@ -802,12 +814,12 @@ class ReferralHelperTest {
 
     @Test
     void populateHearingReferralDetails_WithReferralNumber() {
-        caseData.setSelectReferral(new DynamicFixedListType("1"));
+        caseData.setSelectReferral(new DynamicFixedListType(REFERRAL_NUMBER));
         ReferralType referral = new ReferralType();
         referral.setReferralNumber("5");
-        referral.setReferralDocument(List.of(createDocumentType("1"), createDocumentType("2")));
+        referral.setReferralDocument(List.of(createDocumentType(REFERRAL_NUMBER), createDocumentType("2")));
         ReferralTypeItem referralTypeItem = new ReferralTypeItem();
-        referralTypeItem.setId("1");
+        referralTypeItem.setId(REFERRAL_NUMBER);
         referralTypeItem.setValue(referral);
         caseData.setReferralCollection(List.of(referralTypeItem));
         caseData.setConciliationTrack(CONCILIATION_TRACK_NO_CONCILIATION);
@@ -818,12 +830,12 @@ class ReferralHelperTest {
 
     @Test
     void populateHearingReferralDetails_WithEmptyReferralNumber() {
-        caseData.setSelectReferral(new DynamicFixedListType("1"));
+        caseData.setSelectReferral(new DynamicFixedListType(REFERRAL_NUMBER));
         ReferralType referral = new ReferralType();
         referral.setReferralNumber("");
-        referral.setReferralDocument(List.of(createDocumentType("1")));
+        referral.setReferralDocument(List.of(createDocumentType(REFERRAL_NUMBER)));
         ReferralTypeItem referralTypeItem = new ReferralTypeItem();
-        referralTypeItem.setId("1");
+        referralTypeItem.setId(REFERRAL_NUMBER);
         referralTypeItem.setValue(referral);
         caseData.setReferralCollection(List.of(referralTypeItem));
         caseData.setConciliationTrack(CONCILIATION_TRACK_NO_CONCILIATION);
@@ -835,21 +847,21 @@ class ReferralHelperTest {
     @Test
     void shouldReturnSelectedReferral_whenValidDataProvided() {
         ReferralType referralType = new ReferralType();
-        referralType.setReferralNumber("1");
+        referralType.setReferralNumber(REFERRAL_NUMBER);
         ReferralTypeItem item = new ReferralTypeItem();
-        item.setId("1");
+        item.setId(REFERRAL_NUMBER);
         item.setValue(referralType);
         CaseData caseDataWithSelectedReferral = new CaseData();
         caseDataWithSelectedReferral.setReferralCollection(List.of(item));
         DynamicFixedListType selectReferral = new DynamicFixedListType();
         DynamicValueType value = new DynamicValueType();
-        value.setCode("1");
+        value.setCode(REFERRAL_NUMBER);
         selectReferral.setValue(value);
         caseDataWithSelectedReferral.setSelectReferral(selectReferral);
 
         ReferralType result = ReferralHelper.getSelectedReferral(caseDataWithSelectedReferral);
         Assertions.assertNotNull(result);
-        assertEquals("1", result.getReferralNumber());
+        assertEquals(REFERRAL_NUMBER, result.getReferralNumber());
     }
 
     @Test
@@ -882,7 +894,7 @@ class ReferralHelperTest {
         CaseData caseDataWithNullSelectReferral = new CaseData();
         ReferralType referralType1 = new ReferralType();
         ReferralTypeItem item1 = new ReferralTypeItem();
-        item1.setId("1");
+        item1.setId(REFERRAL_NUMBER);
         item1.setValue(referralType1);
         caseDataWithNullSelectReferral.setReferralCollection(List.of(item1));
         caseDataWithNullSelectReferral.setSelectReferral(null);
@@ -891,7 +903,7 @@ class ReferralHelperTest {
         CaseData caseDataWithNullSelectReferralValue = new CaseData();
         ReferralType referralType2 = new ReferralType();
         ReferralTypeItem item2 = new ReferralTypeItem();
-        item2.setId("1");
+        item2.setId(REFERRAL_NUMBER);
         item2.setValue(referralType2);
         caseDataWithNullSelectReferralValue.setReferralCollection(List.of(item2));
         DynamicFixedListType selectReferral2 = new DynamicFixedListType();
@@ -901,7 +913,7 @@ class ReferralHelperTest {
         // Case 3: selectReferral code is null or empty
         ReferralType referralType3 = new ReferralType();
         ReferralTypeItem item3 = new ReferralTypeItem();
-        item3.setId("1");
+        item3.setId(REFERRAL_NUMBER);
         item3.setValue(referralType3);
         CaseData caseDataWithEmptyCode = new CaseData();
         caseDataWithEmptyCode.setReferralCollection(List.of(item3));
@@ -923,7 +935,7 @@ class ReferralHelperTest {
         CaseData caseDataWithInvalidSelectReferralCode = new CaseData();
         ReferralType referralType = new ReferralType();
         ReferralTypeItem item = new ReferralTypeItem();
-        item.setId("1");
+        item.setId(REFERRAL_NUMBER);
         item.setValue(referralType);
         caseDataWithInvalidSelectReferralCode.setReferralCollection(List.of(item));
         DynamicFixedListType selectReferral = new DynamicFixedListType();
@@ -940,7 +952,7 @@ class ReferralHelperTest {
         CaseData caseDataWithReferralIndexOutOfBounds = new CaseData();
         ReferralType referralType = new ReferralType();
         ReferralTypeItem item = new ReferralTypeItem();
-        item.setId("1");
+        item.setId(REFERRAL_NUMBER);
         item.setValue(referralType);
         caseDataWithReferralIndexOutOfBounds.setReferralCollection(List.of(item));
         DynamicFixedListType selectReferral = new DynamicFixedListType();

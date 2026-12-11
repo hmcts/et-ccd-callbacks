@@ -49,6 +49,7 @@ class NocNotificationHelperTest {
     private static final String NOT_SET = "Not set";
 
     private static final String FIELD_PARTY_NAME = "party_name";
+    private static final String FIELD_RESPONDENT_NAME = "respondent_name";
     private static final String PARTY_NAME = "test_party";
     private static final String FIELD_CCD_ID = "ccdId";
     private static final String CASE_ID = "1234567890123456";
@@ -66,6 +67,9 @@ class NocNotificationHelperTest {
     private static final String TRIBUNAL_AND_OFFICE_LOCATION = "Leeds";
     private static final String NEW_ORGANISATION_NAME = "New Organisation Name";
     private static final String OLD_ORGANISATION_NAME = "Old Organisation Name";
+
+    private static final String PERSONALISATION_KEY_CASE_ID = "caseId";
+    private static final String PERSONALISATION_KEY_CCD_ID = "ccdId";
 
     @Mock
     private NocRespondentHelper nocRespondentHelper;
@@ -121,20 +125,23 @@ class NocNotificationHelperTest {
         Map<String, String> claimantPersonalisation =
             NocNotificationHelper.buildPersonalisationWithPartyName(caseDetails, PARTY_NAME, LINK_TO_CIT_UI);
         assertThat(claimantPersonalisation)
-                .hasSize(LoggerTestUtils.INTEGER_SIX)
+                .hasSize(LoggerTestUtils.INTEGER_SEVEN)
                 .containsEntry(FIELD_PARTY_NAME, PARTY_NAME)
                 .containsEntry(FIELD_CCD_ID, CASE_ID)
                 .containsEntry(FIELD_CLAIMANT, CLAIMANT)
                 .containsEntry(FIELD_LIST_OF_RESPONDENTS, LIST_OF_RESPONDENTS)
                 .containsEntry(FIELD_CASE_NUMBER, CASE_NUMBER)
-                .containsEntry(FIELD_LINK_TO_CIT_UI, LINK_TO_CIT_UI);
+                .containsEntry(FIELD_LINK_TO_CIT_UI, LINK_TO_CIT_UI)
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID);
     }
 
     @Test
     void testAddCommonEmailValues() {
         Map<String, String> claimantPersonalisation =
-            NocNotificationHelper.addCommonEmailValues(caseData);
-        assertThat(claimantPersonalisation).hasSize(LoggerTestUtils.INTEGER_THREE);
+            NocNotificationHelper.addCommonEmailValues(caseData, CASE_ID);
+        assertThat(claimantPersonalisation).hasSize(LoggerTestUtils.INTEGER_FIVE)
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID);
         for (String value : claimantPersonalisation.values()) {
             assertThat(value).isNotNull();
         }
@@ -144,17 +151,24 @@ class NocNotificationHelperTest {
     void testBuildRespondentPersonalisation() {
         Map<String, String> claimantPersonalisation =
             NocNotificationHelper.buildNoCPersonalisation(caseDetails, respondentSumType.getRespondentName());
-        assertThat(claimantPersonalisation).hasSize(LoggerTestUtils.INTEGER_SIX);
-        for (String value : claimantPersonalisation.values()) {
-            assertThat(value).isNotNull();
-        }
+        assertThat(claimantPersonalisation)
+                .hasSize(LoggerTestUtils.INTEGER_SEVEN)
+                .containsEntry(FIELD_RESPONDENT_NAME, RESPONDENT_NAME_1)
+                .containsEntry(FIELD_CCD_ID, CASE_ID)
+                .containsEntry(FIELD_CLAIMANT, CLAIMANT)
+                .containsEntry(FIELD_LIST_OF_RESPONDENTS, LIST_OF_RESPONDENTS)
+                .containsEntry(FIELD_CASE_NUMBER, CASE_NUMBER)
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID);
     }
 
     @Test
     void testBuildTribunalPersonalisation() {
-        Map<String, String> claimantPersonalisation = NocNotificationHelper.buildTribunalPersonalisation(caseData);
-        assertThat(claimantPersonalisation).hasSize(LoggerTestUtils.INTEGER_FIVE)
-                .containsEntry(FIELD_HEARING_DATE, HEARING_DATE);
+        Map<String, String> claimantPersonalisation = NocNotificationHelper.buildTribunalPersonalisation(caseData,
+                CASE_ID);
+        assertThat(claimantPersonalisation).hasSize(LoggerTestUtils.INTEGER_SEVEN)
+                .containsEntry(FIELD_HEARING_DATE, HEARING_DATE)
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, CASE_ID);
         for (String value : claimantPersonalisation.values()) {
             assertThat(value).isNotNull();
         }
@@ -163,9 +177,12 @@ class NocNotificationHelperTest {
     @Test
     void testBuildTribunalPersonalisationWithHearingDate() {
         caseData.setHearingCollection(new ArrayList<>());
-        Map<String, String> claimantPersonalisation = NocNotificationHelper.buildTribunalPersonalisation(caseData);
-        assertThat(claimantPersonalisation).hasSize(LoggerTestUtils.INTEGER_FIVE)
-                .containsEntry(FIELD_HEARING_DATE, NOT_SET);
+        Map<String, String> claimantPersonalisation = NocNotificationHelper.buildTribunalPersonalisation(caseData,
+                CASE_ID);
+        assertThat(claimantPersonalisation).hasSize(LoggerTestUtils.INTEGER_SEVEN)
+                .containsEntry(FIELD_HEARING_DATE, NOT_SET)
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, CASE_ID);
         for (String value : claimantPersonalisation.values()) {
             assertThat(value).isNotNull();
         }

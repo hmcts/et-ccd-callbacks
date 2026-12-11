@@ -65,6 +65,10 @@ class ServingServiceTest {
     @Captor
     private ArgumentCaptor<Map<String, Object>> personalisation;
 
+    private static final String PERSONALISATION_KEY_CCD_ID = "ccdId";
+    private static final String PERSONALISATION_KEY_CASE_ID = "caseId";
+    private static final String CCD_ID = "1683646754393041";
+
     @BeforeEach
     void setUp() throws URISyntaxException, IOException {
         emailService = spy(new EmailUtils());
@@ -87,7 +91,7 @@ class ServingServiceTest {
             .withRespondentRepresentative("Respondent Represented", "Rep LastName", "res@rep.com")
             .buildAsCaseDetails(ENGLANDWALES_CASE_TYPE_ID);
 
-        notifyCaseDetails.setCaseId("1683646754393041");
+        notifyCaseDetails.setCaseId(CCD_ID);
         notifyCaseData = notifyCaseDetails.getCaseData();
         notifyCaseData.setClaimant("Claimant LastName");
     }
@@ -245,7 +249,9 @@ class ServingServiceTest {
 
         servingService.sendNotifications(notifyCaseDetails);
         verify(emailService, times(1)).sendEmail(any(), eq("claimant@represented.com"), personalisation.capture());
-        assertThat(personalisation.getValue()).containsEntry(LINK_TO_EXUI, "exuiUrl1683646754393041");
+        assertThat(personalisation.getValue()).containsEntry(LINK_TO_EXUI, "exuiUrl" + CCD_ID);
+        assertThat(personalisation.getValue()).containsEntry(PERSONALISATION_KEY_CASE_ID, CCD_ID);
+        assertThat(personalisation.getValue()).containsEntry(PERSONALISATION_KEY_CCD_ID, CCD_ID);
     }
 
     @Test

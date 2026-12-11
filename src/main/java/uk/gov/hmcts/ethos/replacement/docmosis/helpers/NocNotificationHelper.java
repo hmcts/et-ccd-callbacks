@@ -8,20 +8,24 @@ import uk.gov.hmcts.et.common.model.ccd.types.ChangeOrganisationRequest;
 import uk.gov.hmcts.et.common.model.ccd.types.RespondentSumType;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.SolicitorRole;
 
-import java.text.ParseException;
-import java.text.SimpleDateFormat;
-import java.util.Date;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 import static com.google.common.base.Strings.isNullOrEmpty;
 import static java.util.Locale.UK;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CCD_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CLAIMANT;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.DATE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_CIT_UI;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PARTY_NAME;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CASE_NUMBER_WITH_UNDERSCORE;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_LIST_OF_RESPONDENTS;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_RESPONDENT_NAME_WITH_UNDERSCORE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Constants.MONTH_STRING_DATE_FORMAT;
 
 @Slf4j
@@ -30,6 +34,10 @@ public final class NocNotificationHelper {
     private static final String UNKNOWN = "Unknown";
     private static final String NOT_SET = "Not set";
     private static final String TRIBUNAL = "tribunal";
+    private static final DateTimeFormatter HEARING_DATE_INPUT_FORMATTER =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS", UK);
+    private static final DateTimeFormatter HEARING_DATE_OUTPUT_FORMATTER =
+            DateTimeFormatter.ofPattern(MONTH_STRING_DATE_FORMAT, UK);
 
     private NocNotificationHelper() {
         // Access through static methods
@@ -78,7 +86,7 @@ public final class NocNotificationHelper {
                                                                         String linkToCitUI) {
         Map<String, String> personalisation = new ConcurrentHashMap<>();
 
-        addCommonValues(caseDetails.getCaseData(), personalisation);
+        addCommonValues(caseDetails.getCaseData(), caseDetails.getCaseId(), personalisation);
         personalisation.put(PARTY_NAME, partyName);
         personalisation.put(CCD_ID, caseDetails.getCaseId());
         personalisation.put(LINK_TO_CIT_UI, linkToCitUI);
@@ -86,10 +94,10 @@ public final class NocNotificationHelper {
         return personalisation;
     }
 
-    public static Map<String, String> addCommonEmailValues(CaseData caseData) {
+    public static Map<String, String> addCommonEmailValues(CaseData caseData, String caseId) {
         Map<String, String> personalisation = new ConcurrentHashMap<>();
 
-        addCommonValues(caseData, personalisation);
+        addCommonValues(caseData, caseId, personalisation);
         return personalisation;
     }
 
@@ -97,19 +105,18 @@ public final class NocNotificationHelper {
         Map<String, String> personalisation = new ConcurrentHashMap<>();
 
         CaseData caseData = detail.getCaseData();
-        addCommonValues(caseData, personalisation);
-        personalisation.put("respondent_name", partyName);
-        personalisation.put("ccdId", detail.getCaseId());
-        personalisation.put("date", NOT_SET);
+        addCommonValues(caseData, detail.getCaseId(), personalisation);
+        personalisation.put(PERSONALISATION_KEY_RESPONDENT_NAME_WITH_UNDERSCORE, partyName);
+        personalisation.put(CCD_ID, detail.getCaseId());
+        personalisation.put(DATE, NOT_SET);
 
         String nextHearingDate = HearingsHelper.getEarliestFutureHearingDate(caseData.getHearingCollection());
 
         if (nextHearingDate != null) {
             try {
-                Date hearingStartDate = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS", UK).parse(nextHearingDate);
-                personalisation.put("date",
-                        new SimpleDateFormat(MONTH_STRING_DATE_FORMAT, UK).format(hearingStartDate));
-            } catch (ParseException ignored) {
+                LocalDateTime hearingStartDate = LocalDateTime.parse(nextHearingDate, HEARING_DATE_INPUT_FORMATTER);
+                personalisation.put("date", hearingStartDate.format(HEARING_DATE_OUTPUT_FORMATTER));
+            } catch (DateTimeParseException ignored) {
                 log.warn("Failed to parse nextHearingDate");
             }
         }
@@ -117,19 +124,22 @@ public final class NocNotificationHelper {
         return personalisation;
     }
 
-    public static Map<String, String> buildTribunalPersonalisation(CaseData caseData) {
-        Map<String, String> personalisation = addCommonEmailValues(caseData);
+    public static Map<String, String> buildTribunalPersonalisation(CaseData caseData, String caseId) {
+        Map<String, String> personalisation = addCommonEmailValues(caseData, caseId);
         personalisation.put(DATE, ReferralHelper.getNearestHearingToReferral(caseData, NOT_SET));
-        personalisation.put(TRIBUNAL, isNullOrEmpty(caseData.getTribunalAndOfficeLocation()) ? UNKNOWN :
-                caseData.getTribunalAndOfficeLocation());
+        personalisation.put(TRIBUNAL, isNullOrEmpty(caseData.getTribunalAndOfficeLocation())
+                ? UNKNOWN : caseData.getTribunalAndOfficeLocation());
 
         return personalisation;
     }
 
-    private static void addCommonValues(CaseData caseData, Map<String, String> personalisation) {
+    private static void addCommonValues(CaseData caseData, String caseId, Map<String, String> personalisation) {
         personalisation.put(CLAIMANT, caseData.getClaimant());
-        personalisation.put("list_of_respondents", getListOfRespondents(caseData));
-        personalisation.put("case_number", caseData.getEthosCaseReference());
+
+        personalisation.put(PERSONALISATION_KEY_LIST_OF_RESPONDENTS, getListOfRespondents(caseData));
+        personalisation.put(PERSONALISATION_KEY_CASE_NUMBER_WITH_UNDERSCORE, caseData.getEthosCaseReference());
+        personalisation.put(CASE_ID, caseId);
+        personalisation.put(CCD_ID, caseId);
     }
 
     @NotNull

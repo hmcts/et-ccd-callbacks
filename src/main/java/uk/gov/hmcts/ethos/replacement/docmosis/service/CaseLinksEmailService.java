@@ -1,7 +1,6 @@
 package uk.gov.hmcts.ethos.replacement.docmosis.service;
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -22,9 +21,10 @@ import java.util.List;
 import java.util.Map;
 
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.NO;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CCD_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.NotificationHelper.getRespondentRepresentative;
 
-@Slf4j
 @Service
 @RequiredArgsConstructor
 public class CaseLinksEmailService {
@@ -96,7 +96,7 @@ public class CaseLinksEmailService {
             if (representative != null) {
                 sendEmailToLegalRep(caseId, representative, caseData, isLinking);
             } else {
-                sendEmailToUnrepresentedRespondent(respondent, caseData, templateId);
+                sendEmailToUnrepresentedRespondent(caseDetails.getCaseId(), respondent, caseData, templateId);
             }
         }
     }
@@ -106,7 +106,9 @@ public class CaseLinksEmailService {
             Map<String, Object> claimantPersonalisation = Map.of(
                     CASE_NUMBER, caseData.getEthosCaseReference(),
                     CASE_LINK, "To manage your case, go to "
-                            + emailService.getCitizenCaseLink(caseId)
+                            + emailService.getCitizenCaseLink(caseId),
+                    CCD_ID, caseId,
+                    CASE_ID, caseId
             );
             String emailAddress = caseData.getClaimantType().getClaimantEmailAddress();
             if (StringUtils.isNotEmpty(emailAddress)) {
@@ -131,13 +133,16 @@ public class CaseLinksEmailService {
             Map<String, Object> repPersonalisation = Map.of(
                     CASE_TITLE, claimant + " vs " + respondents,
                     CASE_NUMBER, caseData.getEthosCaseReference(),
-                    CASE_LINK, emailService.getExuiCaseLink(caseId)
+                    CASE_LINK, emailService.getExuiCaseLink(caseId),
+                    CCD_ID, caseId,
+                    CASE_ID, caseId
             );
             emailService.sendEmail(repEmailTemplateId, legalRepEmail, repPersonalisation);
         }
     }
 
-    private void sendEmailToUnrepresentedRespondent(RespondentSumTypeItem respondent,
+    private void sendEmailToUnrepresentedRespondent(String caseId,
+                                                    RespondentSumTypeItem respondent,
                                                     CaseData caseData,
                                                     String templateId) {
         String respondentEmail =
@@ -145,7 +150,9 @@ public class CaseLinksEmailService {
         if (StringUtils.isNotEmpty(respondentEmail)) {
             Map<String, Object> respondentPersonalisation = Map.of(
                     CASE_NUMBER, caseData.getEthosCaseReference(),
-                    CASE_LINK, ""
+                    CASE_LINK, StringUtils.EMPTY,
+                    CASE_ID, caseId,
+                    CCD_ID, caseId
             );
             emailService.sendEmail(templateId, respondentEmail, respondentPersonalisation);
         }

@@ -13,6 +13,7 @@ import uk.gov.hmcts.et.common.model.ccd.types.PseResponseType;
 import uk.gov.hmcts.et.common.model.ccd.types.RespondNotificationType;
 import uk.gov.hmcts.et.common.model.ccd.types.SendNotificationType;
 import uk.gov.hmcts.et.common.model.ccd.types.SendNotificationTypeItem;
+import uk.gov.hmcts.ethos.replacement.docmosis.domain.notifications.NotificationViews;
 import uk.gov.hmcts.reform.ccd.client.model.CaseDataContent;
 import uk.gov.hmcts.reform.ccd.client.model.CaseDetails;
 import uk.gov.hmcts.reform.ccd.client.model.StartEventResponse;
@@ -65,7 +66,7 @@ public class SendNotificationService {
         List<SendNotificationTypeItem> notifications = caseData.getSendNotificationCollection();
         for (SendNotificationTypeItem item : notifications) {
             if (item.getId().equals(request.getSendNotificationId())) {
-                if (item.getValue().getNotificationState().equals(NOT_VIEWED_YET)) {
+                if (NotificationViews.canMarkAsViewed(item.getValue())) {
                     item.getValue().setNotificationState(VIEWED);
                 }
                 setTribunalResponsesAsViewed(item.getValue().getRespondNotificationTypeCollection());

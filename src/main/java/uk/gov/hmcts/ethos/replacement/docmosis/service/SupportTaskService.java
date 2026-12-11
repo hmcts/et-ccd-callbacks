@@ -47,7 +47,8 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.service.PartyCaseFlagUtils
 public class SupportTaskService {
     private final SupportTaskConfiguration configuration;
 
-    public void prepareReviewSupportTasks(CaseData caseData) {
+    public void prepareReviewSupportTasks(CaseData caseData, CaseData caseDataBefore) {
+        retainCreatedTaskState(caseData, caseDataBefore);
         prepareTasks(caseData, claimantFlagDetails(caseData.getAllPartyFlags()));
     }
 
@@ -73,7 +74,8 @@ public class SupportTaskService {
                 : flagDetails(flags.getClaimantFlags(), flags.getClaimantExternalFlags()).toList();
     }
 
-    public void prepareRespondentReviewSupportTasks(CaseData caseData) {
+    public void prepareRespondentReviewSupportTasks(CaseData caseData, CaseData caseDataBefore) {
+        retainCreatedTaskState(caseData, caseDataBefore);
         prepareTasks(caseData, respondentFlagDetails(caseData.getAllPartyFlags()).toList());
     }
 

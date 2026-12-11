@@ -288,13 +288,17 @@ public class Et1SubmissionService {
 
     /**
      * Checks for vexation by querying ElasticSearch for cases. It checks to see if a claimant has submitted 4 or more
-     * claims in the last 6 months. Note the query is in a String format to allow the usage of _source that works
+     * claims in the last 6 months. Skips the check when the claimant is represented (e.g. a non-MyHMCTS representative
+     * submitting via the citizen portal). Note the query is in a String format to allow the usage of _source that works
      * with CCD's ElasticSearch.
      * @param caseDetails the case details
      * @param userToken the user token
      */
     public void vexationCheck(CaseDetails caseDetails, String userToken) {
-        if (!featureToggleService.isFeatureEnabled("vexationCheck")) {
+        CaseData caseData = caseDetails.getCaseData();
+        if (!featureToggleService.isFeatureEnabled("vexationCheck")
+                || caseData == null
+                || YES.equals(caseData.getClaimantRepresentedQuestion())) {
             return;
         }
         String query = """
@@ -335,12 +339,12 @@ public class Et1SubmissionService {
         }
 
         AdditionalCaseInfoType additionalCaseInfoType = Optional.ofNullable(
-                caseDetails.getCaseData().getAdditionalCaseInfoType()
+                caseData.getAdditionalCaseInfoType()
         ).orElse(new AdditionalCaseInfoType());
         additionalCaseInfoType.setInterventionRequired(YES);
-        caseDetails.getCaseData().setAdditionalCaseInfoType(additionalCaseInfoType);
+        caseData.setAdditionalCaseInfoType(additionalCaseInfoType);
 
-        caseDetails.getCaseData().setCaseNotes(setVexationNotes(submitEventList));
+        caseData.setCaseNotes(setVexationNotes(submitEventList));
         FlagsImageHelper.buildFlagsImageFileName(caseDetails);
 
     }

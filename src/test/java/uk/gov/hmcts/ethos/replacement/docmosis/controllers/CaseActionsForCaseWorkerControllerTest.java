@@ -380,11 +380,11 @@ class CaseActionsForCaseWorkerControllerTest extends BaseControllerTest {
                 .andExpect(status().isOk());
 
         if ("SUBMIT_CASE_DRAFT".equals(eventId)) {
-            verify(supportTaskService).prepareReviewSupportTasks(any(CaseData.class));
+            verify(supportTaskService).prepareReviewSupportTasks(any(CaseData.class), nullable(CaseData.class));
             verify(supportTaskService, never()).prepareUpdatedCaseReviewSupportTasks(any(), any());
         } else {
             verify(supportTaskService).prepareUpdatedCaseReviewSupportTasks(any(CaseData.class), any(CaseData.class));
-            verify(supportTaskService, never()).prepareReviewSupportTasks(any());
+            verify(supportTaskService, never()).prepareReviewSupportTasks(any(), any());
         }
         verify(supportTaskService).prepareArrangeSupportTask(
                 any(CaseData.class), any(CaseData.class));
@@ -405,7 +405,7 @@ class CaseActionsForCaseWorkerControllerTest extends BaseControllerTest {
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk());
 
-        verify(supportTaskService, never()).prepareReviewSupportTasks(any(CaseData.class));
+        verify(supportTaskService, never()).prepareReviewSupportTasks(any(CaseData.class), nullable(CaseData.class));
         verify(supportTaskService, never()).prepareArrangeSupportTask(
                 any(CaseData.class), nullable(CaseData.class));
         verify(caseManagementForCaseWorkerService, never()).setNextListedDate(any(CaseData.class));
@@ -424,9 +424,11 @@ class CaseActionsForCaseWorkerControllerTest extends BaseControllerTest {
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk());
 
-        verify(supportTaskService).prepareRespondentReviewSupportTasks(any(CaseData.class));
-        verify(supportTaskService).prepareNewFlagArrangeSupportTask(
+        verify(supportTaskService).prepareRespondentReviewSupportTasks(
                 any(CaseData.class), nullable(CaseData.class));
+        verify(supportTaskService).prepareArrangeSupportTask(
+                any(CaseData.class), nullable(CaseData.class));
+        verify(supportTaskService, never()).prepareNewFlagArrangeSupportTask(any(), any());
         verify(caseManagementForCaseWorkerService).setNextListedDate(any(CaseData.class));
     }
 
@@ -644,10 +646,11 @@ class CaseActionsForCaseWorkerControllerTest extends BaseControllerTest {
                         is("Rejection comment")));
     }
 
-    @Test
+    @ParameterizedTest
+    @ValueSource(strings = {"SUBMIT_ET3_FORM", "UPDATE_ET3_FORM"})
     @SneakyThrows
-    void doesNotPrepareReviewSupportTasksWhenCaseFlagsV2IsDisabled() {
-        ((ObjectNode) requestContent2).put("event_id", "SUBMIT_ET3_FORM");
+    void doesNotPrepareReviewSupportTasksWhenCaseFlagsV2IsDisabled(String eventId) {
+        ((ObjectNode) requestContent2).put("event_id", eventId);
 
         mvc.perform(post(SUPPORT_TASKS_URL)
                         .content(requestContent2.toString())
@@ -655,7 +658,7 @@ class CaseActionsForCaseWorkerControllerTest extends BaseControllerTest {
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk());
 
-        verify(supportTaskService, never()).prepareRespondentReviewSupportTasks(any(CaseData.class));
+        verify(supportTaskService, never()).prepareRespondentReviewSupportTasks(any(), any());
         verify(supportTaskService, never()).prepareNewFlagReviewSupportTasks(
                 any(CaseData.class), any(CaseData.class));
         verify(supportTaskService, never()).prepareManagedReviewSupportTasks(

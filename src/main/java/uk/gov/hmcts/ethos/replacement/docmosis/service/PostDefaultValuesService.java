@@ -100,7 +100,7 @@ public class PostDefaultValuesService {
                     ? null
                     : ccdRequest.getCaseDetailsBefore().getCaseData();
             if (EVENT_SUBMIT_CASE_DRAFT.equals(eventId)) {
-                supportTaskService.prepareReviewSupportTasks(caseData);
+                supportTaskService.prepareReviewSupportTasks(caseData, caseDataBefore);
             } else {
                 supportTaskService.prepareUpdatedCaseReviewSupportTasks(caseData, caseDataBefore);
             }
@@ -116,7 +116,9 @@ public class PostDefaultValuesService {
 
         if (featureToggleService.citizenEt1Generation() && EVENT_SUBMIT_CASE_DRAFT.equals(eventId)) {
             et1SubmissionService.createAndUploadEt1Docs(caseDetails, userToken);
-            et1SubmissionService.vexationCheck(caseDetails, userToken);
+            if (!Constants.YES.equals(caseData.getClaimantRepresentedQuestion())) {
+                et1SubmissionService.vexationCheck(caseDetails, userToken);
+            }
         }
 
         log.info("PostDefaultValues for case: {} {}", caseDetails.getCaseTypeId(), caseData.getEthosCaseReference());

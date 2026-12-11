@@ -191,10 +191,27 @@ class SupportTaskServiceTest {
 
     @ParameterizedTest
     @MethodSource("eligibleFlagScenarios")
+    void claimantSubmissionRetainsExistingReviewWhenIncomingStateIsMissing(String flagCode, String taskType) {
+        CaseData before = new CaseData();
+        before.setSupportTaskState(new SupportTaskState());
+        setTaskCreated(taskState(before), taskType, YES);
+        for (boolean external : List.of(false, true)) {
+            CaseData current = caseDataWithClaimantFlag(flagCode, STATUS_REQUESTED, external);
+
+            service.prepareReviewSupportTasks(current, before);
+
+            assertEquals(YES, getTaskCreated(taskState(current), taskType));
+            assertNull(getTaskRequired(taskState(current), taskType));
+            assertEquals(YES, getTaskCreated(taskState(before), taskType));
+        }
+    }
+
+    @ParameterizedTest
+    @MethodSource("eligibleFlagScenarios")
     void prepares_each_eligible_task_type_once_per_case(String flagCode, String taskType) {
         CaseData caseData = caseDataWithClaimantFlag(flagCode, STATUS_REQUESTED, false);
 
-        service.prepareReviewSupportTasks(caseData);
+        service.prepareReviewSupportTasks(caseData, null);
 
         assertEquals(TASK_TYPE_ADMIN.equals(taskType) ? YES : null,
                 taskState(caseData).getAdminTaskRequired());
@@ -202,7 +219,7 @@ class SupportTaskServiceTest {
                 taskState(caseData).getLegalOfficerTaskRequired());
         assertEquals(TASK_TYPE_JUDGE.equals(taskType) ? YES : null,
                 taskState(caseData).getJudgeTaskRequired());
-        service.prepareReviewSupportTasks(caseData);
+        service.prepareReviewSupportTasks(caseData, null);
 
         assertNull(taskState(caseData).getAdminTaskRequired());
         assertNull(taskState(caseData).getLegalOfficerTaskRequired());
@@ -213,7 +230,7 @@ class SupportTaskServiceTest {
     void prepares_task_for_requested_external_claimant_flag() {
         CaseData caseData = caseDataWithClaimantFlag("RA0029", STATUS_REQUESTED, true);
 
-        service.prepareReviewSupportTasks(caseData);
+        service.prepareReviewSupportTasks(caseData, null);
 
         assertEquals(YES, taskState(caseData).getJudgeTaskCreated());
         assertEquals(YES, taskState(caseData).getJudgeTaskRequired());
@@ -228,7 +245,7 @@ class SupportTaskServiceTest {
     void prepares_admin_review_task_for_each_configured_other_flag_path(List<String> path) {
         CaseData caseData = caseDataWithClaimantFlag(OTHER_FLAG_CODE, STATUS_REQUESTED, false, path);
 
-        service.prepareReviewSupportTasks(caseData);
+        service.prepareReviewSupportTasks(caseData, null);
 
         assertEquals(YES, taskState(caseData).getAdminTaskCreated());
         assertEquals(YES, taskState(caseData).getAdminTaskRequired());
@@ -240,8 +257,8 @@ class SupportTaskServiceTest {
                 List.of("Party", "Other"));
         CaseData missingPath = caseDataWithClaimantFlag(OTHER_FLAG_CODE, STATUS_REQUESTED, false);
 
-        service.prepareReviewSupportTasks(unconfiguredPath);
-        service.prepareReviewSupportTasks(missingPath);
+        service.prepareReviewSupportTasks(unconfiguredPath, null);
+        service.prepareReviewSupportTasks(missingPath, null);
 
         assertNull(taskState(unconfiguredPath).getAdminTaskCreated());
         assertNull(taskState(missingPath).getAdminTaskCreated());
@@ -283,7 +300,7 @@ class SupportTaskServiceTest {
                 .respondent3ExternalFlags(caseFlags("respondent-3-flag", "RA0034", STATUS_REQUESTED))
                 .build());
 
-        service.prepareRespondentReviewSupportTasks(caseData);
+        service.prepareRespondentReviewSupportTasks(caseData, null);
 
         assertEquals(YES, taskState(caseData).getLegalOfficerTaskCreated());
         assertEquals(YES, taskState(caseData).getLegalOfficerTaskRequired());
@@ -293,7 +310,7 @@ class SupportTaskServiceTest {
     void respondent_event_does_not_use_a_claimant_flag() {
         CaseData caseData = caseDataWithClaimantFlag("RA0033", STATUS_REQUESTED, false);
 
-        service.prepareRespondentReviewSupportTasks(caseData);
+        service.prepareRespondentReviewSupportTasks(caseData, null);
 
         assertNull(taskState(caseData).getAdminTaskCreated());
     }
@@ -611,7 +628,7 @@ class SupportTaskServiceTest {
         CaseData caseData = caseDataWithFlags(flagCode, STATUS_REQUESTED, secondFlagCode, STATUS_ACTIVE);
         setTaskCreated(taskState(caseData), taskType, CCD_FALSE);
 
-        service.prepareReviewSupportTasks(caseData);
+        service.prepareReviewSupportTasks(caseData, null);
 
         assertEquals(YES, getTaskCreated(taskState(caseData), taskType));
         assertEquals(YES, getTaskRequired(taskState(caseData), taskType));
@@ -813,7 +830,7 @@ class SupportTaskServiceTest {
     void does_not_prepare_tasks_for_ineligible_flags(String flagCode, String status) {
         CaseData caseData = caseDataWithClaimantFlag(flagCode, status, false);
 
-        service.prepareReviewSupportTasks(caseData);
+        service.prepareReviewSupportTasks(caseData, null);
 
         assertNull(taskState(caseData).getAdminTaskCreated());
         assertNull(taskState(caseData).getLegalOfficerTaskCreated());
@@ -829,7 +846,7 @@ class SupportTaskServiceTest {
     @ValueSource(strings = {"RA0003", "RA9999"})
     void unconfigured_ra_codes_require_admin_review_but_not_arrange(String code) {
         CaseData data = caseDataWithClaimantFlag(code, STATUS_REQUESTED, false);
-        service.prepareReviewSupportTasks(data);
+        service.prepareReviewSupportTasks(data, null);
         assertEquals(YES, taskState(data).getAdminTaskRequired());
         assertNull(taskState(data).getJudgeTaskRequired());
         assertNull(taskState(data).getLegalOfficerTaskRequired());
@@ -855,7 +872,7 @@ class SupportTaskServiceTest {
     @MethodSource("adminPathPrefixScenarios")
     void other_flags_use_reasonable_adjustment_parent_prefix(List<String> path, boolean eligible) {
         CaseData data = caseDataWithClaimantFlag(OTHER_FLAG_CODE, STATUS_REQUESTED, true, path);
-        service.prepareReviewSupportTasks(data);
+        service.prepareReviewSupportTasks(data, null);
         assertEquals(eligible ? YES : null, taskState(data).getAdminTaskRequired());
         service.prepareReviewSupportRequest(data, EVENT_REVIEW_ADMIN_SUPPORT_REQUEST);
         assertEquals(eligible ? 1 : 0, data.getReviewSupportRequestFlags().size());
@@ -873,7 +890,7 @@ class SupportTaskServiceTest {
     void arrange_only_requested_flags_create_one_admin_review_and_appear_in_review_list(String code) {
         CaseData data = caseDataWithClaimantFlag(code, STATUS_REQUESTED, true);
 
-        service.prepareReviewSupportTasks(data);
+        service.prepareReviewSupportTasks(data, null);
         service.prepareReviewSupportRequest(data, EVENT_REVIEW_ADMIN_SUPPORT_REQUEST);
 
         assertEquals(YES, taskState(data).getAdminTaskRequired());
@@ -884,7 +901,7 @@ class SupportTaskServiceTest {
         assertEquals(code, data.getReviewSupportRequestFlags().getFirst().getValue()
                 .getDetails().getFirst().getValue().getFlagCode());
 
-        service.prepareReviewSupportTasks(data);
+        service.prepareReviewSupportTasks(data, null);
 
         assertNull(taskState(data).getAdminTaskRequired());
         assertTrue(service.reviewTaskTypesToClose(data).isEmpty());
@@ -906,7 +923,7 @@ class SupportTaskServiceTest {
         assertEquals(NO, taskState(data).getAdminTaskCreated());
 
         CaseData fresh = caseDataWithClaimantFlag("RA0017", status, false);
-        service.prepareReviewSupportTasks(fresh);
+        service.prepareReviewSupportTasks(fresh, null);
         assertNull(taskState(fresh).getAdminTaskRequired());
     }
 
@@ -922,7 +939,7 @@ class SupportTaskServiceTest {
         SupportTaskService configuredService = new SupportTaskService(config);
         CaseData data = caseDataWithClaimantFlag("RA0017", STATUS_REQUESTED, false);
 
-        configuredService.prepareReviewSupportTasks(data);
+        configuredService.prepareReviewSupportTasks(data, null);
         configuredService.prepareReviewSupportRequest(data, EVENT_REVIEW_ADMIN_SUPPORT_REQUEST);
 
         assertNull(taskState(data).getAdminTaskRequired());
@@ -938,12 +955,12 @@ class SupportTaskServiceTest {
         SupportTaskService configuredService = new SupportTaskService(config);
         CaseData data = caseDataWithClaimantFlag(OTHER_FLAG_CODE, STATUS_REQUESTED, false, HELP_WITH_FORMS_PATH);
 
-        configuredService.prepareReviewSupportTasks(data);
+        configuredService.prepareReviewSupportTasks(data, null);
         assertEquals(YES, taskState(data).getAdminTaskRequired());
 
         config.getReview().setJudgePathFlags(List.of(pathFlag(OTHER_FLAG_CODE, HELP_WITH_FORMS_PATH)));
         CaseData mapped = caseDataWithClaimantFlag(OTHER_FLAG_CODE, STATUS_REQUESTED, false, HELP_WITH_FORMS_PATH);
-        configuredService.prepareReviewSupportTasks(mapped);
+        configuredService.prepareReviewSupportTasks(mapped, null);
         assertNull(taskState(mapped).getAdminTaskRequired());
         assertEquals(YES, taskState(mapped).getJudgeTaskRequired());
     }
@@ -1104,17 +1121,17 @@ class SupportTaskServiceTest {
                 new SupportTaskService.ArrangeSupportTask("respondent-3-active", "Intermediary")),
                 service.additionalArrangeSupportTasks(caseData, new CaseData()));
 
-        service.prepareRespondentReviewSupportTasks(caseData);
+        service.prepareRespondentReviewSupportTasks(caseData, null);
         assertNull(taskState(caseData).getJudgeTaskRequired());
         assertEquals(YES, taskState(caseData).getJudgeTaskCreated());
     }
 
     private void prepareSubmissionTasks(CaseData current, CaseData before, boolean respondent) {
         if (respondent) {
-            service.prepareRespondentReviewSupportTasks(current);
-            service.prepareNewFlagArrangeSupportTask(current, before);
+            service.prepareRespondentReviewSupportTasks(current, before);
+            service.prepareArrangeSupportTask(current, before);
         } else {
-            service.prepareReviewSupportTasks(current);
+            service.prepareReviewSupportTasks(current, before);
             service.prepareArrangeSupportTask(current, before);
         }
     }

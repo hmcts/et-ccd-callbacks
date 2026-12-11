@@ -92,8 +92,6 @@ public class CaseService {
     private final JurisdictionCodesMapper jurisdictionCodesMapper;
     private final CaseOfficeService caseOfficeService;
     private static final String ALL_CASES_QUERY = "{\"size\":10000,\"query\":{\"match_all\": {}}}";
-    private static final String VARY_REVOKE_AN_ORDER = "Vary/revoke an order";
-    private static final String VARY_OR_REVOKE_AN_ORDER_APP_TYPE = "Vary or revoke an order";
     private final FeatureToggleService featureToggleService;
 
     /**
@@ -601,19 +599,15 @@ public class CaseService {
             docList = new ArrayList<>();
         }
 
-        String applicationType = VARY_REVOKE_AN_ORDER.equals(
-            respondentTse.getContactApplicationClaimantType())
-            ? VARY_OR_REVOKE_AN_ORDER_APP_TYPE :
-            respondentTse.getContactApplicationClaimantType();
-
+        String applicationType = respondentTse.getContactApplicationType();
         String docName = "Application %d - %s.pdf".formatted(
-            ApplicationService.getNextApplicationNumber(caseData), applicationType);
+            ApplicationService.getNextApplicationNumber(caseData), applicationType)
+            .replace("/", " or ");
         PdfDecodedMultipartFile pdfDecodedMultipartFile =
             pdfUploadService.convertRespondentTseIntoMultipartFile(respondentTse,
                                                                  caseData.getEthosCaseReference(),
                                                                  docName);
-        String applicationDocMapping = DocumentHelper.respondentApplicationToDocType(
-            respondentTse.getContactApplicationType());
+        String applicationDocMapping = DocumentHelper.respondentApplicationToDocType(applicationType);
         String topLevel = DocumentHelper.getTopLevelDocument(applicationDocMapping);
 
         docList.add(caseDocumentService.createDocumentTypeItemLevels(

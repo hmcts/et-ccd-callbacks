@@ -13,22 +13,29 @@ import uk.gov.hmcts.et.common.model.ccd.CaseData;
 import uk.gov.hmcts.et.common.model.ccd.CaseDetails;
 import uk.gov.hmcts.et.common.model.ccd.SubmitEvent;
 import uk.gov.hmcts.et.common.model.ccd.items.ListTypeItem;
+import uk.gov.hmcts.et.common.model.ccd.items.RespondentSumTypeItem;
 import uk.gov.hmcts.et.common.model.ccd.types.CaseLink;
+import uk.gov.hmcts.et.common.model.ccd.types.ClaimantIndType;
 import uk.gov.hmcts.et.common.model.ccd.types.LinkReason;
 import uk.gov.hmcts.et.common.model.ccd.types.RespondentSumType;
+import uk.gov.hmcts.ethos.replacement.docmosis.helpers.Helper;
 import uk.gov.hmcts.ethos.utils.CaseDataBuilder;
 
 import java.util.List;
 import java.util.Map;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.ENGLANDWALES_CASE_TYPE_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_NUMBER;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CASE_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CCD_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.service.CaseLinksEmailService.CASE_LINK;
+import static uk.gov.hmcts.ethos.replacement.docmosis.service.CaseLinksEmailService.CASE_TITLE;
 
 @ExtendWith(SpringExtension.class)
 class CaseLinksEmailServiceTest {
@@ -37,6 +44,10 @@ class CaseLinksEmailServiceTest {
     private static final String CLAIMANT_UNREPRESENTED_EMAIL = "claimant@unrepresented.com";
     private static final String LEGAL_REP = "legalRep";
     private static final String AUTH_TOKEN = "Bearer eyJhbGJbpjciOiJIUzI1NiJ9";
+    private static final String ETHOS_CASE_REFERENCE = "6000001/2026";
+    private static final String CASE_ID = "1234567890123456";
+    private static final String CLAIMANT_FIRST_NAME = "Claimant";
+    private static final String CLAIMANT_LAST_NAME = "Last";
 
     private static final String CASE_LINKED_TEMPLATE_ID_FIELD_NAME = "caseLinkedTemplateId";
     private static final String CASE_LINKED_TEMPLATE_ID_VALUE = "1";
@@ -272,4 +283,53 @@ class CaseLinksEmailServiceTest {
                 .reasonForLink(linkReasons).build();
     }
 
+    @Test
+    void theGetClaimantPersonalisation() {
+        CaseData caseData = new CaseData();
+        caseData.setEthosCaseReference(ETHOS_CASE_REFERENCE);
+        Map<String, Object> tmpClaimantPersonalisation = caseLinksEmailService
+                .getClaimantPersonalisation(CASE_ID, caseData);
+        when(emailService.getCitizenCaseLink(CASE_ID)).thenReturn(CASE_LINK);
+        assertThat(tmpClaimantPersonalisation).containsEntry("caseNumber", ETHOS_CASE_REFERENCE)
+                .containsEntry("linkToManageCase", "To manage your case, go to " + CASE_LINK)
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, CASE_ID);
+    }
+
+    @Test
+    void theGetLegalRepPersonalisation() {
+        CaseData caseData = new CaseData();
+        caseData.setEthosCaseReference(ETHOS_CASE_REFERENCE);
+        ClaimantIndType claimantIndType = new ClaimantIndType();
+        claimantIndType.setClaimantFirstNames(CLAIMANT_FIRST_NAME);
+        claimantIndType.setClaimantLastName(CLAIMANT_LAST_NAME);
+        caseData.setClaimantIndType(claimantIndType);
+        RespondentSumTypeItem respondent = new RespondentSumTypeItem();
+        respondent.setValue(new RespondentSumType());
+        respondent.getValue().setRespondentName(RESPONDENT_NAME);
+        caseData.setRespondentCollection(List.of(respondent));
+        String claimant = caseData.getClaimantIndType().getClaimantFirstNames()
+                + StringUtils.SPACE
+                + caseData.getClaimantIndType().getClaimantLastName();
+        String respondents = Helper.getRespondentNames(caseData);
+        when(emailService.getExuiCaseLink(CASE_ID)).thenReturn(CASE_LINK);
+        Map<String, Object> tmpRepPersonalisation = caseLinksEmailService.getLegalRepPersonalisation(caseData, CASE_ID);
+        assertThat(tmpRepPersonalisation).containsEntry(CASE_TITLE, claimant + " vs " + respondents)
+                .containsEntry(CASE_NUMBER, caseData.getEthosCaseReference())
+                .containsEntry(CASE_LINK, CASE_LINK)
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, CASE_ID);
+    }
+
+    @Test
+    void theGetRespondentPersonalisation() {
+        CaseData caseData = new CaseData();
+        caseData.setEthosCaseReference(ETHOS_CASE_REFERENCE);
+        Map<String, Object> respondentPersonalisation = caseLinksEmailService
+                .getRespondentPersonalisation(caseData, CASE_ID);
+        assertThat(respondentPersonalisation).containsEntry(CASE_NUMBER, caseData.getEthosCaseReference())
+                .containsEntry(CASE_LINK, StringUtils.EMPTY)
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, CASE_ID);
+    }
 }

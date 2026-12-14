@@ -100,7 +100,7 @@ public class PostDefaultValuesService {
                     ? null
                     : ccdRequest.getCaseDetailsBefore().getCaseData();
             if (EVENT_SUBMIT_CASE_DRAFT.equals(eventId)) {
-                supportTaskService.prepareReviewSupportTasks(caseData);
+                supportTaskService.prepareReviewSupportTasks(caseData, caseDataBefore);
             } else {
                 supportTaskService.prepareUpdatedCaseReviewSupportTasks(caseData, caseDataBefore);
             }

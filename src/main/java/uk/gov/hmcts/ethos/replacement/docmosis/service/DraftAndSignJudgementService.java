@@ -21,12 +21,12 @@ import java.time.ZoneId;
 import java.util.Map;
 
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
-import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_NUMBER;
-import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CCD_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CLAIMANT;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_DOCUMENT;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.NOT_PROVIDED;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CASE_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CCD_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.REASON_FOR_PUBLICATION;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.RESPONDENT_NAMES;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.SUBMITTED_DATE;
@@ -113,8 +113,8 @@ public class DraftAndSignJudgementService {
             SUBMITTED_DATE, UtilHelper.formatCurrentDate(LocalDate.now(ZoneId.of(EUROPE_LONDON))),
             USER_NAME, reportDataService.getUserFullName(userToken),
             LINK_TO_DOCUMENT, getLinkToDocument(judgement, userToken),
-            CCD_ID, caseDetails.getCaseId(),
-            CASE_ID, caseDetails.getCaseId()
+                PERSONALISATION_KEY_CCD_ID, caseDetails.getCaseId(),
+                PERSONALISATION_KEY_CASE_ID, caseDetails.getCaseId()
         );
     }
 

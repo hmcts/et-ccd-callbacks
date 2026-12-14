@@ -88,6 +88,8 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.constants.SupportTaskConst
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.SupportTaskConstants.EVENT_REVIEW_ADMIN_SUPPORT_REQUEST;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.SupportTaskConstants.EVENT_REVIEW_JUDGE_SUPPORT_REQUEST;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.SupportTaskConstants.EVENT_REVIEW_LEGAL_OFFICER_SUPPORT_REQUEST;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.SupportTaskConstants.EVENT_SUBMIT_ET3_FORM;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.SupportTaskConstants.EVENT_UPDATE_ET3_FORM;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.SupportTaskConstants.FLAG_STATUS_ACTIVE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.SupportTaskConstants.FLAG_STATUS_REQUESTED;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.SupportTaskConstants.TASK_TYPE_REVIEW_SUPPORT_ADMIN;
@@ -163,6 +165,97 @@ class SupportTaskCallbackLifecycleTest {
                 .flatMap(category -> Stream.of(TASK_LINK, MANUAL_REVIEW, EVENT_MANAGE_FLAGS, EVENT_MANAGE_SUPPORT)
                         .flatMap(route -> Stream.of(ENGLAND_WALES, SCOTLAND)
                                 .map(type -> Arguments.of(category, route, type))));
+    }
+
+    static Stream<Arguments> et3Events() {
+        return Stream.of(EVENT_SUBMIT_ET3_FORM, EVENT_UPDATE_ET3_FORM)
+                .flatMap(event -> Stream.of(ENGLAND_WALES, SCOTLAND).map(type -> Arguments.of(event, type)));
+    }
+
+    @ParameterizedTest
+    @MethodSource("et3Events")
+    void repeatedEt3UpdatesDoNotReplayActiveFlagsOrExistingReviews(String firstEvent, String type) throws Exception {
+        caseType = type;
+        CaseData before = new CaseData();
+        CaseFlagsType active = flags("existing-active", ADMIN_CODE, FLAG_STATUS_ACTIVE);
+        active.getDetails().getFirst().getValue().setDateTimeCreated("2026-12-10T10:00:00Z");
+        before.setAllPartyFlags(AllPartyFlags.builder().claimantExternalFlags(active)
+                .respondentFlags(flags("admin-request", ADMIN_CODE, FLAG_STATUS_REQUESTED))
+                .respondent1ExternalFlags(flags("judge-request", JUDGE_CODE, FLAG_STATUS_REQUESTED))
+                .respondent9Flags(flags("lo-request", LO_CODE, FLAG_STATUS_REQUESTED)).build());
+        SupportTaskState state = new SupportTaskState();
+        state.setAdminTaskCreated(YES);
+        state.setJudgeTaskCreated(YES);
+        state.setLegalOfficerTaskCreated(YES);
+        before.setSupportTaskState(state);
+
+        for (int iteration = 0; iteration < 3; iteration++) {
+            CaseData current = copy(before);
+            current.setSupportTaskState(null);
+            String event = iteration == 0 ? firstEvent : EVENT_UPDATE_ET3_FORM;
+            CaseData prepared = responseData(callback(ABOUT_TO_SUBMIT, event, current, before, null));
+
+            assertEquals(YES, prepared.getSupportTaskState().getAdminTaskCreated());
+            assertEquals(YES, prepared.getSupportTaskState().getJudgeTaskCreated());
+            assertEquals(YES, prepared.getSupportTaskState().getLegalOfficerTaskCreated());
+            assertNull(prepared.getSupportTaskState().getAdminTaskRequired());
+            assertNull(prepared.getSupportTaskState().getJudgeTaskRequired());
+            assertNull(prepared.getSupportTaskState().getLegalOfficerTaskRequired());
+            assertNull(prepared.getSupportTaskState().getArrangeSupportTaskName());
+            callback(SUBMITTED, event, prepared, before, null);
+            before = prepared;
+        }
+        verifyNoInteractions(ccdClient);
+    }
+
+    @ParameterizedTest
+    @MethodSource("et3Events")
+    void et3RequestsReuseClaimantReviewAndCreateArrangeTasksForEachNewActiveFlag(String event, String type)
+            throws Exception {
+        caseType = type;
+        CaseData before = new CaseData();
+        before.setAllPartyFlags(AllPartyFlags.builder()
+                .claimantFlags(flags("claimant-request", ADMIN_CODE, FLAG_STATUS_REQUESTED))
+                .claimantExternalFlags(flags("already-active", ADMIN_CODE, FLAG_STATUS_ACTIVE)).build());
+        SupportTaskState state = new SupportTaskState();
+        state.setAdminTaskCreated(YES);
+        before.setSupportTaskState(state);
+        CaseData current = copy(before);
+        current.setSupportTaskState(null);
+        current.getAllPartyFlags().setRespondentFlags(flags("new-request", ADMIN_CODE, FLAG_STATUS_REQUESTED));
+        current.getAllPartyFlags().setRespondentExternalFlags(flags("active-1", ADMIN_CODE, FLAG_STATUS_ACTIVE));
+        current.getAllPartyFlags().setRespondent2Flags(flags("active-2", ADMIN_CODE, FLAG_STATUS_ACTIVE));
+        current.getAllPartyFlags().setRespondent9ExternalFlags(flags("active-3", ADMIN_CODE, FLAG_STATUS_ACTIVE));
+
+        CaseData prepared = responseData(callback(ABOUT_TO_SUBMIT, event, current, before, null));
+
+        assertEquals(YES, prepared.getSupportTaskState().getAdminTaskCreated());
+        assertNull(prepared.getSupportTaskState().getAdminTaskRequired());
+        assertEquals(LIP_SPEAKER, prepared.getSupportTaskState().getArrangeSupportTaskName());
+        persisted = copy(prepared);
+        mockCcdPersistence();
+        callback(SUBMITTED, event, prepared, before, null);
+
+        assertEquals(List.of("active-2", "active-3"), committedArrangeFlags);
+        assertEquals(List.of(EVENT_CREATE_ARRANGE_SUPPORT_TASK, EVENT_CREATE_ARRANGE_SUPPORT_TASK), committedEvents);
+    }
+
+    @ParameterizedTest
+    @MethodSource("et3Events")
+    void et3CreatesOneReviewForMultipleRequestsWhenNoTaskExists(String event, String type) throws Exception {
+        caseType = type;
+        CaseData current = new CaseData();
+        current.setAllPartyFlags(AllPartyFlags.builder()
+                .respondentFlags(flags("first-request", ADMIN_CODE, FLAG_STATUS_REQUESTED))
+                .respondent9ExternalFlags(flags("second-request", ADMIN_CODE, FLAG_STATUS_REQUESTED)).build());
+
+        CaseData prepared = responseData(callback(ABOUT_TO_SUBMIT, event, current, new CaseData(), null));
+
+        assertEquals(YES, prepared.getSupportTaskState().getAdminTaskCreated());
+        assertEquals(YES, prepared.getSupportTaskState().getAdminTaskRequired());
+        assertNull(prepared.getSupportTaskState().getJudgeTaskRequired());
+        assertNull(prepared.getSupportTaskState().getLegalOfficerTaskRequired());
+        assertNull(prepared.getSupportTaskState().getArrangeSupportTaskName());
     }
 
     @ParameterizedTest

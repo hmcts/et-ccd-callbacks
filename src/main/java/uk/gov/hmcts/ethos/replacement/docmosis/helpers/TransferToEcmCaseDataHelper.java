@@ -268,6 +268,18 @@ public final class TransferToEcmCaseDataHelper {
                     document.getValue().getUploadedDocument(), UploadedDocumentType.class, mapper));
                 documentType.setCreationDate(document.getValue().getCreationDate());
                 documentType.setShortDescription(document.getValue().getShortDescription());
+                documentType.setTopLevelDocuments(document.getValue().getTopLevelDocuments());
+                documentType.setStartingClaimDocuments(document.getValue().getStartingClaimDocuments());
+                documentType.setResponseClaimDocuments(document.getValue().getResponseClaimDocuments());
+                documentType.setInitialConsiderationDocuments(document.getValue().getInitialConsiderationDocuments());
+                documentType.setCaseManagementDocuments(document.getValue().getCaseManagementDocuments());
+                documentType.setWithdrawalSettledDocuments(document.getValue().getWithdrawalSettledDocuments());
+                documentType.setHearingsDocuments(document.getValue().getHearingsDocuments());
+                documentType.setJudgmentAndReasonsDocuments(document.getValue().getJudgmentAndReasonsDocuments());
+                documentType.setReconsiderationDocuments(document.getValue().getReconsiderationDocuments());
+                documentType.setMiscDocuments(document.getValue().getMiscDocuments());
+                documentType.setDocumentType(document.getValue().getDocumentType());
+                documentType.setDateOfCorrespondence(document.getValue().getDateOfCorrespondence());
                 DocumentTypeItem documentTypeItem = new DocumentTypeItem();
                 documentTypeItem.setId(UUID.randomUUID().toString());
                 documentTypeItem.setValue(documentType);

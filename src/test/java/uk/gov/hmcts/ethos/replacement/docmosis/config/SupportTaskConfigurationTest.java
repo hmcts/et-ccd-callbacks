@@ -39,7 +39,7 @@ class SupportTaskConfigurationTest {
                 .details(ListTypeItem.from(FlagDetailType.builder().flagCode(code).status("Requested").build()))
                 .build()).build());
 
-        new SupportTaskService(configuration).prepareReviewSupportTasks(caseData);
+        new SupportTaskService(configuration).prepareReviewSupportTasks(caseData, null);
 
         assertThat(caseData.getSupportTaskState().getAdminTaskRequired()).isEqualTo("Yes");
         assertThat(caseData.getSupportTaskState().getJudgeTaskRequired()).isNull();

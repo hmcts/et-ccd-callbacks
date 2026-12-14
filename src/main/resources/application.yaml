@@ -81,6 +81,7 @@ ccd:
       zone: ${ET_RETAIN_AND_DISPOSE_ZONE:UTC}
       maximum-candidate-percentage-by-state:
         Delete: 100
+        AWAITING_SUBMISSION_TO_HMCTS: 50
       system-user:
         username: ${ET_COS_SYSTEM_USER}
         password: ${ET_COS_SYSTEM_USER_PASSWORD}
@@ -341,6 +342,9 @@ cron:
   ecmMigrationNocCaseIds: ${CRON_ECM_MIGRATION_NOC_CASE_IDS:}
   ecmMigrationNocDryRun: ${CRON_ECM_MIGRATION_NOC_DRY_RUN:false}
   ecmMigrationNocConcurrency: ${CRON_ECM_MIGRATION_NOC_CONCURRENCY:20}
+  ecmMigrationRestoreStateCaseIds: ${CRON_ECM_MIGRATION_RESTORE_STATE_CASE_IDS:}
+  ecmMigrationRestoreStateDryRun: ${CRON_ECM_MIGRATION_RESTORE_STATE_DRY_RUN:true}
+  ecmMigrationRestoreStateConcurrency: ${CRON_ECM_MIGRATION_RESTORE_STATE_CONCURRENCY:15}
   clearCaseTtlMaxCasesPerSearch: ${CRON_CLEAR_CASE_TTL_MAX_CASES_PER_SEARCH:500}
   clearCaseTtlMaxCasesToProcess: ${CRON_CLEAR_CASE_TTL_MAX_CASES_TO_PROCESS:1000}
   clearCaseTtlConcurrency: ${CRON_CLEAR_CASE_TTL_CONCURRENCY:15}

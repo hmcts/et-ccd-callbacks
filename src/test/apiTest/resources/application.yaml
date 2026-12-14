@@ -261,3 +261,6 @@ queue:
     poll-interval: 1000
     batch-size: 10
     threads: 15
+
+employment-rights-act:
+  era-start-date: ${EMPLOYMENT_RIGHTS_ACT_ERA_START_DATE:2026-10-01}

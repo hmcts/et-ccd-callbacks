@@ -1,6 +1,5 @@
 package uk.gov.hmcts.ethos.replacement.docmosis.helpers;
 
-import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.ObjectUtils;
 import uk.gov.hmcts.ecm.common.helpers.DocumentHelper;
@@ -12,6 +11,7 @@ import uk.gov.hmcts.et.common.model.ccd.types.ClaimantIndType;
 import uk.gov.hmcts.et.common.model.ccd.types.DocumentType;
 import uk.gov.hmcts.et.common.model.ccd.types.UploadedDocumentType;
 import uk.gov.hmcts.et.common.model.generic.BaseCaseData;
+import uk.gov.hmcts.ethos.replacement.docmosis.utils.NotificationUtils;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -49,13 +49,10 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServ
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.INITIAL_TITLE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LAST_NAME;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_CITIZEN_HUB;
-import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CASE_ID;
-import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CCD_ID;
 
 /**
  * Helper methods for the Upload Documents event.
  */
-@Slf4j
 public final class UploadDocumentHelper {
 
     private UploadDocumentHelper() {
@@ -96,9 +93,7 @@ public final class UploadDocumentHelper {
         personalisation.put(INITIAL_TITLE, getClaimantTitleOrInitial(caseData));
         personalisation.put(LAST_NAME, getLastName(caseData.getClaimant()));
         personalisation.put(LINK_TO_CITIZEN_HUB, citizenHubLink);
-        personalisation.put(PERSONALISATION_KEY_CASE_ID, caseId);
-        personalisation.put(PERSONALISATION_KEY_CCD_ID, caseId);
-        return personalisation;
+        return NotificationUtils.addCaseIdToPersonalisation(personalisation, caseId);
     }
 
     private static String getClaimantTitleOrInitial(CaseData caseData) {

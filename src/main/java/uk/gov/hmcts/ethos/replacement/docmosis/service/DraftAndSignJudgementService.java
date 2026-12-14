@@ -1,7 +1,6 @@
 package uk.gov.hmcts.ethos.replacement.docmosis.service;
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -18,10 +17,13 @@ import uk.gov.service.notify.NotificationClientException;
 
 import java.io.IOException;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Map;
 
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_NUMBER;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CCD_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CLAIMANT;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_DOCUMENT;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.NOT_PROVIDED;
@@ -29,10 +31,10 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServ
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.RESPONDENT_NAMES;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.SUBMITTED_DATE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.USER_NAME;
+import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Constants.EUROPE_LONDON;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Helper.getRespondentNames;
 import static uk.gov.service.notify.NotificationClient.prepareUpload;
 
-@Slf4j
 @Service
 @RequiredArgsConstructor
 public class DraftAndSignJudgementService {
@@ -108,9 +110,11 @@ public class DraftAndSignJudgementService {
             CLAIMANT, caseData.getClaimant(),
             RESPONDENT_NAMES, getRespondentNames(caseData),
             REASON_FOR_PUBLICATION, reasonForPublication,
-            SUBMITTED_DATE, UtilHelper.formatCurrentDate(LocalDate.now()),
+            SUBMITTED_DATE, UtilHelper.formatCurrentDate(LocalDate.now(ZoneId.of(EUROPE_LONDON))),
             USER_NAME, reportDataService.getUserFullName(userToken),
-            LINK_TO_DOCUMENT, getLinkToDocument(judgement, userToken)
+            LINK_TO_DOCUMENT, getLinkToDocument(judgement, userToken),
+            CCD_ID, caseDetails.getCaseId(),
+            CASE_ID, caseDetails.getCaseId()
         );
     }
 

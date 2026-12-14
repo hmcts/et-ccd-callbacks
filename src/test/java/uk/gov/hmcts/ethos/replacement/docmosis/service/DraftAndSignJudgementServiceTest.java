@@ -27,6 +27,7 @@ import uk.gov.service.notify.NotificationClientException;
 
 import java.io.IOException;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 
@@ -34,6 +35,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -42,6 +44,7 @@ import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.ENGLANDWALES_CASE_TYPE_ID;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.NO;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
+import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Constants.EUROPE_LONDON;
 
 @ExtendWith(MockitoExtension.class)
 @ExtendWith(SpringExtension.class)
@@ -54,6 +57,7 @@ class DraftAndSignJudgementServiceTest {
     private static final String DOC_FILENAME = "doc_file_name.pdf";
     private static final String DOC_UUID = "3f8b9d42-6c1e-4a77-b2d8-91c0e5f4a6ab";
     private static final String DOC_CONTENT_TYPE = "application/pdf";
+    private static final String TEST_CASE_ID = "1234567890123456";
 
     private DraftAndSignJudgementService draftAndSignJudgementService;
     private CaseDetails caseDetails;
@@ -86,6 +90,7 @@ class DraftAndSignJudgementServiceTest {
             )
             .buildAsCaseDetails(ENGLANDWALES_CASE_TYPE_ID);
         caseDetails.getCaseData().setDraftAndSignJudgement(buildDraftAndSignJudgement(YES, YES));
+        caseDetails.setCaseId(TEST_CASE_ID);
     }
 
     @Test
@@ -102,13 +107,13 @@ class DraftAndSignJudgementServiceTest {
         verify(documentManagementService, times(1)).downloadFile(eq(USER_TOKEN), any());
 
         Map<String, Object> personalisation = personalisationCaptor.getValue();
-        assertThat(personalisation).containsEntry("caseNumber", CASE_REF);
-        assertThat(personalisation).containsEntry("claimant", "Claimant A");
-        assertThat(personalisation).containsEntry("respondentNames", "Respondent A");
-        assertThat(personalisation).containsEntry("reasonForPublication", "Public interest");
-        assertThat(personalisation).containsEntry("submittedDate", UtilHelper.formatCurrentDate(LocalDate.now()));
-        assertThat(personalisation).containsEntry("userName", "Judge Jane Doe");
-        assertThat(personalisation).containsKey("linkToDocument");
+        assertThat(personalisation).containsEntry("caseNumber", CASE_REF)
+                .containsEntry("claimant", "Claimant A")
+                .containsEntry("respondentNames", "Respondent A")
+                .containsEntry("reasonForPublication", "Public interest")
+                .containsEntry("submittedDate",
+                        UtilHelper.formatCurrentDate(LocalDate.now(ZoneId.of(EUROPE_LONDON))))
+                .containsEntry("userName", "Judge Jane Doe").containsKey("linkToDocument");
     }
 
     @Test
@@ -356,7 +361,7 @@ class DraftAndSignJudgementServiceTest {
     void shouldThrowErrorIfGetInputStreamFailed() throws IOException {
         when(reportDataService.getUserFullName(USER_TOKEN))
             .thenReturn("Judge Jane Doe");
-        Resource brokenResource = org.mockito.Mockito.mock(Resource.class);
+        Resource brokenResource = mock(Resource.class);
         when(brokenResource.getInputStream())
             .thenThrow(new IOException("stream-failed"));
         UploadedDocument uploadedDocument = UploadedDocument.builder()

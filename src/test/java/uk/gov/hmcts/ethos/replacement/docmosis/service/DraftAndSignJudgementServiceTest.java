@@ -44,6 +44,8 @@ import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.ENGLANDWALES_CASE_TYPE_ID;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.NO;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CASE_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CCD_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Constants.EUROPE_LONDON;
 
 @ExtendWith(MockitoExtension.class)
@@ -113,7 +115,9 @@ class DraftAndSignJudgementServiceTest {
                 .containsEntry("reasonForPublication", "Public interest")
                 .containsEntry("submittedDate",
                         UtilHelper.formatCurrentDate(LocalDate.now(ZoneId.of(EUROPE_LONDON))))
-                .containsEntry("userName", "Judge Jane Doe").containsKey("linkToDocument");
+                .containsEntry("userName", "Judge Jane Doe").containsKey("linkToDocument")
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, caseDetails.getCaseId())
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, caseDetails.getCaseId());
     }
 
     @Test
@@ -130,7 +134,14 @@ class DraftAndSignJudgementServiceTest {
         verify(emailService, times(1)).sendEmail(eq(TEMPLATE_ID), eq(EMAIL), personalisationCaptor.capture());
 
         Map<String, Object> personalisation = personalisationCaptor.getValue();
-        assertThat(personalisation).containsEntry("reasonForPublication", "Not provided");
+        assertThat(personalisation).containsEntry("reasonForPublication", "Not provided")
+                .containsEntry("claimant", "Claimant A")
+                .containsEntry("respondentNames", "Respondent A")
+                .containsEntry("submittedDate",
+                        UtilHelper.formatCurrentDate(LocalDate.now(ZoneId.of(EUROPE_LONDON))))
+                .containsEntry("userName", "Judge Jane Doe").containsKey("linkToDocument")
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, caseDetails.getCaseId())
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, caseDetails.getCaseId());
     }
 
     @Test

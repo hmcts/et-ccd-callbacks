@@ -13,6 +13,7 @@ import uk.gov.hmcts.et.common.model.ccd.CaseDetails;
 import uk.gov.hmcts.et.common.model.ccd.UploadedDocument;
 import uk.gov.hmcts.et.common.model.ccd.items.DocumentTypeItem;
 import uk.gov.hmcts.et.common.model.ccd.types.DraftAndSignJudgement;
+import uk.gov.hmcts.ethos.replacement.docmosis.utils.NotificationUtils;
 import uk.gov.service.notify.NotificationClientException;
 
 import java.io.IOException;
@@ -25,8 +26,6 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServ
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CLAIMANT;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_DOCUMENT;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.NOT_PROVIDED;
-import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CASE_ID;
-import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CCD_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.REASON_FOR_PUBLICATION;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.RESPONDENT_NAMES;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.SUBMITTED_DATE;
@@ -105,17 +104,16 @@ public class DraftAndSignJudgementService {
         String reasonForPublication = StringUtils.isNotBlank(judgement.getShouldForPublicationReason())
             ? judgement.getShouldForPublicationReason()
             : NOT_PROVIDED;
-        return Map.of(
-            CASE_NUMBER, caseData.getEthosCaseReference(),
-            CLAIMANT, caseData.getClaimant(),
-            RESPONDENT_NAMES, getRespondentNames(caseData),
-            REASON_FOR_PUBLICATION, reasonForPublication,
-            SUBMITTED_DATE, UtilHelper.formatCurrentDate(LocalDate.now(ZoneId.of(EUROPE_LONDON))),
-            USER_NAME, reportDataService.getUserFullName(userToken),
-            LINK_TO_DOCUMENT, getLinkToDocument(judgement, userToken),
-                PERSONALISATION_KEY_CCD_ID, caseDetails.getCaseId(),
-                PERSONALISATION_KEY_CASE_ID, caseDetails.getCaseId()
+        Map<String, Object> personalisation = Map.of(
+                CASE_NUMBER, caseData.getEthosCaseReference(),
+                CLAIMANT, caseData.getClaimant(),
+                RESPONDENT_NAMES, getRespondentNames(caseData),
+                REASON_FOR_PUBLICATION, reasonForPublication,
+                SUBMITTED_DATE, UtilHelper.formatCurrentDate(LocalDate.now(ZoneId.of(EUROPE_LONDON))),
+                USER_NAME, reportDataService.getUserFullName(userToken),
+                LINK_TO_DOCUMENT, getLinkToDocument(judgement, userToken)
         );
+        return NotificationUtils.addCaseIdToPersonalisation(personalisation, caseDetails.getCaseId());
     }
 
     private JSONObject getLinkToDocument(

@@ -57,6 +57,7 @@ import static uk.gov.hmcts.ecm.common.model.helper.Constants.UPDATED;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 import static uk.gov.hmcts.et.common.model.ccd.types.citizenhub.ClaimantTse.CY_RESPONDING_TO_APP_TYPE_MAP;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.ENGLISH_LANGUAGE;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.EXUI_CASE_DETAILS_LINK;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_DOCUMENT;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CASE_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CCD_ID;
@@ -439,7 +440,7 @@ class TseHelperTest {
         caseData.getClaimantHearingPreference().setContactLanguage(ENGLISH_LANGUAGE);
 
         CaseDetails caseDetails = new CaseDetails();
-        caseDetails.setCaseId("CaseId");
+        caseDetails.setCaseId(TEST_CASE_ID);
         caseDetails.setCaseData(caseData);
         byte[] document = {};
 
@@ -455,7 +456,8 @@ class TseHelperTest {
                 true,
                 new RetentionPeriodDuration(52, ChronoUnit.WEEKS)
         ));
-
+        expected.put(PERSONALISATION_KEY_CASE_ID, TEST_CASE_ID);
+        expected.put(PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID);
         Map<String, Object> actual = TseHelper.getPersonalisationForResponse(
                 caseDetails, document, "citizenUrlCaseId", false);
         for (Map.Entry<String, Object> entry : expected.entrySet()) {
@@ -538,5 +540,43 @@ class TseHelperTest {
             TseHelper.setRespondentApplicationState(applicationType, UPDATED);
             assertNull(applicationType.getRespondentState());
         }
+    }
+
+    @Test
+    void theGetPersonalisationForAcknowledgement_Respondent_Rep() {
+        // when respondent representative
+        CaseDetails caseDetails = new CaseDetails();
+        caseDetails.setCaseId(TEST_CASE_ID);
+        caseData.setTseRespondSelectApplication(TseHelper.populateRespondentSelectApplication(caseData));
+        caseData.getTseRespondSelectApplication().setValue(DynamicValueType.create("1", ""));
+        caseDetails.setCaseData(caseData);
+        Map<String, Object> personalisation = TseHelper.getPersonalisationForAcknowledgement(caseDetails,
+                EXUI_CASE_DETAILS_LINK, false);
+        assertThat(personalisation).containsEntry("caseNumber", TEST_ETHOS_CASE_NUMBER)
+                .containsEntry("claimant", "First Last")
+                .containsEntry("respondents", "Respondent Name")
+                .containsEntry("shortText", "Withdraw my claim")
+                .containsEntry("linkToExUI", EXUI_CASE_DETAILS_LINK)
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, TEST_CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID);
+    }
+
+    @Test
+    void theGetPersonalisationForAcknowledgement_Claimant_Rep() {
+        // when claimant representative
+        CaseDetails caseDetails = new CaseDetails();
+        caseDetails.setCaseId(TEST_CASE_ID);
+        caseData.setClaimantRepRespondSelectApplication(TseHelper.populateClaimantRepSelectApplication(caseData));
+        caseData.getClaimantRepRespondSelectApplication().setValue(DynamicValueType.create("1", ""));
+        caseDetails.setCaseData(caseData);
+        Map<String, Object> personalisation = TseHelper.getPersonalisationForAcknowledgement(caseDetails,
+                EXUI_CASE_DETAILS_LINK, true);
+        assertThat(personalisation).containsEntry("caseNumber", TEST_ETHOS_CASE_NUMBER)
+                .containsEntry("claimant", "First Last")
+                .containsEntry("respondents", "Respondent Name")
+                .containsEntry("shortText", "Withdraw my claim")
+                .containsEntry("linkToExUI", EXUI_CASE_DETAILS_LINK)
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, TEST_CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID);
     }
 }

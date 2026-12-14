@@ -287,9 +287,9 @@ class CaseLinksEmailServiceTest {
     void theGetClaimantPersonalisation() {
         CaseData caseData = new CaseData();
         caseData.setEthosCaseReference(ETHOS_CASE_REFERENCE);
+        when(emailService.getCitizenCaseLink(CASE_ID)).thenReturn(CASE_LINK);
         Map<String, Object> tmpClaimantPersonalisation = caseLinksEmailService
                 .getClaimantPersonalisation(CASE_ID, caseData);
-        when(emailService.getCitizenCaseLink(CASE_ID)).thenReturn(CASE_LINK);
         assertThat(tmpClaimantPersonalisation).containsEntry("caseNumber", ETHOS_CASE_REFERENCE)
                 .containsEntry("linkToManageCase", "To manage your case, go to " + CASE_LINK)
                 .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID)

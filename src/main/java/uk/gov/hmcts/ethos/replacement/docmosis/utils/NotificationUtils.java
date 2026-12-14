@@ -85,21 +85,23 @@ public final class NotificationUtils {
     }
 
     /**
-     * Populates the {@code ccdId} and {@code caseId} entries in the given notification
-     * personalisation map with the supplied case ID.
+     * Populates the {@code ccdId} and {@code caseId} entries in a new mutable map containing
+     * the entries from the given notification personalisation map.
      *
      * <p>If {@code personalisation} is {@code null} or empty, a new mutable {@link HashMap}
-     * is created; otherwise the supplied map is updated in place and returned.</p>
+     * is created; otherwise a mutable copy of the supplied map is created and populated with
+     * the case ID entries.</p>
      *
+     * @param <T> the value type of the personalisation map
      * @param personalisation the notification personalisation map to populate, or {@code null}/empty
      * @param caseId the CCD case identifier to set for both {@code ccdId} and {@code caseId}
-     * @return the personalisation map containing the {@code ccdId} and {@code caseId} entries
+     * @return a mutable personalisation map containing the {@code ccdId} and {@code caseId} entries
      */
     public static <T> Map<String, T> addCaseIdToPersonalisation(Map<String, T> personalisation, T caseId) {
-        Map<String, T> tmpPersonalisation = MapUtils.isEmpty(personalisation)
+        Map<String, T> updatedPersonalisation = MapUtils.isEmpty(personalisation)
                 ? new HashMap<>() : new HashMap<>(personalisation);
-        tmpPersonalisation.put(PERSONALISATION_KEY_CCD_ID, caseId);
-        tmpPersonalisation.put(PERSONALISATION_KEY_CASE_ID, caseId);
-        return tmpPersonalisation;
+        updatedPersonalisation.put(PERSONALISATION_KEY_CCD_ID, caseId);
+        updatedPersonalisation.put(PERSONALISATION_KEY_CASE_ID, caseId);
+        return updatedPersonalisation;
     }
 }

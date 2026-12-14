@@ -427,6 +427,9 @@ public class Et1VettingService {
      * @param caseData the case data containing claim and respondent details
      */
     private void populateEraAssessmentMarkUp(CaseData caseData) {
+        if (caseData == null) {
+            return;
+        }
         String markUp = computeEraAssessmentMarkUp(caseData, employmentRightsActService.isEraOctober2026(caseData));
         if (!isNullOrEmpty(markUp)) {
             caseData.setEt1VettingEraAssessmentMarkUp(markUp);

@@ -40,6 +40,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -82,7 +83,7 @@ class Et1AiVettingServiceTest {
         objectMapper = new ObjectMapper();
         Et1VettingPromptBuilder promptBuilder = new Et1VettingPromptBuilder();
 
-        when(featureToggleService.isEt1VettingAiEnabled(any())).thenReturn(true);
+        lenient().when(featureToggleService.isEt1VettingAiEnabled(any())).thenReturn(true);
 
         aiVettingService = new Et1AiVettingService(
                 aiGatewayProperties,
@@ -103,6 +104,7 @@ class Et1AiVettingServiceTest {
     @Test
     void processQueuedCase_persistsResultInDbAndConsumesDuringStartEvent() throws Exception {
         CaseDetails submittedCase = CaseDataBuilder.builder()
+                .withSingleCaseType()
                 .withEthosCaseReference("6000001/2026")
                 .withManagingOffice("Leeds")
                 .buildAsCaseDetails(ENGLANDWALES_CASE_TYPE_ID);
@@ -125,6 +127,7 @@ class Et1AiVettingServiceTest {
         when(aiGatewayClient.generateContent(anyString(), anyString(), anyList())).thenReturn(aiJson);
 
         CaseDetails eventCaseDetails = CaseDataBuilder.builder()
+                .withSingleCaseType()
                 .withEthosCaseReference("6000001/2026")
                 .withManagingOffice("Leeds")
                 .buildAsCaseDetails(ENGLANDWALES_CASE_TYPE_ID);
@@ -179,6 +182,7 @@ class Et1AiVettingServiceTest {
                 """);
 
         CaseDetails caseDetails = CaseDataBuilder.builder()
+                .withSingleCaseType()
                 .withEthosCaseReference("6000002/2026")
                 .withManagingOffice("Leeds")
                 .buildAsCaseDetails(ENGLANDWALES_CASE_TYPE_ID);
@@ -198,6 +202,7 @@ class Et1AiVettingServiceTest {
         when(featureToggleService.isEt1VettingAiEnabled("Manchester")).thenReturn(false);
 
         CaseDetails caseDetails = CaseDataBuilder.builder()
+                .withSingleCaseType()
                 .withEthosCaseReference("6000003/2026")
                 .withManagingOffice("Manchester")
                 .buildAsCaseDetails(ENGLANDWALES_CASE_TYPE_ID);
@@ -336,6 +341,7 @@ class Et1AiVettingServiceTest {
                 .thenReturn("[" + objectMapper.writeValueAsString(fullResult) + "]");
 
         CaseDetails caseDetails = CaseDataBuilder.builder()
+                .withSingleCaseType()
                 .withEthosCaseReference("6000004/2026")
                 .withManagingOffice("Leeds")
                 .buildAsCaseDetails(ENGLANDWALES_CASE_TYPE_ID);
@@ -373,6 +379,7 @@ class Et1AiVettingServiceTest {
                 .thenReturn("{invalid-json");
 
         CaseDetails caseDetails = CaseDataBuilder.builder()
+                .withSingleCaseType()
                 .withEthosCaseReference("6000005/2026")
                 .withManagingOffice("Leeds")
                 .buildAsCaseDetails(ENGLANDWALES_CASE_TYPE_ID);
@@ -388,6 +395,7 @@ class Et1AiVettingServiceTest {
     @Test
     void vetClaimInBackground_skipsUnassignedOffice() {
         CaseDetails caseDetails = CaseDataBuilder.builder()
+                .withSingleCaseType()
                 .withEthosCaseReference("6000006/2026")
                 .withManagingOffice("Unassigned")
                 .buildAsCaseDetails(ENGLANDWALES_CASE_TYPE_ID);
@@ -408,6 +416,7 @@ class Et1AiVettingServiceTest {
                 objectMapper
         );
         CaseDetails caseDetails = CaseDataBuilder.builder()
+                .withSingleCaseType()
                 .withEthosCaseReference("6000007/2026")
                 .withManagingOffice("Leeds")
                 .buildAsCaseDetails(ENGLANDWALES_CASE_TYPE_ID);
@@ -418,6 +427,7 @@ class Et1AiVettingServiceTest {
         noDbService.vetClaimAndPrepopulate(caseDetails, "Bearer user-token");
 
         CaseDetails noTypeCase = CaseDataBuilder.builder()
+                .withSingleCaseType()
                 .withEthosCaseReference("6000008/2026")
                 .withManagingOffice("Leeds")
                 .buildAsCaseDetails(ENGLANDWALES_CASE_TYPE_ID);
@@ -467,6 +477,7 @@ class Et1AiVettingServiceTest {
                 .thenReturn(objectMapper.writeValueAsString(yesResult));
 
         CaseDetails caseDetails = CaseDataBuilder.builder()
+                .withSingleCaseType()
                 .withEthosCaseReference("6000009/2026")
                 .withManagingOffice("Leeds")
                 .buildAsCaseDetails(ENGLANDWALES_CASE_TYPE_ID);
@@ -539,6 +550,7 @@ class Et1AiVettingServiceTest {
         docItem.setValue(docType);
 
         CaseDetails caseDetails = CaseDataBuilder.builder()
+                .withSingleCaseType()
                 .withEthosCaseReference("6000010/2026")
                 .withManagingOffice("Leeds")
                 .buildAsCaseDetails(ENGLANDWALES_CASE_TYPE_ID);
@@ -560,6 +572,7 @@ class Et1AiVettingServiceTest {
     @Test
     void processQueuedCase_recordsDurationAndSuccessRunMetrics() throws Exception {
         CaseDetails submittedCase = CaseDataBuilder.builder()
+                .withSingleCaseType()
                 .withEthosCaseReference("6000012/2026")
                 .withManagingOffice("Leeds")
                 .buildAsCaseDetails(ENGLANDWALES_CASE_TYPE_ID);
@@ -582,6 +595,7 @@ class Et1AiVettingServiceTest {
         when(aiGatewayClient.generateContent(anyString(), anyString(), anyList())).thenReturn(aiJson);
 
         CaseDetails eventCaseDetails = CaseDataBuilder.builder()
+                .withSingleCaseType()
                 .withEthosCaseReference("6000012/2026")
                 .withManagingOffice("Leeds")
                 .buildAsCaseDetails(ENGLANDWALES_CASE_TYPE_ID);
@@ -627,6 +641,7 @@ class Et1AiVettingServiceTest {
         properties.setSubscriptionKey("test-key");
 
         CaseDetails submittedCase = CaseDataBuilder.builder()
+                .withSingleCaseType()
                 .withEthosCaseReference("6000013/2026")
                 .withManagingOffice("Leeds")
                 .buildAsCaseDetails(ENGLANDWALES_CASE_TYPE_ID);
@@ -655,6 +670,7 @@ class Et1AiVettingServiceTest {
     @Test
     void processQueuedCase_retrievesCaseVetsAndSubmitsEvent() throws Exception {
         CaseDetails retrievedCase = CaseDataBuilder.builder()
+                .withSingleCaseType()
                 .withEthosCaseReference("6000014/2026")
                 .withManagingOffice("Leeds")
                 .buildAsCaseDetails(ENGLANDWALES_CASE_TYPE_ID);
@@ -677,6 +693,7 @@ class Et1AiVettingServiceTest {
         when(aiGatewayClient.generateContent(anyString(), anyString(), anyList())).thenReturn(aiJson);
 
         CaseDetails eventCaseDetails = CaseDataBuilder.builder()
+                .withSingleCaseType()
                 .withEthosCaseReference("6000014/2026")
                 .withManagingOffice("Leeds")
                 .buildAsCaseDetails(ENGLANDWALES_CASE_TYPE_ID);
@@ -709,6 +726,7 @@ class Et1AiVettingServiceTest {
                 .thenReturn(objectMapper.writeValueAsString(fastTrackResult));
 
         CaseDetails caseDetails = CaseDataBuilder.builder()
+                .withSingleCaseType()
                 .withEthosCaseReference("6000015/2026")
                 .withManagingOffice("Leeds")
                 .buildAsCaseDetails(ENGLANDWALES_CASE_TYPE_ID);
@@ -717,5 +735,51 @@ class Et1AiVettingServiceTest {
         aiVettingService.vetClaimAndPrepopulate(caseDetails, "Bearer user-token");
 
         assertThat(caseDetails.getCaseData().getSuggestAnotherTrack()).isEqualTo("Short");
+    }
+
+    @Test
+    void vetClaimInBackground_skipsMultipleAndNullCaseTypes() {
+        CaseDetails multipleCase = CaseDataBuilder.builder()
+                .withMultipleCaseType("6000001")
+                .withEthosCaseReference("6000016/2026")
+                .withManagingOffice("Leeds")
+                .buildAsCaseDetails(ENGLANDWALES_CASE_TYPE_ID);
+        multipleCase.setCaseId(CASE_ID);
+
+        CaseDetails nullTypeCase = CaseDataBuilder.builder()
+                .withEthosCaseReference("6000017/2026")
+                .withManagingOffice("Leeds")
+                .buildAsCaseDetails(ENGLANDWALES_CASE_TYPE_ID);
+        nullTypeCase.setCaseId(CASE_ID);
+
+        aiVettingService.vetClaimInBackground(multipleCase, ADMIN_TOKEN);
+        aiVettingService.vetClaimInBackground(nullTypeCase, ADMIN_TOKEN);
+        aiVettingService.vetClaimAndPrepopulate(multipleCase, ADMIN_TOKEN);
+        aiVettingService.vetClaimAndPrepopulate(nullTypeCase, ADMIN_TOKEN);
+
+        verify(jobQueueService, never()).enqueueIfAbsent(anyString(), anyString(), any());
+        verify(aiGatewayClient, never()).generateContent(anyString(), anyString(), anyList());
+    }
+
+    @Test
+    void processQueuedCase_skipsMultipleCaseAndReturnsTrue() throws Exception {
+        CaseDetails multipleCase = CaseDataBuilder.builder()
+                .withMultipleCaseType("6000001")
+                .withEthosCaseReference("6000018/2026")
+                .withManagingOffice("Leeds")
+                .buildAsCaseDetails(ENGLANDWALES_CASE_TYPE_ID);
+        SubmitEvent submitEvent = new SubmitEvent();
+        submitEvent.setCaseId(CASE_REFERENCE);
+        submitEvent.setCaseData(multipleCase.getCaseData());
+
+        when(adminUserService.getAdminUserToken()).thenReturn(ADMIN_TOKEN);
+        when(ccdClient.retrieveCase(ADMIN_TOKEN, ENGLANDWALES_CASE_TYPE_ID, "EMPLOYMENT", CASE_ID))
+                .thenReturn(submitEvent);
+
+        boolean result = aiVettingService.processQueuedCase(CASE_REFERENCE, ENGLANDWALES_CASE_TYPE_ID);
+
+        assertThat(result).isTrue();
+        verify(aiGatewayClient, never()).generateContent(anyString(), anyString(), anyList());
+        verify(ccdClient, never()).submitEventForCase(any(CcdSubmitEventParams.class));
     }
 }

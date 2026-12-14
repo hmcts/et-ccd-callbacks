@@ -54,6 +54,7 @@ import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.TimeUnit;
 
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.EMPLOYMENT;
+import static uk.gov.hmcts.ecm.common.model.helper.Constants.SINGLE_CASE_TYPE;
 import static uk.gov.hmcts.ecm.common.model.helper.DocumentConstants.ACAS_CERTIFICATE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Et1VettingHelper.DD_MM_YYYY_DATE_FORMAT;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Et1VettingHelper.normalizeDatesToDdMmYyyy;
@@ -183,9 +184,10 @@ public class Et1AiVettingService implements AiJobHandler {
         if (caseDetails == null || caseDetails.getCaseData() == null || StringUtils.isBlank(caseDetails.getCaseId())) {
             return;
         }
-        String managingOffice = caseDetails.getCaseData().getManagingOffice();
+        CaseData caseData = caseDetails.getCaseData();
+        String managingOffice = caseData.getManagingOffice();
         String caseId = caseDetails.getCaseId();
-        if (!canRunAiVetting(caseId, managingOffice, true)) {
+        if (!canRunAiVetting(caseId, caseData, true)) {
             return;
         }
         if (UNASSIGNED_OFFICE.equalsIgnoreCase(managingOffice)) {
@@ -229,9 +231,10 @@ public class Et1AiVettingService implements AiJobHandler {
             }
             CaseData caseData = submitEvent.getCaseData();
             String managingOffice = caseData.getManagingOffice();
-            if (!canRunAiVetting(caseId, managingOffice, true)
+            if (!canRunAiVetting(caseId, caseData, true)
                     || UNASSIGNED_OFFICE.equalsIgnoreCase(managingOffice)) {
-                log.info("Skipping queued AI vetting for case {} (disabled or unassigned office).", caseId);
+                log.info("Skipping queued AI vetting for case {} (ineligible, disabled, or unassigned office).",
+                        caseId);
                 return true;
             }
             CaseDetails caseDetails = new CaseDetails();
@@ -257,9 +260,8 @@ public class Et1AiVettingService implements AiJobHandler {
         if (caseDetails == null || caseDetails.getCaseData() == null) {
             return;
         }
-        String managingOffice = caseDetails.getCaseData().getManagingOffice();
         String caseId = caseDetails.getCaseId();
-        if (!canRunAiVetting(caseId, managingOffice, false)) {
+        if (!canRunAiVetting(caseId, caseDetails.getCaseData(), false)) {
             return;
         }
 
@@ -278,7 +280,13 @@ public class Et1AiVettingService implements AiJobHandler {
         });
     }
 
-    private boolean canRunAiVetting(String caseId, String managingOffice, boolean requireSubscriptionKey) {
+    private boolean canRunAiVetting(String caseId, CaseData caseData, boolean requireSubscriptionKey) {
+        if (!SINGLE_CASE_TYPE.equalsIgnoreCase(caseData.getEcmCaseType())) {
+            log.info("Case {} is not a Single case (ecmCaseType='{}'); skipping AI vetting.",
+                    caseId, caseData.getEcmCaseType());
+            return false;
+        }
+        String managingOffice = caseData.getManagingOffice();
         boolean openAiEnabled = openAiSdkProperties != null && openAiSdkProperties.isEnabled();
         if (!aiGatewayProperties.isEnabled() && !openAiEnabled) {
             log.info("AI vetting disabled via ai.gateway.enabled=false and ai.openai.enabled=false (case {})", caseId);

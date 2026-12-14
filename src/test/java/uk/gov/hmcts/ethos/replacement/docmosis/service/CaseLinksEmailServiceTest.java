@@ -27,8 +27,8 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.ENGLANDWALES_CASE_TYPE_ID;
-import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_ID;
-import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CCD_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CASE_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CCD_ID;
 
 @ExtendWith(SpringExtension.class)
 class CaseLinksEmailServiceTest {
@@ -77,15 +77,15 @@ class CaseLinksEmailServiceTest {
         claimantPersonalisation = Map.of(
                 "caseNumber", "12345/6789",
                 "linkToManageCase", "To manage your case, go to citizenUrl/1234",
-                CASE_ID, "1234",
-                CCD_ID, "1234");
+                PERSONALISATION_KEY_CASE_ID, "1234",
+                PERSONALISATION_KEY_CCD_ID, "1234");
 
         repPersonalisation = Map.of(
                 "caseTitle", "Claimant LastName vs Respondent, Respondent Unrepresented, Respondent Represented",
                 "caseNumber", "12345/6789",
                 "linkToManageCase", "manageCase/1234",
-                CASE_ID, "1234",
-                CCD_ID, "1234");
+                PERSONALISATION_KEY_CASE_ID, "1234",
+                PERSONALISATION_KEY_CCD_ID, "1234");
 
         RespondentSumType respondentSumType = new RespondentSumType();
         respondentSumType.setRespondentName(RESPONDENT_NAME);

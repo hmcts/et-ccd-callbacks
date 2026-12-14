@@ -45,12 +45,12 @@ import static uk.gov.hmcts.ecm.common.model.helper.DocumentConstants.STARTING_A_
 import static uk.gov.hmcts.ecm.common.model.helper.DocumentConstants.TRIBUNAL_CASE_FILE;
 import static uk.gov.hmcts.ecm.common.model.helper.DocumentConstants.TRIBUNAL_CORRESPONDENCE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.InitialConsiderationConstants.RULE_29_NOTICE;
-import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_NUMBER;
-import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CCD_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.INITIAL_TITLE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LAST_NAME;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_CITIZEN_HUB;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CASE_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CCD_ID;
 
 /**
  * Helper methods for the Upload Documents event.
@@ -96,8 +96,8 @@ public final class UploadDocumentHelper {
         personalisation.put(INITIAL_TITLE, getClaimantTitleOrInitial(caseData));
         personalisation.put(LAST_NAME, getLastName(caseData.getClaimant()));
         personalisation.put(LINK_TO_CITIZEN_HUB, citizenHubLink);
-        personalisation.put(CASE_ID, caseId);
-        personalisation.put(CCD_ID, caseId);
+        personalisation.put(PERSONALISATION_KEY_CASE_ID, caseId);
+        personalisation.put(PERSONALISATION_KEY_CCD_ID, caseId);
         return personalisation;
     }
 

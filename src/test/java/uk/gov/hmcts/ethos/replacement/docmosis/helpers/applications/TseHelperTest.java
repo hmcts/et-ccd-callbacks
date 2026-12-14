@@ -56,10 +56,10 @@ import static uk.gov.hmcts.ecm.common.model.helper.Constants.TSE_APP_POSTPONE_A_
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.UPDATED;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 import static uk.gov.hmcts.et.common.model.ccd.types.citizenhub.ClaimantTse.CY_RESPONDING_TO_APP_TYPE_MAP;
-import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_ID;
-import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CCD_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.ENGLISH_LANGUAGE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_DOCUMENT;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CASE_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CCD_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE_PARAM;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.applications.TseHelper.getClaimantRepSelectedApplicationType;
@@ -372,8 +372,8 @@ class TseHelperTest {
                 true,
                 new RetentionPeriodDuration(52, ChronoUnit.WEEKS)
         ));
-        expected.put(CASE_ID, caseDetails.getCaseId());
-        expected.put(CCD_ID, caseDetails.getCaseId());
+        expected.put(PERSONALISATION_KEY_CASE_ID, caseDetails.getCaseId());
+        expected.put(PERSONALISATION_KEY_CCD_ID, caseDetails.getCaseId());
 
         Map<String, Object> actual = TseHelper.getPersonalisationForResponse(
                 caseDetails, document, "citizenUrlCaseId", false);
@@ -415,8 +415,8 @@ class TseHelperTest {
                 true,
                 new RetentionPeriodDuration(52, ChronoUnit.WEEKS)
         ));
-        expected.put(CASE_ID, TEST_CASE_ID);
-        expected.put(CCD_ID, TEST_CASE_ID);
+        expected.put(PERSONALISATION_KEY_CASE_ID, TEST_CASE_ID);
+        expected.put(PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID);
         Map<String, Object> actual = TseHelper.getPersonalisationForResponse(
                 caseDetails, document, "citizenUrlCaseId", true);
         for (Map.Entry<String, Object> entry : expected.entrySet()) {

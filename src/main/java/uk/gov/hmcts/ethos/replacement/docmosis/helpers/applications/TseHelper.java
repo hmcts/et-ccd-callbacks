@@ -43,12 +43,12 @@ import static uk.gov.hmcts.ecm.common.model.helper.Constants.RESPONDENT_TITLE;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 import static uk.gov.hmcts.et.common.model.ccd.types.citizenhub.ClaimantTse.CY_RESPONDING_TO_APP_TYPE_MAP;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.APPLICATION_TYPE;
-import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_NUMBER;
-import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CCD_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CLAIMANT;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_CITIZEN_HUB;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_EXUI;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CASE_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CCD_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.RESPONDENTS;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.SHORT_TEXT;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE_PARAM;
@@ -342,8 +342,8 @@ public final class TseHelper {
         personalisation.put(CLAIMANT, caseData.getClaimant());
         personalisation.put(RESPONDENTS, Helper.getRespondentNames(caseData));
         personalisation.put("linkToDocument", documentJson.toString());
-        personalisation.put(CASE_ID, caseDetails.getCaseId());
-        personalisation.put(CCD_ID, caseDetails.getCaseId());
+        personalisation.put(PERSONALISATION_KEY_CASE_ID, caseDetails.getCaseId());
+        personalisation.put(PERSONALISATION_KEY_CCD_ID, caseDetails.getCaseId());
 
         return personalisation;
     }
@@ -366,8 +366,8 @@ public final class TseHelper {
                 RESPONDENTS, Helper.getRespondentNames(caseData),
                 SHORT_TEXT, selectedApplication.getType(),
                 LINK_TO_EXUI, exuiUrl,
-                CCD_ID, caseDetails.getCaseId(),
-                CASE_ID, caseDetails.getCaseId()
+                PERSONALISATION_KEY_CCD_ID, caseDetails.getCaseId(),
+                PERSONALISATION_KEY_CASE_ID, caseDetails.getCaseId()
         );
     }
 

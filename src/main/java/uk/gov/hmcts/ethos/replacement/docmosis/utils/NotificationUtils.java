@@ -1,14 +1,19 @@
 package uk.gov.hmcts.ethos.replacement.docmosis.utils;
 
-import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
+import org.apache.commons.collections4.MapUtils;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import uk.gov.hmcts.et.common.model.ccd.CaseDetails;
 import uk.gov.hmcts.et.common.model.ccd.items.RepresentedTypeRItem;
 import uk.gov.hmcts.et.common.model.ccd.types.RepresentedTypeC;
 
-@Slf4j
+import java.util.HashMap;
+import java.util.Map;
+
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CASE_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CCD_ID;
+
 public final class NotificationUtils {
 
     private NotificationUtils() {
@@ -79,4 +84,22 @@ public final class NotificationUtils {
                 ? StringUtils.EMPTY : claimantRepresentative.getMyHmctsOrganisation().getOrganisationID();
     }
 
+    /**
+     * Populates the {@code ccdId} and {@code caseId} entries in the given notification
+     * personalisation map with the supplied case ID.
+     *
+     * <p>If {@code personalisation} is {@code null} or empty, a new mutable {@link HashMap}
+     * is created; otherwise the supplied map is updated in place and returned.</p>
+     *
+     * @param personalisation the notification personalisation map to populate, or {@code null}/empty
+     * @param caseId the CCD case identifier to set for both {@code ccdId} and {@code caseId}
+     * @return the personalisation map containing the {@code ccdId} and {@code caseId} entries
+     */
+    public static <T> Map<String, T> addCaseIdToPersonalisation(Map<String, T> personalisation, T caseId) {
+        Map<String, T> tmpPersonalisation = MapUtils.isEmpty(personalisation)
+                ? new HashMap<>() : new HashMap<>(personalisation);
+        tmpPersonalisation.put(PERSONALISATION_KEY_CCD_ID, caseId);
+        tmpPersonalisation.put(PERSONALISATION_KEY_CASE_ID, caseId);
+        return tmpPersonalisation;
+    }
 }

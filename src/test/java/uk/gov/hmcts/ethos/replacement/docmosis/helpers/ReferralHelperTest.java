@@ -52,8 +52,8 @@ import static uk.gov.hmcts.ecm.common.model.helper.Constants.CONCILIATION_TRACK_
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.HEARING_STATUS_LISTED;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.HEARING_STATUS_POSTPONED;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.OLD_DATE_TIME_PATTERN;
-import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_ID;
-import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CCD_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CASE_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CCD_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.ReferralHelper.PARTY_NOT_RESPONDED_COMPILED;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.ReferralHelper.PARTY_NOT_RESPONDED_COMPLIED;
 
@@ -675,8 +675,8 @@ class ReferralHelperTest {
         personalisation.put("username", "First Last");
         personalisation.put("replyReferral", "Referred by");
         personalisation.put("linkToExUI", "linkToExui");
-        personalisation.put(CASE_ID, TEST_CASE_ID);
-        personalisation.put(CCD_ID, TEST_CASE_ID);
+        personalisation.put(PERSONALISATION_KEY_CASE_ID, TEST_CASE_ID);
+        personalisation.put(PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID);
         return personalisation;
     }
 

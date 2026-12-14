@@ -21,8 +21,8 @@ import java.util.List;
 import java.util.Map;
 
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.NO;
-import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_ID;
-import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CCD_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CASE_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CCD_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.NotificationHelper.getRespondentRepresentative;
 
 @Service
@@ -107,8 +107,8 @@ public class CaseLinksEmailService {
                     CASE_NUMBER, caseData.getEthosCaseReference(),
                     CASE_LINK, "To manage your case, go to "
                             + emailService.getCitizenCaseLink(caseId),
-                    CCD_ID, caseId,
-                    CASE_ID, caseId
+                    PERSONALISATION_KEY_CCD_ID, caseId,
+                    PERSONALISATION_KEY_CASE_ID, caseId
             );
             String emailAddress = caseData.getClaimantType().getClaimantEmailAddress();
             if (StringUtils.isNotEmpty(emailAddress)) {
@@ -134,8 +134,8 @@ public class CaseLinksEmailService {
                     CASE_TITLE, claimant + " vs " + respondents,
                     CASE_NUMBER, caseData.getEthosCaseReference(),
                     CASE_LINK, emailService.getExuiCaseLink(caseId),
-                    CCD_ID, caseId,
-                    CASE_ID, caseId
+                    PERSONALISATION_KEY_CCD_ID, caseId,
+                    PERSONALISATION_KEY_CASE_ID, caseId
             );
             emailService.sendEmail(repEmailTemplateId, legalRepEmail, repPersonalisation);
         }
@@ -151,8 +151,8 @@ public class CaseLinksEmailService {
             Map<String, Object> respondentPersonalisation = Map.of(
                     CASE_NUMBER, caseData.getEthosCaseReference(),
                     CASE_LINK, StringUtils.EMPTY,
-                    CASE_ID, caseId,
-                    CCD_ID, caseId
+                    PERSONALISATION_KEY_CASE_ID, caseId,
+                    PERSONALISATION_KEY_CCD_ID, caseId
             );
             emailService.sendEmail(templateId, respondentEmail, respondentPersonalisation);
         }

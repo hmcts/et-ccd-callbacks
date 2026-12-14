@@ -17,13 +17,13 @@ import java.util.stream.Collectors;
 
 import static com.google.common.base.Strings.isNullOrEmpty;
 import static java.util.Locale.UK;
-import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_ID;
-import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CCD_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CLAIMANT;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.DATE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_CIT_UI;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PARTY_NAME;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CASE_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CASE_NUMBER_WITH_UNDERSCORE;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CCD_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_LIST_OF_RESPONDENTS;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_RESPONDENT_NAME_WITH_UNDERSCORE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Constants.MONTH_STRING_DATE_FORMAT;
@@ -88,7 +88,7 @@ public final class NocNotificationHelper {
 
         addCommonValues(caseDetails.getCaseData(), caseDetails.getCaseId(), personalisation);
         personalisation.put(PARTY_NAME, partyName);
-        personalisation.put(CCD_ID, caseDetails.getCaseId());
+        personalisation.put(PERSONALISATION_KEY_CCD_ID, caseDetails.getCaseId());
         personalisation.put(LINK_TO_CIT_UI, linkToCitUI);
 
         return personalisation;
@@ -107,7 +107,7 @@ public final class NocNotificationHelper {
         CaseData caseData = detail.getCaseData();
         addCommonValues(caseData, detail.getCaseId(), personalisation);
         personalisation.put(PERSONALISATION_KEY_RESPONDENT_NAME_WITH_UNDERSCORE, partyName);
-        personalisation.put(CCD_ID, detail.getCaseId());
+        personalisation.put(PERSONALISATION_KEY_CCD_ID, detail.getCaseId());
         personalisation.put(DATE, NOT_SET);
 
         String nextHearingDate = HearingsHelper.getEarliestFutureHearingDate(caseData.getHearingCollection());
@@ -138,8 +138,8 @@ public final class NocNotificationHelper {
 
         personalisation.put(PERSONALISATION_KEY_LIST_OF_RESPONDENTS, getListOfRespondents(caseData));
         personalisation.put(PERSONALISATION_KEY_CASE_NUMBER_WITH_UNDERSCORE, caseData.getEthosCaseReference());
-        personalisation.put(CASE_ID, caseId);
-        personalisation.put(CCD_ID, caseId);
+        personalisation.put(PERSONALISATION_KEY_CASE_ID, caseId);
+        personalisation.put(PERSONALISATION_KEY_CCD_ID, caseId);
     }
 
     @NotNull

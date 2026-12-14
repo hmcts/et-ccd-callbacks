@@ -9,10 +9,10 @@ import uk.gov.hmcts.ethos.replacement.docmosis.helpers.NotificationHelper;
 import java.util.Map;
 
 import static com.google.common.base.Strings.isNullOrEmpty;
-import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_ID;
-import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CCD_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_CITIZEN_HUB;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_EXUI;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CASE_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CCD_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Helper.isClaimantNonSystemUser;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Helper.isClaimantRepresentedByMyHmctsOrganisation;
 
@@ -47,9 +47,9 @@ public class Et3NotificationService {
 
         Map<String, String> personalisation;
         if (isClaimantRepresentedByMyHmctsOrganisation(caseDetails.getCaseData())) {
-            personalisation = NotificationHelper.buildMapForClaimantRepresentative(caseDetails.getCaseData());
-            personalisation.put(CCD_ID, caseDetails.getCaseId());
-            personalisation.put(CASE_ID, caseDetails.getCaseId());
+            personalisation = NotificationHelper.buildMapForClaimantRepresentative(caseDetails);
+            personalisation.put(PERSONALISATION_KEY_CCD_ID, caseDetails.getCaseId());
+            personalisation.put(PERSONALISATION_KEY_CASE_ID, caseDetails.getCaseId());
             personalisation.put(LINK_TO_EXUI, emailService.getExuiCaseLink(caseDetails.getCaseId()));
             if (isNullOrEmpty(personalisation.get(EMAIL_ADDRESS))) {
                 return;
@@ -57,8 +57,8 @@ public class Et3NotificationService {
             emailService.sendEmail(et3MyHmctsTemplateId, personalisation.get(EMAIL_ADDRESS), personalisation);
         } else if (!isClaimantNonSystemUser(caseDetails.getCaseData())) {
             personalisation = NotificationHelper.buildMapForClaimant(caseDetails);
-            personalisation.put(CCD_ID, caseDetails.getCaseId());
-            personalisation.put(CASE_ID, caseDetails.getCaseId());
+            personalisation.put(PERSONALISATION_KEY_CCD_ID, caseDetails.getCaseId());
+            personalisation.put(PERSONALISATION_KEY_CASE_ID, caseDetails.getCaseId());
             personalisation.put(LINK_TO_CITIZEN_HUB, emailService.getCitizenCaseLink(caseDetails.getCaseId()));
             if (isNullOrEmpty(personalisation.get(EMAIL_ADDRESS))) {
                 return;

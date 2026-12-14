@@ -2,11 +2,8 @@ package uk.gov.hmcts.ethos.replacement.docmosis.utils;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import uk.gov.hmcts.et.common.model.ccd.CaseData;
 import uk.gov.hmcts.et.common.model.ccd.CaseDetails;
-import uk.gov.hmcts.et.common.model.ccd.RetrieveOrgByIdResponse;
 import uk.gov.hmcts.et.common.model.ccd.items.RepresentedTypeRItem;
 import uk.gov.hmcts.et.common.model.ccd.items.RespondentSumTypeItem;
 import uk.gov.hmcts.et.common.model.ccd.types.Organisation;
@@ -15,13 +12,17 @@ import uk.gov.hmcts.et.common.model.ccd.types.RepresentedTypeR;
 import uk.gov.hmcts.et.common.model.ccd.types.RespondentSumType;
 import uk.gov.hmcts.ethos.replacement.docmosis.test.utils.LoggerTestUtils;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CASE_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CCD_ID;
 
 final class NotificationUtilsTest {
 
-    private static final String CASE_ID = "1234567890123456";
+    private static final String TEST_CASE_ID = "1234567890123456";
     private static final String ETHOS_CASE_REFERENCE = "6000001/2026";
     private static final String CLAIMANT_NAME = "Claimant Name";
     private static final String RESPONDENT_ID = "Respondent ID";
@@ -29,7 +30,6 @@ final class NotificationUtilsTest {
     private static final String RESPONDENT_EMAIL = "respondent@hmcts.org";
     private static final String REPRESENTATIVE_ID = "Representative ID";
     private static final String ORGANISATION_ID = "Organisation ID";
-    private static final String ORGANISATION_EMAIL = "organisation@hmcts.org";
 
     @BeforeEach
     void setUp() {
@@ -44,7 +44,7 @@ final class NotificationUtilsTest {
         CaseDetails caseDetails = new CaseDetails();
         assertThat(NotificationUtils.isCaseValidForNotification(caseDetails)).isFalse();
         // when case details not have case data should return false
-        caseDetails.setCaseId(CASE_ID);
+        caseDetails.setCaseId(TEST_CASE_ID);
         assertThat(NotificationUtils.isCaseValidForNotification(caseDetails)).isFalse();
         // when case data not has ethos case reference should return false
         CaseData caseData = new CaseData();
@@ -105,59 +105,20 @@ final class NotificationUtilsTest {
     }
 
     @Test
-    void theHasOrganisationSuperuserEmail() {
-        // when organisation id is empty should return false
-        RetrieveOrgByIdResponse retrieveOrgByIdResponse = RetrieveOrgByIdResponse.builder().build();
-        ResponseEntity<RetrieveOrgByIdResponse> orgResponse = new ResponseEntity<>(retrieveOrgByIdResponse,
-                HttpStatus.OK);
-        assertThat(OrganisationUtils.hasOrganisationSuperuserEmail(orgResponse)).isFalse();
-        // when case id is empty should return false
-        assertThat(OrganisationUtils.hasOrganisationSuperuserEmail(orgResponse)).isFalse();
-        // when noc type is empty should return false
-        assertThat(OrganisationUtils.hasOrganisationSuperuserEmail(orgResponse)).isFalse();
-        // when organisation response is empty should return false
-        assertThat(OrganisationUtils.hasOrganisationSuperuserEmail(null)).isFalse();
-        // when organisation response status code is different from successful should return false
-        orgResponse = new ResponseEntity<>(retrieveOrgByIdResponse, HttpStatus.BAD_REQUEST);
-        assertThat(OrganisationUtils.hasOrganisationSuperuserEmail(orgResponse)).isFalse();
-        // when organisation response not has body should return false
-        orgResponse = new ResponseEntity<>(HttpStatus.OK);
-        assertThat(OrganisationUtils.hasOrganisationSuperuserEmail(orgResponse)).isFalse();
-        // when organisation response body not has superuser should return false
-        orgResponse = new ResponseEntity<>(retrieveOrgByIdResponse, HttpStatus.OK);
-        assertThat(OrganisationUtils.hasOrganisationSuperuserEmail(orgResponse)).isFalse();
-        // when superuser not has email should return false
-        retrieveOrgByIdResponse.setSuperUser(RetrieveOrgByIdResponse.SuperUser.builder().build());
-        orgResponse = new ResponseEntity<>(retrieveOrgByIdResponse, HttpStatus.OK);
-        assertThat(OrganisationUtils.hasOrganisationSuperuserEmail(orgResponse)).isFalse();
-        // when superuser has email should return true
-        retrieveOrgByIdResponse.getSuperUser().setEmail(ORGANISATION_EMAIL);
-        assertThat(OrganisationUtils.hasOrganisationSuperuserEmail(orgResponse)).isTrue();
-    }
-
-    @Test
-    void theHasOrganisationSuperuserEmailWithoutCaseId() {
-        // when organisation response is valid should return true
-        RetrieveOrgByIdResponse retrieveOrgByIdResponse = RetrieveOrgByIdResponse.builder()
-                .superUser(RetrieveOrgByIdResponse.SuperUser.builder().email(ORGANISATION_EMAIL).build())
-                .build();
-        ResponseEntity<RetrieveOrgByIdResponse> orgResponse = new ResponseEntity<>(retrieveOrgByIdResponse,
-                HttpStatus.OK);
-        assertThat(OrganisationUtils.hasOrganisationSuperuserEmail(orgResponse)).isTrue();
-        // when organisation response is empty should return false
-        assertThat(OrganisationUtils.hasOrganisationSuperuserEmail(null)).isFalse();
-        // when organisation response status code is different from successful should return false
-        orgResponse = new ResponseEntity<>(retrieveOrgByIdResponse, HttpStatus.BAD_REQUEST);
-        assertThat(OrganisationUtils.hasOrganisationSuperuserEmail(orgResponse)).isFalse();
-        // when organisation response not has body should return false
-        orgResponse = new ResponseEntity<>(HttpStatus.OK);
-        assertThat(OrganisationUtils.hasOrganisationSuperuserEmail(orgResponse)).isFalse();
-        // when organisation response body not has superuser should return false
-        orgResponse = new ResponseEntity<>(RetrieveOrgByIdResponse.builder().build(), HttpStatus.OK);
-        assertThat(OrganisationUtils.hasOrganisationSuperuserEmail(orgResponse)).isFalse();
-        // when superuser not has email should return false
-        retrieveOrgByIdResponse.setSuperUser(RetrieveOrgByIdResponse.SuperUser.builder().build());
-        orgResponse = new ResponseEntity<>(retrieveOrgByIdResponse, HttpStatus.OK);
-        assertThat(OrganisationUtils.hasOrganisationSuperuserEmail(orgResponse)).isFalse();
+    void theAddCaseIdToPersonalisation() {
+        // when personalisation is null should create new HashMap
+        Map<String, Object> personalisation = new HashMap<>();
+        personalisation = NotificationUtils.addCaseIdToPersonalisation(personalisation, TEST_CASE_ID);
+        assertThat(personalisation).hasSize(LoggerTestUtils.INTEGER_TWO)
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, TEST_CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID);
+        // when personalisation is not null
+        personalisation = new HashMap<>();
+        personalisation.put(REPRESENTATIVE_ID, REPRESENTATIVE_ID);
+        personalisation = NotificationUtils.addCaseIdToPersonalisation(personalisation, TEST_CASE_ID);
+        assertThat(personalisation).hasSize(LoggerTestUtils.INTEGER_THREE)
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, TEST_CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID)
+                .containsEntry(REPRESENTATIVE_ID, REPRESENTATIVE_ID);
     }
 }

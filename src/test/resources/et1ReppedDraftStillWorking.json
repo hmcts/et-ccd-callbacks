@@ -1,5 +1,6 @@
 {
   "case_data": {
+    "ethosCaseReference" : "123456",
     "claimant": "John Doe",
     "respondent": "Claimant Org",
     "claimantSex": [

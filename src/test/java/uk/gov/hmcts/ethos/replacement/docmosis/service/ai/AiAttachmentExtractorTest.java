@@ -9,7 +9,7 @@ import org.apache.pdfbox.pdmodel.interactive.form.PDAcroForm;
 import org.apache.pdfbox.pdmodel.interactive.form.PDTextField;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import uk.gov.hmcts.ethos.replacement.docmosis.config.ai.AiGatewayProperties;
+import uk.gov.hmcts.ethos.replacement.docmosis.config.ai.AiAttachmentProperties;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.AiDocumentAttachment;
 
 import java.io.ByteArrayOutputStream;
@@ -25,14 +25,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class AiAttachmentExtractorTest {
 
-    private AiGatewayProperties properties;
+    private AiAttachmentProperties attachmentProperties;
     private AiAttachmentExtractor extractor;
 
     @BeforeEach
     void setUp() {
-        properties = new AiGatewayProperties();
-        properties.setMaxExtractedCharsPerDocument(1_000);
-        extractor = new AiAttachmentExtractor(properties);
+        attachmentProperties = new AiAttachmentProperties();
+        attachmentProperties.setMaxExtractedCharsPerDocument(1_000);
+        extractor = new AiAttachmentExtractor(attachmentProperties);
     }
 
     @Test

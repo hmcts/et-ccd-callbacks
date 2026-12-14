@@ -5,6 +5,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
+import jakarta.persistence.IdClass;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -15,16 +16,22 @@ import uk.gov.hmcts.ethos.replacement.docmosis.domain.messagequeue.QueueMessageS
 import java.time.Instant;
 
 @Entity
-@Table(name = "ai_vetting_queue")
+@Table(name = "ai_job_queue")
+@IdClass(AiJobQueueId.class)
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class AiVettingQueueJob {
+public class AiJobQueueItem {
 
     @Id
     @Column(name = "case_reference", nullable = false)
     private Long caseReference;
+
+    @Id
+    @Enumerated(EnumType.STRING)
+    @Column(name = "job_type", nullable = false, length = 100)
+    private AiJobType jobType;
 
     @Column(name = "case_type_id", nullable = false, length = 100)
     private String caseTypeId;

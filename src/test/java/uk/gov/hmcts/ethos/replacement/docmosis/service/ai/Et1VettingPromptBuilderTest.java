@@ -17,11 +17,16 @@ import uk.gov.hmcts.et.common.model.ccd.types.JurCodesType;
 import uk.gov.hmcts.et.common.model.ccd.types.RespondentSumType;
 import uk.gov.hmcts.et.common.model.ccd.types.UploadedDocumentType;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.AiDocumentAttachment;
+import uk.gov.hmcts.ethos.replacement.docmosis.service.EmploymentRightsActService;
+import uk.gov.hmcts.ethos.replacement.docmosis.service.FeatureToggleService;
 import uk.gov.hmcts.ethos.utils.CaseDataBuilder;
 
+import java.time.LocalDate;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.ENGLANDWALES_CASE_TYPE_ID;
 
 class Et1VettingPromptBuilderTest {
@@ -57,6 +62,8 @@ class Et1VettingPromptBuilderTest {
                 .contains("Rule 12(1)")
                 .contains("Rule 13(3)-(4)")
                 .contains("\"Fast Track\" is legacy wording for \"Short\" track")
+                .contains("6 months minus 1 day")
+                .contains("on or after 01-01-2027")
                 .contains("Return a SINGLE JSON object (NEVER wrap in [])");
     }
 
@@ -192,5 +199,93 @@ class Et1VettingPromptBuilderTest {
                 .contains("Dismissed after raising safety concern.")
                 .contains("Other Uploaded Documents (Metadata Only)")
                 .contains("other-evidence.pdf");
+    }
+
+    @Test
+    void buildCasePrompt_computesEraContextAssessmentAndLimitationWhenEraActive() {
+        RespondentSumType respondent = new RespondentSumType();
+        respondent.setRespondentName("Acme Ltd");
+        respondent.setRespondentAcasQuestion("Yes");
+        respondent.setAcasCertificateReceiptDate("2027-04-01");
+        respondent.setAcasCertificateIssueDate("2027-04-15");
+        RespondentSumTypeItem respondentItem = new RespondentSumTypeItem();
+        respondentItem.setId("1");
+        respondentItem.setValue(respondent);
+
+        ClaimantOtherType otherType = new ClaimantOtherType();
+        otherType.setDateOfLastEvent("2027-01-10");
+
+        CaseData caseData = CaseDataBuilder.builder()
+                .withEthosCaseReference("1800099/2027")
+                .withManagingOffice("Leeds")
+                .build();
+        caseData.setReceiptDate("2027-06-01");
+        caseData.setClaimantOtherType(otherType);
+        caseData.setRespondentCollection(List.of(respondentItem));
+
+        CaseDetails caseDetails = new CaseDetails();
+        caseDetails.setCaseId("888888");
+        caseDetails.setCaseTypeId(ENGLANDWALES_CASE_TYPE_ID);
+        caseDetails.setCaseData(caseData);
+
+        FeatureToggleService featureToggleService = mock(FeatureToggleService.class);
+        when(featureToggleService.isEraOctober2026Enabled()).thenReturn(true);
+        when(featureToggleService.isEraJanuary2027Enabled()).thenReturn(true);
+        EmploymentRightsActService eraService = new EmploymentRightsActService(
+                featureToggleService, LocalDate.of(2027, 1, 1));
+        Et1VettingPromptBuilder eraPromptBuilder = new Et1VettingPromptBuilder(eraService);
+        String prompt = eraPromptBuilder.buildCasePrompt(caseDetails, List.of(), List.of("Leeds ET"));
+
+        assertThat(prompt)
+                .contains("-- Statutory / ERA Regime Context --")
+                .contains("ERA Time-Limit Extension Active: Yes")
+                .contains("Configured ERA Commencement Date: 01-01-2027")
+                .contains("Claim Submitted On/After ERA Commencement Date (6-Month Limit Eligible): Yes")
+                .contains("ERA Unfair Dismissal Qualifying Period Change Active (6 months from 01-01-2027): Yes")
+                .contains("-- ERA Assessment Triggered --")
+                .contains("Respondent 1 -")
+                .contains("ERA 6-Month Limitation Date (with ACAS extension): 09-07-2027")
+                .contains("Effective Elapsed Time (excluding in-time ACAS period):");
+    }
+
+    @Test
+    void buildCasePrompt_omitsEraAssessmentWhenEraFlagsDisabled() {
+        RespondentSumType respondent = new RespondentSumType();
+        respondent.setRespondentName("Acme Ltd");
+        respondent.setRespondentAcasQuestion("Yes");
+        RespondentSumTypeItem respondentItem = new RespondentSumTypeItem();
+        respondentItem.setId("1");
+        respondentItem.setValue(respondent);
+
+        ClaimantOtherType otherType = new ClaimantOtherType();
+        otherType.setDateOfLastEvent("2027-01-10");
+
+        CaseData caseData = CaseDataBuilder.builder()
+                .withEthosCaseReference("1800100/2027")
+                .withManagingOffice("Leeds")
+                .build();
+        caseData.setReceiptDate("2027-06-01");
+        caseData.setClaimantOtherType(otherType);
+        caseData.setRespondentCollection(List.of(respondentItem));
+
+        CaseDetails caseDetails = new CaseDetails();
+        caseDetails.setCaseId("888889");
+        caseDetails.setCaseTypeId(ENGLANDWALES_CASE_TYPE_ID);
+        caseDetails.setCaseData(caseData);
+
+        FeatureToggleService featureToggleService = mock(FeatureToggleService.class);
+        when(featureToggleService.isEraOctober2026Enabled()).thenReturn(false);
+        when(featureToggleService.isEraJanuary2027Enabled()).thenReturn(false);
+        EmploymentRightsActService eraService = new EmploymentRightsActService(
+                featureToggleService, LocalDate.of(2027, 1, 1));
+        Et1VettingPromptBuilder eraPromptBuilder = new Et1VettingPromptBuilder(eraService);
+        String prompt = eraPromptBuilder.buildCasePrompt(caseDetails, List.of(), List.of());
+
+        assertThat(prompt)
+                .contains("ERA Time-Limit Extension Active: No")
+                .contains("Claim Submitted On/After ERA Commencement Date (6-Month Limit Eligible): No")
+                .contains("ERA Unfair Dismissal Qualifying Period Change Active (6 months from 01-01-2027): No")
+                .doesNotContain("-- ERA Assessment Triggered --")
+                .doesNotContain("ERA 6-Month Limitation Date");
     }
 }

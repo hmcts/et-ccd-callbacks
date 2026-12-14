@@ -195,7 +195,7 @@ et-ccd-callbacks/
   - Never log case PII (party names, addresses, emails, phone numbers, document contents) or bearer tokens; log the `ethosCaseReference` or CCD `caseId` only.
   - Never return stack traces or raw case data in CCD `errors` or `warnings` collections; return clear user-facing validation messages.
 - **Feature Flags**: When gating behaviour behind `FeatureToggleService` (LaunchDarkly), write unit tests covering **both** flag-on and flag-off paths.
-- **HMCTS AI Gateway**: See [`docs/ai-gateway.md`](docs/ai-gateway.md) before modifying AI Gateway clients, Key Vault configtree imports, bounded async executors (`aiVettingTaskExecutor`), or Micrometer AI metrics.
+- **HMCTS AI Gateway**: See [`docs/ai-gateway.md`](docs/ai-gateway.md) before modifying AI Gateway clients, Key Vault configtree imports, bounded async executors (`aiJobTaskExecutor`), the reusable `ai_job_queue`, or Micrometer `et.ai.*` metrics.
 - **Cross-Jurisdiction CCD JSON Parity & Apostrophes**:
   - When a field, event, or label applies to both **England & Wales** and **Scotland** (or **Admin**), update all applicable jurisdiction JSON trees under `ccd-definitions/jurisdictions/{admin,england-wales,scotland}/json/`.
   - Copy display text and fixed-list labels character-for-character across jurisdictions: ASCII apostrophe `'` (`U+0027`) and typographic apostrophe `’` (`U+2019`) are distinct characters and cause subtle UI/test mismatches if mixed.

@@ -2,6 +2,7 @@ package uk.gov.hmcts.ethos.replacement.docmosis.service.ai;
 
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ecm.common.model.helper.TribunalOffice;
@@ -17,6 +18,8 @@ import uk.gov.hmcts.et.common.model.ccd.types.ClaimantRequestType;
 import uk.gov.hmcts.et.common.model.ccd.types.RespondentSumType;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.AiDocumentAttachment;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.referencedata.JurisdictionCode;
+import uk.gov.hmcts.ethos.replacement.docmosis.service.EmploymentRightsActService;
+import uk.gov.hmcts.ethos.replacement.docmosis.service.Et1VettingService;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -42,6 +45,8 @@ public class Et1VettingPromptBuilder {
     private static final String NOT_SPECIFIED = "Not specified";
     private static final String SYSTEM_INSTRUCTION_RESOURCE = "ai/et1-vetting-system-instruction.txt";
     private static final ZoneId LONDON_ZONE = ZoneId.of("Europe/London");
+    private static final DateTimeFormatter DD_MM_YYYY_FORMATTER =
+            DateTimeFormatter.ofPattern(DD_MM_YYYY_DATE_FORMAT);
     private static final String DISCRIMINATION_PREFIX = "Discrimination/harassment: ";
     private static final Map<JurisdictionCode, String> ENUM_TO_CCD_CODE = Map.of(
             JurisdictionCode.ADTST, "ADT(ST)",
@@ -52,8 +57,16 @@ public class Et1VettingPromptBuilder {
     );
 
     private final String systemInstruction;
+    private final EmploymentRightsActService employmentRightsActService;
 
     public Et1VettingPromptBuilder() {
+        this(null);
+    }
+
+    @Autowired
+    public Et1VettingPromptBuilder(
+            @Autowired(required = false) EmploymentRightsActService employmentRightsActService) {
+        this.employmentRightsActService = employmentRightsActService;
         this.systemInstruction = loadSystemInstruction();
     }
 
@@ -80,7 +93,7 @@ public class Et1VettingPromptBuilder {
                                   List<AiDocumentAttachment> attachments,
                                   List<String> availableVenues) {
         CaseData caseData = caseDetails.getCaseData();
-        String today = LocalDate.now(LONDON_ZONE).format(DateTimeFormatter.ofPattern(DD_MM_YYYY_DATE_FORMAT));
+        String today = LocalDate.now(LONDON_ZONE).format(DD_MM_YYYY_FORMATTER);
         StringBuilder sb = new StringBuilder(4_096);
 
         sb.append("=== CLAIM FACTS ===\n")
@@ -119,9 +132,12 @@ public class Et1VettingPromptBuilder {
                 .append('\n');
         }
 
-        if (StringUtils.isNotBlank(caseData.getEt1VettingEraAssessmentMarkUp())) {
+        boolean eraTimeLimitApplicable = appendEraContext(sb, caseData);
+
+        String eraMarkUp = resolveEraAssessmentMarkUp(caseData, eraTimeLimitApplicable);
+        if (StringUtils.isNotBlank(eraMarkUp)) {
             sb.append("\n-- ERA Assessment Triggered --\n")
-                .append(normalizeDatesToDdMmYyyy(caseData.getEt1VettingEraAssessmentMarkUp())).append('\n');
+                .append(normalizeDatesToDdMmYyyy(eraMarkUp)).append('\n');
         }
 
         if (CollectionUtils.isNotEmpty(availableVenues)) {
@@ -131,7 +147,7 @@ public class Et1VettingPromptBuilder {
 
         appendEmploymentDetails(sb, caseData);
         appendHearingPreferences(sb, caseData);
-        appendRespondentDetails(sb, caseData);
+        appendRespondentDetails(sb, caseData, eraTimeLimitApplicable);
         appendExistingJurisdictionCodes(sb, caseData);
         appendClaimNarrative(sb, caseData);
         appendAttachedFilesNotice(sb, attachments);
@@ -184,13 +200,48 @@ public class Et1VettingPromptBuilder {
         }
     }
 
-    private void appendRespondentDetails(StringBuilder sb, CaseData caseData) {
+    private boolean appendEraContext(StringBuilder sb, CaseData caseData) {
+        if (employmentRightsActService == null) {
+            return StringUtils.isNotBlank(caseData.getEt1VettingEraAssessmentMarkUp());
+        }
+        boolean eraTimeLimitFlag = employmentRightsActService.isEraOctober2026Enabled();
+        boolean eraTimeLimitApplicable = employmentRightsActService.isEraOctober2026(caseData);
+        boolean eraUnfairDismissalFlag = employmentRightsActService.isEraJanuary2027Enabled();
+        LocalDate eraStartDate = employmentRightsActService.getEraStartDate();
+
+        sb.append("\n-- Statutory / ERA Regime Context --\n")
+            .append("ERA Time-Limit Extension Active: ").append(eraTimeLimitFlag ? "Yes" : "No").append('\n');
+        if (eraStartDate != null) {
+            sb.append("Configured ERA Commencement Date: ")
+                .append(eraStartDate.format(DD_MM_YYYY_FORMATTER)).append('\n');
+        }
+        sb.append("Claim Submitted On/After ERA Commencement Date (6-Month Limit Eligible): ")
+            .append(eraTimeLimitApplicable ? "Yes" : "No").append('\n')
+            .append("ERA Unfair Dismissal Qualifying Period Change Active (6 months from 01-01-2027): ")
+            .append(eraUnfairDismissalFlag ? "Yes" : "No").append('\n');
+        return eraTimeLimitApplicable;
+    }
+
+    private String resolveEraAssessmentMarkUp(CaseData caseData, boolean eraTimeLimitApplicable) {
+        if (StringUtils.isNotBlank(caseData.getEt1VettingEraAssessmentMarkUp())) {
+            return caseData.getEt1VettingEraAssessmentMarkUp();
+        }
+        if (employmentRightsActService == null || !eraTimeLimitApplicable) {
+            return null;
+        }
+        return Et1VettingService.computeEraAssessmentMarkUp(caseData, true);
+    }
+
+    private void appendRespondentDetails(StringBuilder sb, CaseData caseData, boolean eraTimeLimitApplicable) {
         List<RespondentSumTypeItem> respondents = caseData.getRespondentCollection();
         sb.append("\n-- Respondents --\n");
         if (CollectionUtils.isEmpty(respondents)) {
             sb.append("No respondents listed\n");
             return;
         }
+
+        String dateOfLastEvent = resolveDateOfLastEvent(caseData);
+        String receiptDate = caseData.getReceiptDate();
 
         int idx = 1;
         for (RespondentSumTypeItem item : respondents) {
@@ -208,8 +259,26 @@ public class Et1VettingPromptBuilder {
             appendDateField(sb, "  ACAS Certificate Receipt Date", resp.getAcasCertificateReceiptDate(), false);
             appendDateField(sb, "  ACAS Certificate Issue Date", resp.getAcasCertificateIssueDate(), false);
             appendIfNotBlank(sb, "  ACAS Exemption Reason", resp.getRespondentAcasNo());
+            if (eraTimeLimitApplicable && StringUtils.isNotBlank(dateOfLastEvent)) {
+                String limitationDate = Et1VettingService.calculateLimitationDate(
+                        dateOfLastEvent, resp.getAcasCertificateReceiptDate(), resp.getAcasCertificateIssueDate());
+                appendDateField(sb, "  ERA 6-Month Limitation Date (with ACAS extension)", limitationDate, false);
+                if (StringUtils.isNotBlank(receiptDate)) {
+                    String elapsed = Et1VettingService.calculateEffectiveElapsedTime(
+                            receiptDate, dateOfLastEvent,
+                            resp.getAcasCertificateReceiptDate(), resp.getAcasCertificateIssueDate());
+                    appendIfNotBlank(sb, "  Effective Elapsed Time (excluding in-time ACAS period)", elapsed);
+                }
+            }
             idx++;
         }
+    }
+
+    private String resolveDateOfLastEvent(CaseData caseData) {
+        return caseData.getClaimantOtherType() != null
+                ? resolveFirstNonBlank(caseData.getClaimantOtherType().getDateOfLastEvent(),
+                        caseData.getEt1SectionThreeDateOfLastEvent())
+                : caseData.getEt1SectionThreeDateOfLastEvent();
     }
 
     private void appendExistingJurisdictionCodes(StringBuilder sb, CaseData caseData) {
@@ -263,10 +332,7 @@ public class Et1VettingPromptBuilder {
 
         appendCompensationAndLinkedCases(sb, requests);
 
-        String lastEvent = caseData.getClaimantOtherType() != null
-            ? resolveFirstNonBlank(caseData.getClaimantOtherType().getDateOfLastEvent(),
-                    caseData.getEt1SectionThreeDateOfLastEvent())
-            : caseData.getEt1SectionThreeDateOfLastEvent();
+        String lastEvent = resolveDateOfLastEvent(caseData);
         appendDateField(sb, "Date of Last Event", lastEvent, true);
 
         String claimNarrative = resolveFirstNonBlank(

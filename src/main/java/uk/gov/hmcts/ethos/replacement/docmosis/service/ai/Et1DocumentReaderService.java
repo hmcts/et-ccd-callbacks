@@ -16,7 +16,7 @@ import uk.gov.hmcts.et.common.model.ccd.items.DocumentTypeItem;
 import uk.gov.hmcts.et.common.model.ccd.types.ClaimantRequestType;
 import uk.gov.hmcts.et.common.model.ccd.types.DocumentType;
 import uk.gov.hmcts.et.common.model.ccd.types.UploadedDocumentType;
-import uk.gov.hmcts.ethos.replacement.docmosis.config.ai.AiGatewayProperties;
+import uk.gov.hmcts.ethos.replacement.docmosis.config.ai.AiAttachmentProperties;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.AiDocumentAttachment;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.DocumentManagementService;
 
@@ -76,7 +76,7 @@ public class Et1DocumentReaderService {
     );
 
     private final DocumentManagementService documentManagementService;
-    private final AiGatewayProperties aiGatewayProperties;
+    private final AiAttachmentProperties attachmentProperties;
 
     /**
      * Downloads an uploaded document from DM Store / CDAM as a raw binary attachment for AI multimodal input.
@@ -108,9 +108,9 @@ public class Et1DocumentReaderService {
                 bytes = in.readAllBytes();
             }
 
-            if (bytes.length == 0 || bytes.length > aiGatewayProperties.getMaxAttachmentBytes()) {
+            if (bytes.length == 0 || bytes.length > attachmentProperties.getMaxBytes()) {
                 log.warn("Document {} size ({} bytes) outside acceptable limits (max {} bytes)",
-                        documentUuid, bytes.length, aiGatewayProperties.getMaxAttachmentBytes());
+                        documentUuid, bytes.length, attachmentProperties.getMaxBytes());
                 return null;
             }
 
@@ -153,7 +153,7 @@ public class Et1DocumentReaderService {
         totalBytes = tryAddAttachment(
                 caseData.getEt1SectionThreeDocumentUpload(), userToken, attachments, seenBinaryUrls, totalBytes);
 
-        int maxCount = aiGatewayProperties.getMaxAttachmentCount();
+        int maxCount = attachmentProperties.getMaxCount();
         if (CollectionUtils.isNotEmpty(caseData.getDocumentCollection())) {
             for (DocumentTypeItem docItem : caseData.getDocumentCollection()) {
                 if (attachments.size() >= maxCount) {
@@ -177,7 +177,7 @@ public class Et1DocumentReaderService {
                                   Set<String> seenBinaryUrls,
                                   long currentTotalBytes) {
         if (document == null || StringUtils.isBlank(document.getDocumentBinaryUrl())
-                || attachments.size() >= aiGatewayProperties.getMaxAttachmentCount()) {
+                || attachments.size() >= attachmentProperties.getMaxCount()) {
             return currentTotalBytes;
         }
         String normalizedUrl = document.getDocumentBinaryUrl().trim();
@@ -188,7 +188,7 @@ public class Et1DocumentReaderService {
         if (downloaded == null || downloaded.getData() == null) {
             return currentTotalBytes;
         }
-        long maxTotalBytes = aiGatewayProperties.getMaxTotalAttachmentBytes();
+        long maxTotalBytes = attachmentProperties.getMaxTotalBytes();
         if (currentTotalBytes + downloaded.getData().length > maxTotalBytes) {
             log.warn("Skipping attachment {} because aggregate payload would exceed {} bytes limit",
                     downloaded.getDocumentId(), maxTotalBytes);

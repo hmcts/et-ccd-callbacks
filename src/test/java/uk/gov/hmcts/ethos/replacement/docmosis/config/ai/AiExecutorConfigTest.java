@@ -11,11 +11,11 @@ import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-class AiVettingExecutorConfigTest {
+class AiExecutorConfigTest {
 
     @Test
     void applicationTaskExecutor_configuresDefaultPool() {
-        AiVettingExecutorConfig config = new AiVettingExecutorConfig();
+        AiExecutorConfig config = new AiExecutorConfig();
         ThreadPoolTaskExecutor executor = config.applicationTaskExecutor();
         try {
             assertThat(executor.getCorePoolSize()).isEqualTo(8);
@@ -26,42 +26,42 @@ class AiVettingExecutorConfigTest {
     }
 
     @Test
-    void aiVettingTaskExecutor_configuresBoundedPoolAndRegistersMetrics() {
-        AiGatewayProperties properties = new AiGatewayProperties();
-        properties.setExecutorCorePoolSize(2);
-        properties.setExecutorMaxPoolSize(3);
-        properties.setExecutorQueueCapacity(10);
-        properties.setExecutorShutdownWaitSeconds(15);
+    void aiJobTaskExecutor_configuresBoundedPoolAndRegistersMetrics() {
+        AiJobQueueProperties queueProperties = new AiJobQueueProperties();
+        queueProperties.getExecutor().setCorePoolSize(2);
+        queueProperties.getExecutor().setMaxPoolSize(3);
+        queueProperties.getExecutor().setQueueCapacity(10);
+        queueProperties.getExecutor().setShutdownWaitSeconds(15);
 
         SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
-        AiVettingExecutorConfig config = new AiVettingExecutorConfig();
-        ThreadPoolTaskExecutor executor = config.aiVettingTaskExecutor(properties, meterRegistry);
+        AiExecutorConfig config = new AiExecutorConfig();
+        ThreadPoolTaskExecutor executor = config.aiJobTaskExecutor(queueProperties, meterRegistry);
 
         try {
             assertThat(executor.getCorePoolSize()).isEqualTo(2);
             assertThat(executor.getMaxPoolSize()).isEqualTo(3);
             assertThat(executor.getQueueCapacity()).isEqualTo(10);
-            assertThat(executor.getThreadNamePrefix()).isEqualTo("ai-vetting-");
+            assertThat(executor.getThreadNamePrefix()).isEqualTo("ai-job-");
 
-            assertThat(meterRegistry.find("et.ai.vetting.executor.active").gauge()).isNotNull();
-            assertThat(meterRegistry.find("et.ai.vetting.executor.pool.size").gauge()).isNotNull();
-            assertThat(meterRegistry.find("et.ai.vetting.executor.queued").gauge()).isNotNull();
-            assertThat(meterRegistry.find("et.ai.vetting.executor.queue.capacity").gauge()).isNotNull();
-            assertThat(meterRegistry.find("et.ai.vetting.executor.queue.capacity").gauge().value()).isEqualTo(10.0);
+            assertThat(meterRegistry.find("et.ai.executor.active").gauge()).isNotNull();
+            assertThat(meterRegistry.find("et.ai.executor.pool.size").gauge()).isNotNull();
+            assertThat(meterRegistry.find("et.ai.executor.queued").gauge()).isNotNull();
+            assertThat(meterRegistry.find("et.ai.executor.queue.capacity").gauge()).isNotNull();
+            assertThat(meterRegistry.find("et.ai.executor.queue.capacity").gauge().value()).isEqualTo(10.0);
         } finally {
             executor.shutdown();
         }
     }
 
     @Test
-    void aiVettingTaskExecutor_rejectsWhenQueueFull() throws InterruptedException {
-        AiGatewayProperties properties = new AiGatewayProperties();
-        properties.setExecutorCorePoolSize(1);
-        properties.setExecutorMaxPoolSize(1);
-        properties.setExecutorQueueCapacity(0);
+    void aiJobTaskExecutor_rejectsWhenQueueFull() throws InterruptedException {
+        AiJobQueueProperties queueProperties = new AiJobQueueProperties();
+        queueProperties.getExecutor().setCorePoolSize(1);
+        queueProperties.getExecutor().setMaxPoolSize(1);
+        queueProperties.getExecutor().setQueueCapacity(0);
 
-        AiVettingExecutorConfig config = new AiVettingExecutorConfig();
-        ThreadPoolTaskExecutor executor = config.aiVettingTaskExecutor(properties, null);
+        AiExecutorConfig config = new AiExecutorConfig();
+        ThreadPoolTaskExecutor executor = config.aiJobTaskExecutor(queueProperties, null);
 
         CountDownLatch started = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);

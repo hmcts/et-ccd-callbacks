@@ -29,10 +29,10 @@ import uk.gov.hmcts.et.common.model.ccd.types.VettingJurisdictionCodesType;
 import uk.gov.hmcts.ethos.replacement.docmosis.config.ai.AiGatewayProperties;
 import uk.gov.hmcts.ethos.replacement.docmosis.config.ai.OpenAiSdkProperties;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.AiDocumentAttachment;
+import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.AiJobType;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.AiVettingPendingResult;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.Et1AiVettingResult;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.repository.ai.AiVettingPendingResultRepository;
-import uk.gov.hmcts.ethos.replacement.docmosis.domain.repository.ai.AiVettingQueueRepository;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.AdminUserService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.FeatureToggleService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.referencedata.jpaservice.JpaVenueService;
@@ -62,7 +62,7 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.service.TribunalOfficesSer
 
 @Slf4j
 @Service
-public class Et1AiVettingService {
+public class Et1AiVettingService implements AiJobHandler {
 
     private static final String AI_NOTE_PREFIX = "[AI Suggestion] ";
     private static final String ET1_VETTING_EVENT_ID = "et1Vetting";
@@ -100,7 +100,7 @@ public class Et1AiVettingService {
     private final AiVettingPendingResultRepository pendingResultRepository;
     private final FeatureToggleService featureToggleService;
     private final MeterRegistry meterRegistry;
-    private final AiVettingQueueRepository queueRepository;
+    private final AiJobQueueService jobQueueService;
     private final OpenAiSdkProperties openAiSdkProperties;
     private final ConcurrentMap<String, Et1AiVettingResult> pendingAutoVetResults = new ConcurrentHashMap<>();
 
@@ -125,10 +125,10 @@ public class Et1AiVettingService {
             AiVettingPendingResultRepository pendingResultRepository,
             FeatureToggleService featureToggleService,
             MeterRegistry meterRegistry,
-            AiVettingQueueRepository queueRepository) {
+            AiJobQueueService jobQueueService) {
         this(aiGatewayProperties, aiGatewayClient, promptBuilder, documentReaderService, objectMapper,
                 ccdClient, adminUserService, jpaVenueService, pendingResultRepository,
-                featureToggleService, meterRegistry, queueRepository, null);
+                featureToggleService, meterRegistry, jobQueueService, null);
     }
 
     @Autowired
@@ -144,7 +144,7 @@ public class Et1AiVettingService {
             @Autowired(required = false) AiVettingPendingResultRepository pendingResultRepository,
             @Autowired(required = false) FeatureToggleService featureToggleService,
             @Autowired(required = false) MeterRegistry meterRegistry,
-            @Autowired(required = false) AiVettingQueueRepository queueRepository,
+            @Autowired(required = false) AiJobQueueService jobQueueService,
             @Autowired(required = false) OpenAiSdkProperties openAiSdkProperties) {
         this.aiGatewayProperties = aiGatewayProperties;
         this.aiGatewayClient = aiGatewayClient;
@@ -157,8 +157,18 @@ public class Et1AiVettingService {
         this.pendingResultRepository = pendingResultRepository;
         this.featureToggleService = featureToggleService;
         this.meterRegistry = meterRegistry;
-        this.queueRepository = queueRepository;
+        this.jobQueueService = jobQueueService;
         this.openAiSdkProperties = openAiSdkProperties;
+    }
+
+    @Override
+    public AiJobType getJobType() {
+        return AiJobType.ET1_VETTING;
+    }
+
+    @Override
+    public boolean process(long caseReference, String caseTypeId) {
+        return processQueuedCase(caseReference, caseTypeId);
     }
 
     /**
@@ -188,11 +198,11 @@ public class Et1AiVettingService {
             return;
         }
 
-        if (queueRepository == null || !aiGatewayProperties.isQueueEnabled()) {
-            log.warn("AI vetting DB queue is unavailable or disabled for case {}; skipping automatic trigger.", caseId);
+        if (jobQueueService == null) {
+            log.warn("AI job queue service is unavailable for case {}; skipping automatic trigger.", caseId);
             return;
         }
-        enqueueVettingJob(caseDetails);
+        jobQueueService.enqueueIfAbsent(caseId, caseDetails.getCaseTypeId(), AiJobType.ET1_VETTING);
     }
 
     /**
@@ -233,33 +243,6 @@ public class Et1AiVettingService {
         } catch (Exception ex) {
             log.error("Failed to retrieve or process queued case {}: {}", caseId, ex.getMessage(), ex);
             return false;
-        }
-    }
-
-    private void enqueueVettingJob(CaseDetails caseDetails) {
-        String caseId = caseDetails.getCaseId();
-        String caseTypeId = caseDetails.getCaseTypeId();
-        Long caseReference = parseCaseReference(caseId);
-        if (caseReference == null || StringUtils.isBlank(caseTypeId)) {
-            log.warn("Cannot enqueue AI vetting job for case {}: invalid caseReference or blank caseTypeId", caseId);
-            return;
-        }
-        try {
-            int inserted = queueRepository.enqueueIfAbsent(caseReference, caseTypeId, Instant.now());
-            if (inserted > 0) {
-                if (meterRegistry != null) {
-                    meterRegistry.counter("et.ai.vetting.queue.enqueued").increment();
-                }
-                log.info("Enqueued background automated AI ET1 vetting job for case {}", caseId);
-            } else {
-                log.info("AI vetting queue job already exists for case {}, skipping duplicate enqueue.", caseId);
-            }
-        } catch (Exception ex) {
-            if (meterRegistry != null) {
-                meterRegistry.counter("et.ai.vetting.queue.enqueue_failed").increment();
-            }
-            log.error("Failed to enqueue background AI ET1 vetting job for case {}; "
-                    + "submission will continue without automated vetting: {}", caseId, ex.getMessage(), ex);
         }
     }
 
@@ -395,9 +378,11 @@ public class Et1AiVettingService {
         if (meterRegistry == null) {
             return;
         }
-        meterRegistry.counter("et.ai.vetting.runs", "outcome", outcome).increment();
-        Timer.builder("et.ai.vetting.duration")
-                .description("End-to-end duration of background AI ET1 vetting and CCD submission")
+        String jobTag = AiJobType.ET1_VETTING.getMetricTag();
+        meterRegistry.counter("et.ai.runs", "job_type", jobTag, "outcome", outcome).increment();
+        Timer.builder("et.ai.duration")
+                .description("End-to-end duration of background AI processing and CCD submission")
+                .tag("job_type", jobTag)
                 .tag("outcome", outcome)
                 .register(meterRegistry)
                 .record(durationNanos, TimeUnit.NANOSECONDS);
@@ -1087,7 +1072,8 @@ public class Et1AiVettingService {
                 && StringUtils.isBlank(caseData.getLengthOfServiceTextArea())) {
             caseData.setLengthOfServiceTextArea(resolveNote(
                     referrals != null ? referrals.getLengthOfServiceNotes() : null,
-                    AI_NOTE_PREFIX + "Claimant may have less than 2 years service for ordinary unfair dismissal."));
+                    AI_NOTE_PREFIX + "Claimant may not meet the qualifying service period for ordinary unfair "
+                            + "dismissal."));
         }
         if (activeReferrals.contains("potentiallyLinkedCasesInTheEcm")
                 && StringUtils.isBlank(caseData.getPotentiallyLinkedCasesInTheEcmTextArea())) {

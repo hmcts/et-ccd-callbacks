@@ -17,7 +17,6 @@ import uk.gov.hmcts.et.common.model.ccd.CCDCallbackResponse;
 import uk.gov.hmcts.et.common.model.ccd.CCDRequest;
 import uk.gov.hmcts.et.common.model.ccd.CaseData;
 import uk.gov.hmcts.et.common.model.ccd.CaseDetails;
-import uk.gov.hmcts.et.common.model.ccd.DocumentInfo;
 import uk.gov.hmcts.et.common.model.ccd.items.JurCodesTypeItem;
 import uk.gov.hmcts.ethos.replacement.docmosis.helpers.Et1VettingHelper;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.DocumentManagementService;
@@ -163,9 +162,9 @@ public class Et1VettingController {
         et1VettingService.setEraFields(caseData);
         caseData.setEt1VettingCompletedBy(reportDataService.getUserFullName(userToken));
         caseData.setEt1DateCompleted(LocalDate.now().format(DateTimeFormatter.ofPattern(MONTH_STRING_DATE_FORMAT)));
-        DocumentInfo documentInfo = et1VettingService.generateEt1VettingDocument(caseData, userToken,
-                ccdRequest.getCaseDetails().getCaseTypeId());
-        caseData.setEt1VettingDocument(documentManagementService.addDocumentToDocumentField(documentInfo));
+//        DocumentInfo documentInfo = et1VettingService.generateEt1VettingDocument(caseData, userToken,
+//                ccdRequest.getCaseDetails().getCaseTypeId());
+//        caseData.setEt1VettingDocument(documentManagementService.addDocumentToDocumentField(documentInfo));
         Et1VettingHelper.addEt1VettingToDocTab(caseData);
         caseData.setSuggestedHearingVenues(caseData.getEt1HearingVenues());
         setDocumentNumbers(caseData);

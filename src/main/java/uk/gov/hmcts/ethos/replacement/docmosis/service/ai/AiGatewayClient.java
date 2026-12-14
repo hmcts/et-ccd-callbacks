@@ -21,6 +21,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestTemplate;
+import uk.gov.hmcts.ethos.replacement.docmosis.config.ai.AiAttachmentProperties;
 import uk.gov.hmcts.ethos.replacement.docmosis.config.ai.AiGatewayProperties;
 import uk.gov.hmcts.ethos.replacement.docmosis.config.ai.OpenAiSdkProperties;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.AiDocumentAttachment;
@@ -65,7 +66,7 @@ public class AiGatewayClient {
                     RestTemplate restTemplate,
                     ObjectMapper objectMapper,
                     TokenCredential tokenCredential) {
-        this(properties, new AiAttachmentExtractor(properties), restTemplate, objectMapper,
+        this(properties, new AiAttachmentExtractor(new AiAttachmentProperties()), restTemplate, objectMapper,
                 tokenCredential, null, null, null);
     }
 

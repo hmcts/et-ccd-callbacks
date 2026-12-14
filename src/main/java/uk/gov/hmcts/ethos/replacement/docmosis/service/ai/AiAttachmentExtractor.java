@@ -11,7 +11,7 @@ import org.apache.pdfbox.pdmodel.interactive.form.PDField;
 import org.apache.pdfbox.rendering.PDFRenderer;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.springframework.stereotype.Component;
-import uk.gov.hmcts.ethos.replacement.docmosis.config.ai.AiGatewayProperties;
+import uk.gov.hmcts.ethos.replacement.docmosis.config.ai.AiAttachmentProperties;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.AiDocumentAttachment;
 
 import java.awt.image.BufferedImage;
@@ -60,7 +60,7 @@ public class AiAttachmentExtractor {
     private static final Pattern CELL_PATTERN = Pattern.compile("<c\\b([^>]*)>(.*?)</c>", Pattern.DOTALL);
     private static final Pattern CELL_VALUE_PATTERN = Pattern.compile("<v>(.*?)</v>", Pattern.DOTALL);
 
-    private final AiGatewayProperties properties;
+    private final AiAttachmentProperties attachmentProperties;
 
     /**
      * Converts the user prompt and claim attachments into Chat Completions content parts
@@ -413,7 +413,7 @@ public class AiAttachmentExtractor {
         if (StringUtils.isBlank(rawText)) {
             return;
         }
-        int maxChars = Math.max(1_000, properties.getMaxExtractedCharsPerDocument());
+        int maxChars = Math.max(1_000, attachmentProperties.getMaxExtractedCharsPerDocument());
         String bounded = rawText.length() > maxChars
                 ? rawText.substring(0, maxChars) + "\n[Truncated]"
                 : rawText;

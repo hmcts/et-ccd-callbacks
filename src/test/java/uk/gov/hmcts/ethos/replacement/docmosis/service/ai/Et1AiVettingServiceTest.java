@@ -22,10 +22,10 @@ import uk.gov.hmcts.et.common.model.ccd.types.DocumentType;
 import uk.gov.hmcts.et.common.model.ccd.types.RespondentSumType;
 import uk.gov.hmcts.et.common.model.ccd.types.UploadedDocumentType;
 import uk.gov.hmcts.ethos.replacement.docmosis.config.ai.AiGatewayProperties;
+import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.AiJobType;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.AiVettingPendingResult;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.Et1AiVettingResult;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.repository.ai.AiVettingPendingResultRepository;
-import uk.gov.hmcts.ethos.replacement.docmosis.domain.repository.ai.AiVettingQueueRepository;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.AdminUserService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.FeatureToggleService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.referencedata.jpaservice.JpaVenueService;
@@ -66,7 +66,7 @@ class Et1AiVettingServiceTest {
     @Mock
     private AiVettingPendingResultRepository pendingResultRepository;
     @Mock
-    private AiVettingQueueRepository queueRepository;
+    private AiJobQueueService jobQueueService;
     @Mock
     private FeatureToggleService featureToggleService;
 
@@ -96,7 +96,7 @@ class Et1AiVettingServiceTest {
                 pendingResultRepository,
                 featureToggleService,
                 null,
-                queueRepository
+                jobQueueService
         );
     }
 
@@ -607,41 +607,24 @@ class Et1AiVettingServiceTest {
                 pendingResultRepository,
                 featureToggleService,
                 meterRegistry,
-                queueRepository
+                jobQueueService
         );
 
-        boolean succeeded = serviceWithMetrics.processQueuedCase(CASE_REFERENCE, ENGLANDWALES_CASE_TYPE_ID);
+        boolean succeeded = serviceWithMetrics.process(CASE_REFERENCE, ENGLANDWALES_CASE_TYPE_ID);
 
         assertThat(succeeded).isTrue();
-        assertThat(meterRegistry.counter("et.ai.vetting.runs", "outcome", "success").count()).isEqualTo(1.0);
-        assertThat(meterRegistry.timer("et.ai.vetting.duration", "outcome", "success").count()).isEqualTo(1L);
+        assertThat(serviceWithMetrics.getJobType()).isEqualTo(AiJobType.ET1_VETTING);
+        assertThat(meterRegistry.counter("et.ai.runs", "job_type", "et1_vetting", "outcome", "success").count())
+                .isEqualTo(1.0);
+        assertThat(meterRegistry.timer("et.ai.duration", "job_type", "et1_vetting", "outcome", "success").count())
+                .isEqualTo(1L);
     }
 
     @Test
-    void vetClaimInBackground_enqueuesJobWhenQueueRepositoryPresent() {
+    void vetClaimInBackground_enqueuesEt1VettingJobWhenQueueServicePresent() {
         AiGatewayProperties properties = new AiGatewayProperties();
         properties.setEnabled(true);
         properties.setSubscriptionKey("test-key");
-        properties.setQueueEnabled(true);
-        SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
-
-        when(queueRepository.enqueueIfAbsent(eq(CASE_REFERENCE), eq(ENGLANDWALES_CASE_TYPE_ID), any(Instant.class)))
-                .thenReturn(1);
-
-        Et1AiVettingService queuedService = new Et1AiVettingService(
-                properties,
-                aiGatewayClient,
-                new Et1VettingPromptBuilder(),
-                documentReaderService,
-                objectMapper,
-                ccdClient,
-                adminUserService,
-                jpaVenueService,
-                pendingResultRepository,
-                featureToggleService,
-                meterRegistry,
-                queueRepository
-        );
 
         CaseDetails submittedCase = CaseDataBuilder.builder()
                 .withEthosCaseReference("6000013/2026")
@@ -649,24 +632,6 @@ class Et1AiVettingServiceTest {
                 .buildAsCaseDetails(ENGLANDWALES_CASE_TYPE_ID);
         submittedCase.setCaseId(CASE_ID);
 
-        queuedService.vetClaimInBackground(submittedCase, ADMIN_TOKEN);
-
-        verify(queueRepository).enqueueIfAbsent(eq(CASE_REFERENCE), eq(ENGLANDWALES_CASE_TYPE_ID), any(Instant.class));
-        assertThat(meterRegistry.counter("et.ai.vetting.queue.enqueued").count()).isEqualTo(1.0);
-        verify(aiGatewayClient, never()).generateContent(anyString(), anyString(), anyList());
-    }
-
-    @Test
-    void vetClaimInBackground_failsOpenWhenQueueInsertThrowsException() {
-        AiGatewayProperties properties = new AiGatewayProperties();
-        properties.setEnabled(true);
-        properties.setSubscriptionKey("test-key");
-        properties.setQueueEnabled(true);
-        SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
-
-        when(queueRepository.enqueueIfAbsent(eq(CASE_REFERENCE), eq(ENGLANDWALES_CASE_TYPE_ID), any(Instant.class)))
-                .thenThrow(new RuntimeException("Simulated DB connection failure"));
-
         Et1AiVettingService queuedService = new Et1AiVettingService(
                 properties,
                 aiGatewayClient,
@@ -678,19 +643,13 @@ class Et1AiVettingServiceTest {
                 jpaVenueService,
                 pendingResultRepository,
                 featureToggleService,
-                meterRegistry,
-                queueRepository
+                new SimpleMeterRegistry(),
+                jobQueueService
         );
-
-        CaseDetails submittedCase = CaseDataBuilder.builder()
-                .withEthosCaseReference("6000015/2026")
-                .withManagingOffice("Leeds")
-                .buildAsCaseDetails(ENGLANDWALES_CASE_TYPE_ID);
-        submittedCase.setCaseId(CASE_ID);
-
         queuedService.vetClaimInBackground(submittedCase, ADMIN_TOKEN);
 
-        assertThat(meterRegistry.counter("et.ai.vetting.queue.enqueue_failed").count()).isEqualTo(1.0);
+        verify(jobQueueService).enqueueIfAbsent(CASE_ID, ENGLANDWALES_CASE_TYPE_ID, AiJobType.ET1_VETTING);
+        verify(aiGatewayClient, never()).generateContent(anyString(), anyString(), anyList());
     }
 
     @Test

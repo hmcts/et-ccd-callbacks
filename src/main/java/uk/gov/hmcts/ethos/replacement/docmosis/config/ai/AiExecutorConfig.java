@@ -11,16 +11,16 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import java.util.concurrent.ThreadPoolExecutor;
 
 @Configuration
-public class AiVettingExecutorConfig {
+public class AiExecutorConfig {
 
-    public static final String AI_VETTING_TASK_EXECUTOR = "aiVettingTaskExecutor";
+    public static final String AI_JOB_TASK_EXECUTOR = "aiJobTaskExecutor";
     public static final String APPLICATION_TASK_EXECUTOR = "applicationTaskExecutor";
     private static final int DEFAULT_APPLICATION_CORE_POOL_SIZE = 8;
 
     /**
      * Retains Spring Boot's default {@code applicationTaskExecutor} bean, which
      * {@code TaskExecutionAutoConfiguration} backs off from creating once any custom
-     * {@link java.util.concurrent.Executor} bean (such as {@link #aiVettingTaskExecutor}) is registered.
+     * {@link java.util.concurrent.Executor} bean (such as {@link #aiJobTaskExecutor}) is registered.
      */
     @Primary
     @Bean(name = APPLICATION_TASK_EXECUTOR)
@@ -32,32 +32,33 @@ public class AiVettingExecutorConfig {
         return executor;
     }
 
-    @Bean(name = AI_VETTING_TASK_EXECUTOR)
-    public ThreadPoolTaskExecutor aiVettingTaskExecutor(
-            AiGatewayProperties properties,
+    @Bean(name = AI_JOB_TASK_EXECUTOR)
+    public ThreadPoolTaskExecutor aiJobTaskExecutor(
+            AiJobQueueProperties queueProperties,
             @Autowired(required = false) MeterRegistry meterRegistry) {
+        AiJobQueueProperties.Executor executorConfig = queueProperties.getExecutor();
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
-        executor.setCorePoolSize(Math.max(1, properties.getExecutorCorePoolSize()));
-        executor.setMaxPoolSize(Math.max(executor.getCorePoolSize(), properties.getExecutorMaxPoolSize()));
-        executor.setQueueCapacity(Math.max(0, properties.getExecutorQueueCapacity()));
-        executor.setThreadNamePrefix("ai-vetting-");
+        executor.setCorePoolSize(Math.max(1, executorConfig.getCorePoolSize()));
+        executor.setMaxPoolSize(Math.max(executor.getCorePoolSize(), executorConfig.getMaxPoolSize()));
+        executor.setQueueCapacity(Math.max(0, executorConfig.getQueueCapacity()));
+        executor.setThreadNamePrefix("ai-job-");
         executor.setWaitForTasksToCompleteOnShutdown(true);
-        executor.setAwaitTerminationSeconds(Math.max(0, properties.getExecutorShutdownWaitSeconds()));
+        executor.setAwaitTerminationSeconds(Math.max(0, executorConfig.getShutdownWaitSeconds()));
         executor.setRejectedExecutionHandler(new ThreadPoolExecutor.AbortPolicy());
         executor.initialize();
 
         if (meterRegistry != null) {
-            Gauge.builder("et.ai.vetting.executor.active", executor, ThreadPoolTaskExecutor::getActiveCount)
-                    .description("Number of active AI ET1 vetting worker threads")
+            Gauge.builder("et.ai.executor.active", executor, ThreadPoolTaskExecutor::getActiveCount)
+                    .description("Number of active AI background worker threads")
                     .register(meterRegistry);
-            Gauge.builder("et.ai.vetting.executor.pool.size", executor, ThreadPoolTaskExecutor::getPoolSize)
-                    .description("Current pool size of the AI ET1 vetting executor")
+            Gauge.builder("et.ai.executor.pool.size", executor, ThreadPoolTaskExecutor::getPoolSize)
+                    .description("Current pool size of the AI background job executor")
                     .register(meterRegistry);
-            Gauge.builder("et.ai.vetting.executor.queued", executor, ThreadPoolTaskExecutor::getQueueSize)
-                    .description("Number of queued AI ET1 vetting tasks")
+            Gauge.builder("et.ai.executor.queued", executor, ThreadPoolTaskExecutor::getQueueSize)
+                    .description("Number of queued AI background tasks")
                     .register(meterRegistry);
-            Gauge.builder("et.ai.vetting.executor.queue.capacity", executor, ThreadPoolTaskExecutor::getQueueCapacity)
-                    .description("Configured queue capacity of the AI ET1 vetting executor")
+            Gauge.builder("et.ai.executor.queue.capacity", executor, ThreadPoolTaskExecutor::getQueueCapacity)
+                    .description("Configured queue capacity of the AI background job executor")
                     .register(meterRegistry);
         }
         return executor;

@@ -259,4 +259,16 @@ class EmploymentRightsActServiceTest {
 
         assertTrue(employmentRightsActService.isEraOctober2026(caseData));
     }
+
+    @Test
+    void gettersExposeConfiguredEraStartDateAndFeatureFlags() {
+        assertEquals(LocalDate.of(2026, 10, 1), employmentRightsActService.getEraStartDate());
+        assertTrue(employmentRightsActService.isEraOctober2026Enabled());
+        assertTrue(employmentRightsActService.isEraJanuary2027Enabled());
+
+        when(featureToggleService.isEraOctober2026Enabled()).thenReturn(false);
+        when(featureToggleService.isEraJanuary2027Enabled()).thenReturn(false);
+        assertFalse(employmentRightsActService.isEraOctober2026Enabled());
+        assertFalse(employmentRightsActService.isEraJanuary2027Enabled());
+    }
 }

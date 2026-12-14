@@ -392,7 +392,7 @@ public class Et1VettingService {
             effectiveElapsedTime != null ? effectiveElapsedTime : "Not calculated");
     }
 
-    private String getDateOfLastEvent(CaseData caseData) {
+    private static String getDateOfLastEvent(CaseData caseData) {
         if (caseData == null) {
             return null;
         }
@@ -427,33 +427,51 @@ public class Et1VettingService {
      * @param caseData the case data containing claim and respondent details
      */
     private void populateEraAssessmentMarkUp(CaseData caseData) {
-        if (!employmentRightsActService.isEraOctober2026(caseData)) {
-            caseData.setEt1VettingEra(NOT_APPLICABLE);
+        String markUp = computeEraAssessmentMarkUp(caseData, employmentRightsActService.isEraOctober2026(caseData));
+        if (!isNullOrEmpty(markUp)) {
+            caseData.setEt1VettingEraAssessmentMarkUp(markUp);
+            if (isNullOrEmpty(caseData.getEt1VettingEra()) || NOT_APPLICABLE.equals(caseData.getEt1VettingEra())) {
+                caseData.setEt1VettingEra(null);
+            }
+        } else {
             caseData.setEt1VettingEraAssessmentMarkUp(null);
-            return;
+            caseData.setEt1VettingEra(NOT_APPLICABLE);
+        }
+    }
+
+    /**
+     * Computes the ERA Limitation Assessment Markdown panel when ERA time-limit rules are active for the case
+     * and at least one respondent falls outside the pre-ERA 3-month limitation period.
+     *
+     * @param caseData the case data containing claim and respondent details
+     * @param isEraActive whether ERA time-limit rules apply to this case
+     * @return the ERA assessment markdown panel, or {@code null} if not triggered
+     */
+    public static String computeEraAssessmentMarkUp(CaseData caseData, boolean isEraActive) {
+        if (!isEraActive || caseData == null) {
+            return null;
         }
 
         List<RespondentSumTypeItem> respondentList = caseData.getRespondentCollection();
         if (CollectionUtils.isEmpty(respondentList)) {
-            caseData.setEt1VettingEra(NOT_APPLICABLE);
-            caseData.setEt1VettingEraAssessmentMarkUp(null);
-            return;
+            return null;
         }
 
         String dateOfLastEvent = getDateOfLastEvent(caseData);
         String receiptDate = caseData.getReceiptDate();
         if (isNullOrEmpty(dateOfLastEvent) || isNullOrEmpty(receiptDate)) {
-            caseData.setEt1VettingEra(NOT_APPLICABLE);
-            caseData.setEt1VettingEraAssessmentMarkUp(null);
-            return;
+            return null;
         }
 
         int count = Math.min(respondentList.size(), 6);
         StringBuilder triggeringRespondents = new StringBuilder();
 
-        for (int i = 0; i < count; i++) {
-            RespondentSumType respondent = respondentList.get(i).getValue();
-            int respondentNumber = i + 1;
+        for (int idx = 0; idx < count; idx++) {
+            RespondentSumType respondent = respondentList.get(idx).getValue();
+            if (respondent == null) {
+                continue;
+            }
+            int respondentNumber = idx + 1;
             String acasReceiptDate = respondent.getAcasCertificateReceiptDate();
             String acasIssueDate = respondent.getAcasCertificateIssueDate();
 
@@ -468,16 +486,7 @@ public class Et1VettingService {
             }
         }
 
-        if (!triggeringRespondents.isEmpty()) {
-            String markUp = ERA_ASSESSMENT_HEADER + triggeringRespondents;
-            caseData.setEt1VettingEraAssessmentMarkUp(markUp);
-            if (isNullOrEmpty(caseData.getEt1VettingEra()) || NOT_APPLICABLE.equals(caseData.getEt1VettingEra())) {
-                caseData.setEt1VettingEra(null);
-            }
-        } else {
-            caseData.setEt1VettingEraAssessmentMarkUp(null);
-            caseData.setEt1VettingEra(NOT_APPLICABLE);
-        }
+        return triggeringRespondents.isEmpty() ? null : ERA_ASSESSMENT_HEADER + triggeringRespondents;
     }
 
     private static boolean isMoreThan3Months(Period period) {
@@ -508,8 +517,8 @@ public class Et1VettingService {
         }
     }
 
-    private static String calculateLimitationDate(String dateOfLastEventStr, String acasReceiptDateStr,
-                                                   String acasIssueDateStr) {
+    public static String calculateLimitationDate(String dateOfLastEventStr, String acasReceiptDateStr,
+                                                 String acasIssueDateStr) {
         if (isNullOrEmpty(dateOfLastEventStr)) {
             return null;
         }

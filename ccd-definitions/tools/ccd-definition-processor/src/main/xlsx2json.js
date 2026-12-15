@@ -18,6 +18,7 @@ const run = async (args) => {
 
   console.log(`Export...\n loading workbook: ${args.sourceXlsx}`);
   const converter = new ccdUtils.SpreadsheetConvert(args.sourceXlsx);
+  await converter.loadAsync();
   const sheets = args._.length > 0 ? args._ : converter.allSheets();
 
   for (const sheet of sheets) {

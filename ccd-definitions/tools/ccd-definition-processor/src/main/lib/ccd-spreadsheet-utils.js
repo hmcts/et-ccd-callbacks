@@ -1,5 +1,4 @@
 const assert = require('assert');
-const XLSX = require('xlsx');
 const XlsxPopulate = require('xlsx-populate');
 const moment = require('moment');
 
@@ -9,28 +8,61 @@ const moment = require('moment');
 class SpreadsheetConvert {
 
   constructor (filename) {
-    this.workbook = XLSX.readFile(filename);
-    assert(this.workbook, 'could not load ' + filename);
-    this.sheets = Object.keys(this.workbook.Sheets);
     this.filename = filename;
+    this.workbook = null;
+    this.sheets = [];
+  }
+
+  async loadAsync () {
+    this.workbook = await XlsxPopulate.fromFileAsync(this.filename);
+    assert(this.workbook, 'could not load ' + this.filename);
+    this.sheets = this.workbook.sheets().map(sheet => sheet.name());
   }
 
   async sheet2Json (sheetName) {
-    const worksheet = this.workbook.Sheets[sheetName];
-    assert(worksheet, 'sheet named \'' + sheetName + '\' dose not exist in ' + this.filename);
+    if (!this.workbook) {
+      await this.loadAsync();
+    }
+    const worksheet = this.workbook.sheet(sheetName);
+    assert(worksheet, 'sheet named \'' + sheetName + '\' does not exist in ' + this.filename);
 
-    this._setSheetRange(worksheet, 2);
-    return XLSX.utils.sheet_to_json(worksheet);
+    const usedRange = worksheet.usedRange();
+    if (!usedRange) {
+      return [];
+    }
+
+    const endRow = usedRange.endCell().rowNumber();
+    const endCol = usedRange.endCell().columnNumber();
+    if (endRow < 4) {
+      return [];
+    }
+
+    const rows = worksheet.range(3, 1, endRow, endCol).value();
+    const headers = rows[0];
+    const result = [];
+
+    for (let rowIdx = 1; rowIdx < rows.length; rowIdx++) {
+      const row = rows[rowIdx];
+      const record = {};
+      for (let colIdx = 0; colIdx < headers.length; colIdx++) {
+        const header = headers[colIdx];
+        const rawVal = row[colIdx];
+        if (header !== undefined && header !== null && header !== '' && rawVal !== undefined && rawVal !== null) {
+          record[header] = (typeof rawVal === 'object' && typeof rawVal.text === 'function')
+            ? rawVal.text()
+            : rawVal;
+        }
+      }
+      if (Object.keys(record).length > 0) {
+        result.push(record);
+      }
+    }
+
+    return result;
   }
 
   allSheets () {
     return this.sheets;
-  }
-
-  _setSheetRange (worksheet, startRow) {
-    const range = XLSX.utils.decode_range(worksheet['!ref']);
-    range.s.r = startRow;
-    worksheet['!ref'] = XLSX.utils.encode_range(range);
   }
 }
 

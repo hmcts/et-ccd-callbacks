@@ -90,4 +90,54 @@ test.describe('Initial Consideration Tests', () => {
       ]);
     },
   );
+
+  test(
+    'Initial Consideration - Urgent priority marking',
+    { tag: '@demo' },
+    async ({ manageCaseDashboardPage, loginPage, caseDetailsPage, initialConsiderationPage}) => {
+      await manageCaseDashboardPage.visit();
+      //judge log in
+      await loginPage.processLogin(
+        users.etEnglandJudge
+      );
+      caseNumber = await manageCaseDashboardPage.navigateToCaseDetails(caseId, CaseTypeLocation.EnglandAndWales);
+
+      await caseDetailsPage.selectNextEvent(Events.initialConsideration);
+      await initialConsiderationPage.preliminaryHearingDetails()
+      await caseDetailsPage.signoutButton();
+      await manageCaseDashboardPage.visit();
+      //caseworker log in
+      await loginPage.processLogin(
+        users.etCaseWorker
+      );
+      await manageCaseDashboardPage.navigateToCaseDetails(caseId, CaseTypeLocation.EnglandAndWales);
+      await caseDetailsPage.navigateToTab('Tasks');
+      await caseDetailsPage.verifyTaskPriority('Issue Initial Consideration Directions', 'URGENT');
+    },
+  );
+
+    test(
+    'Initial Consideration - Non-urgent priority marking',
+    { tag: '@demo' },
+    async ({ manageCaseDashboardPage, loginPage, caseDetailsPage, initialConsiderationPage}) => {
+      await manageCaseDashboardPage.visit();
+      //judge log in
+      await loginPage.processLogin(
+        users.etEnglandJudge
+      );
+      caseNumber = await manageCaseDashboardPage.navigateToCaseDetails(caseId, CaseTypeLocation.EnglandAndWales);
+
+      await caseDetailsPage.selectNextEvent(Events.initialConsideration);
+      await initialConsiderationPage.preliminaryHearingDetails(false)
+      await caseDetailsPage.signoutButton();
+      await manageCaseDashboardPage.visit();
+      //caseworker log in
+      await loginPage.processLogin(
+        users.etCaseWorker
+      );
+      await manageCaseDashboardPage.navigateToCaseDetails(caseId, CaseTypeLocation.EnglandAndWales);
+      await caseDetailsPage.navigateToTab('Tasks');
+      await caseDetailsPage.verifyTaskPriority('Issue Initial Consideration Directions', 'URGENT', false);
+    },
+  );
 });

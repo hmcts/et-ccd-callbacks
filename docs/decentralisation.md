@@ -201,7 +201,8 @@ Draft eligibility uses the **local** `created_date` column. Creating a draft thr
 **Closed-case rules (in code):** After the SQL filter, `EtRetainAndDisposePolicy` inspects `case_data`:
 
 - **Live appeal** (`additionalCaseInfo.additional_live_appeal` = `Yes`) — excluded.
-- **Rejected** (`preAcceptCase.caseAccepted` = `No`) — eligible (unless live appeal is `Yes`).
+- **Intervention required** (`additionalCaseInfo.interventionRequired` = `Yes`) — excluded.
+- **Rejected** (`preAcceptCase.caseAccepted` = `No`) — eligible, unless live appeal or intervention required is `Yes`.
 - **Accepted** (`Yes`) — eligible only when every `jurCodesCollection` entry has a disposal date and judgment outcome, and no outcome is `Not allocated`.
 - All other closed profiles are excluded from the candidate list.
 

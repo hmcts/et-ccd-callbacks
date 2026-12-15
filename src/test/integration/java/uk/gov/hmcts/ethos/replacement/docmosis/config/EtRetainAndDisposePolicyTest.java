@@ -207,6 +207,20 @@ class EtRetainAndDisposePolicyTest {
     }
 
     @Test
+    void excludesClosedCasesWithInterventionRequired() {
+        insertCase(401, ENGLANDWALES_CASE_TYPE_ID, CLOSED_STATE, 500, """
+            {
+              "caseType": "Single",
+              "preAcceptCase": {"caseAccepted": "No"},
+              "additionalCaseInfo": {"interventionRequired": "Yes"}
+            }
+            """);
+        insertCase(402, SCOTLAND_CASE_TYPE_ID, CLOSED_STATE, 500, rejectedSingleClosedData());
+
+        assertThat(policy.findCandidatesForDisposal()).containsExactly(402L);
+    }
+
+    @Test
     void excludesClosedCasesWithLiveAppeal() {
         insertCase(301, ENGLANDWALES_CASE_TYPE_ID, CLOSED_STATE, 500, """
             {

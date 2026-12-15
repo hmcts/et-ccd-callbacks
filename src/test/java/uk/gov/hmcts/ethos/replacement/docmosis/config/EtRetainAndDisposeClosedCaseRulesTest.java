@@ -111,6 +111,31 @@ class EtRetainAndDisposeClosedCaseRulesTest {
     }
 
     @Test
+    void rejectedClosedCase_withInterventionRequiredYes_isNotEligible() {
+        CaseData caseData = caseDataWithPreAccept(NO);
+        caseData.setAdditionalCaseInfoType(interventionRequired(YES));
+
+        assertThat(rules.isEligibleForDisposal(caseData)).isFalse();
+    }
+
+    @Test
+    void acceptedClosedCase_withInterventionRequiredYes_isNotEligible() {
+        CaseData caseData = caseDataWithPreAccept(YES);
+        caseData.setJurCodesCollection(List.of(jurCode("BOC", "Successful at hearing", "2023-01-15")));
+        caseData.setAdditionalCaseInfoType(interventionRequired(YES));
+
+        assertThat(rules.isEligibleForDisposal(caseData)).isFalse();
+    }
+
+    @Test
+    void rejectedClosedCase_withInterventionRequiredNo_isEligible() {
+        CaseData caseData = caseDataWithPreAccept(NO);
+        caseData.setAdditionalCaseInfoType(interventionRequired(NO));
+
+        assertThat(rules.isEligibleForDisposal(caseData)).isTrue();
+    }
+
+    @Test
     void missingPreAcceptCase_isNotEligible() {
         assertThat(rules.isEligibleForDisposal(new CaseData())).isFalse();
     }
@@ -131,6 +156,12 @@ class EtRetainAndDisposeClosedCaseRulesTest {
     private static AdditionalCaseInfoType liveAppeal(String value) {
         AdditionalCaseInfoType additionalCaseInfo = new AdditionalCaseInfoType();
         additionalCaseInfo.setAdditionalLiveAppeal(value);
+        return additionalCaseInfo;
+    }
+
+    private static AdditionalCaseInfoType interventionRequired(String value) {
+        AdditionalCaseInfoType additionalCaseInfo = new AdditionalCaseInfoType();
+        additionalCaseInfo.setInterventionRequired(value);
         return additionalCaseInfo;
     }
 

@@ -24,7 +24,7 @@ public class EtRetainAndDisposeClosedCaseRules {
         if (caseData == null) {
             return false;
         }
-        if (hasLiveAppeal(caseData)) {
+        if (hasLiveAppeal(caseData) || hasInterventionRequired(caseData)) {
             return false;
         }
         if (isCaseRejected(caseData)) {
@@ -39,6 +39,11 @@ public class EtRetainAndDisposeClosedCaseRules {
     private boolean hasLiveAppeal(CaseData caseData) {
         return caseData.getAdditionalCaseInfoType() != null
             && YES.equals(caseData.getAdditionalCaseInfoType().getAdditionalLiveAppeal());
+    }
+
+    private boolean hasInterventionRequired(CaseData caseData) {
+        return caseData.getAdditionalCaseInfoType() != null
+            && YES.equals(caseData.getAdditionalCaseInfoType().getInterventionRequired());
     }
 
     private boolean isCaseRejected(CaseData caseData) {

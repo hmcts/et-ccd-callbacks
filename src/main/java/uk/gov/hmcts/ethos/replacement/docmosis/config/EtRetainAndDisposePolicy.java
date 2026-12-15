@@ -77,8 +77,7 @@ public class EtRetainAndDisposePolicy implements RetainAndDisposePolicy {
                              'jurCodesCollection', data->'jurCodesCollection'
                            )::text
                        end as data,
-                       state,
-                       coalesce(last_state_modified_date, last_modified) as last_state_modified_date
+                       state
                 from ccd.case_data
                 where case_type_id in (:caseTypeIds)
                   and (

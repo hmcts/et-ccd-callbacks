@@ -141,6 +141,9 @@ class MultipleEt1VettingControllerTest extends BaseControllerTest {
 
     @Test
     void submitted_returnsMultipleNextSteps() throws Exception {
+        when(multipleEt1VettingService.queueSingleCaseVetting(any(), eq(AUTH_TOKEN)))
+                .thenReturn(true);
+
         mockMvc.perform(post(BASE_URL + "/submitted")
                         .contentType(APPLICATION_JSON)
                         .header(HttpHeaders.AUTHORIZATION, AUTH_TOKEN)
@@ -148,12 +151,27 @@ class MultipleEt1VettingControllerTest extends BaseControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath(JsonMapper.DATA, notNullValue()))
                 .andExpect(jsonPath("$.confirmation_body",
-                        containsString("/cases/case-details/" + CASE_ID + "/trigger/preAcceptMultiple")))
+                        containsString("Accept/Reject Multiple")))
                 .andExpect(jsonPath("$.confirmation_body",
                         containsString("/cases/case-details/" + CASE_ID + "/trigger/createReferral")))
                 .andExpect(jsonPath("$.confirmation_body",
                         containsString("Multiple Note")));
 
         verify(multipleEt1VettingService).queueSingleCaseVetting(any(), eq(AUTH_TOKEN));
+    }
+
+    @Test
+    void submitted_returnsWarningWhenQueueingFails() throws Exception {
+        when(multipleEt1VettingService.queueSingleCaseVetting(any(), eq(AUTH_TOKEN)))
+                .thenReturn(false);
+
+        mockMvc.perform(post(BASE_URL + "/submitted")
+                        .contentType(APPLICATION_JSON)
+                        .header(HttpHeaders.AUTHORIZATION, AUTH_TOKEN)
+                        .content(jsonMapper.toJson(multipleRequest)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.confirmation_body", containsString("Action required")))
+                .andExpect(jsonPath("$.confirmation_body",
+                        containsString("/cases/case-details/" + CASE_ID + "/trigger/et1Vetting/et1Vetting1")));
     }
 }

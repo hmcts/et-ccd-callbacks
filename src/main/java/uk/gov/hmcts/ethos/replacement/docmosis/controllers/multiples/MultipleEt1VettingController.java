@@ -34,12 +34,17 @@ public class MultipleEt1VettingController {
     public static final String PROCESSING_COMPLETE_TEXT = "<hr><h2>Do this next</h2>"
             + "<p>Individual claimant cases are being updated to Vetted in the background as part of a batch update. "
             + "If any case fails to update, the case reference and reason will be added to Multiple Note "
-            + "so you can vet it manually.</p>"
-            + "<p>Once cases have updated to Vetted, you can "
-            + "<a href=\"/cases/case-details/%s/trigger/preAcceptMultiple/preAcceptMultiple1\">"
-            + "accept or reject the multiple</a> or "
+            + "so you can re-run ET1 Vetting (Multiple) or vet it manually.</p>"
+            + "<p>Once all claimant cases have updated to Vetted, <strong>Accept/Reject Multiple</strong> "
+            + "will become available from Next step, or you can "
             + "<a href=\"/cases/case-details/%s/trigger/createReferral/createReferral1\">"
             + "refer the multiple</a>.</p>";
+
+    public static final String QUEUE_FAILED_TEXT = "<hr><h2>Action required</h2>"
+            + "<p>The ET1 Vetting details have been saved on this multiple, but individual claimant cases "
+            + "could not be queued for background update.</p>"
+            + "<p>Please run <a href=\"/cases/case-details/%s/trigger/et1Vetting/et1Vetting1\">"
+            + "ET1 Vetting (Multiple)</a> again, or vet the individual claimant cases manually.</p>";
 
     private final MultipleEt1VettingService multipleEt1VettingService;
 
@@ -130,11 +135,14 @@ public class MultipleEt1VettingController {
             @RequestHeader(HttpHeaders.AUTHORIZATION) String userToken,
             @RequestBody MultipleRequest multipleRequest) {
         MultipleDetails multipleDetails = multipleRequest.getCaseDetails();
-        multipleEt1VettingService.queueSingleCaseVetting(multipleDetails, userToken);
+        boolean queued = multipleEt1VettingService.queueSingleCaseVetting(multipleDetails, userToken);
         String caseId = multipleDetails.getCaseId();
+        String confirmationBody = queued
+                ? String.format(PROCESSING_COMPLETE_TEXT, caseId)
+                : String.format(QUEUE_FAILED_TEXT, caseId);
         return ResponseEntity.ok(MultipleCallbackResponse.builder()
                 .data(multipleDetails.getCaseData())
-                .confirmation_body(String.format(PROCESSING_COMPLETE_TEXT, caseId, caseId))
+                .confirmation_body(confirmationBody)
                 .build());
     }
 }

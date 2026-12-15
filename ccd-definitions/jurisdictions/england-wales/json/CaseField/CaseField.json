@@ -5773,6 +5773,14 @@
   },
   {
     "CaseTypeID": "ET_EnglandWales_Multiple",
+    "ID": "preAcceptEnabled",
+    "Label": "preAcceptEnabled system field",
+    "FieldType": "YesOrNo",
+    "SecurityClassification": "Public",
+    "Searchable": "N"
+  },
+  {
+    "CaseTypeID": "ET_EnglandWales_Multiple",
     "ID": "correspondenceType",
     "Label": "List of correspondence items",
     "FieldType": "LettersMultiples",

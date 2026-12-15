@@ -10,6 +10,7 @@ import org.springframework.stereotype.Repository;
 import uk.gov.hmcts.et.common.model.ccd.CaseData;
 import uk.gov.hmcts.et.common.model.ccd.CaseDetails;
 import uk.gov.hmcts.et.common.model.multiples.MultipleData;
+import uk.gov.hmcts.ethos.replacement.docmosis.helpers.MultipleFailureNoteHelper;
 
 import java.util.List;
 import java.util.Objects;
@@ -91,7 +92,41 @@ public class MultipleVettingCaseRepository {
             LIMIT 1
             """;
 
-    private static final List<String> VETTING_ELIGIBLE_STATES = List.of(SUBMITTED_STATE, VETTED_STATE);
+    private static final String IS_VETTING_IN_PROGRESS_SQL = """
+            SELECT EXISTS (
+                SELECT 1
+                FROM multiple_counter mc
+                WHERE mc.multipleref = :vettingTrackingKey
+            )
+            OR EXISTS (
+                SELECT 1
+                FROM create_updates_queue cuq
+                WHERE cuq.status IN ('PENDING', 'PROCESSING')
+                  AND cuq.message_body::jsonb ->> 'multipleRef' = :multipleReference
+                  AND cuq.message_body::jsonb -> 'updateData' ->> 'type' = 'et1VettingDataModel'
+            )
+            OR EXISTS (
+                SELECT 1
+                FROM update_case_queue ucq
+                WHERE ucq.status IN ('PENDING', 'PROCESSING')
+                  AND ucq.message_body::jsonb ->> 'multipleRef' = :multipleReference
+                  AND ucq.message_body::jsonb -> 'updateData' ->> 'type' = 'et1VettingDataModel'
+            )
+            """;
+
+    private static final String IS_SHELL_VETTED_SQL = """
+            SELECT EXISTS (
+                SELECT 1
+                FROM ccd.case_data cd
+                WHERE cd.reference = :multipleCaseId
+                  AND (
+                        NULLIF(TRIM(COALESCE(cd.data ->> 'et1VettingCompletedBy', '')), '') IS NOT NULL
+                        OR (cd.data -> 'et1VettingDocument' IS NOT NULL
+                            AND cd.data ->> 'et1VettingDocument' <> 'null')
+                      )
+            )
+            """;
+
     private static final List<String> ACCEPT_ELIGIBLE_STATES = List.of(VETTED_STATE, REJECTED_STATE);
     private static final List<String> REJECT_ELIGIBLE_STATES = List.of(VETTED_STATE);
     private static final List<String> SUBMITTED_ONLY_STATES = List.of(SUBMITTED_STATE);
@@ -131,7 +166,7 @@ public class MultipleVettingCaseRepository {
     }
 
     public List<String> findEligibleSingleCaseRefsForVetting(String singleCaseTypeId, String multipleReference) {
-        return findEligibleSingleCaseRefsByStates(singleCaseTypeId, multipleReference, VETTING_ELIGIBLE_STATES);
+        return findEligibleSingleCaseRefsByStates(singleCaseTypeId, multipleReference, SUBMITTED_ONLY_STATES);
     }
 
     public List<String> findEligibleSingleCaseRefsForPreAccept(String singleCaseTypeId,
@@ -144,6 +179,27 @@ public class MultipleVettingCaseRepository {
     public boolean hasSubmittedSingleCases(String singleCaseTypeId, String multipleReference) {
         return !findEligibleSingleCaseRefsByStates(singleCaseTypeId, multipleReference, SUBMITTED_ONLY_STATES)
                 .isEmpty();
+    }
+
+    public boolean isShellVetted(long multipleCaseId) {
+        if (multipleCaseId <= 0) {
+            return false;
+        }
+        MapSqlParameterSource params = new MapSqlParameterSource()
+                .addValue("multipleCaseId", multipleCaseId);
+        Boolean vetted = jdbcTemplate.queryForObject(IS_SHELL_VETTED_SQL, params, Boolean.class);
+        return Boolean.TRUE.equals(vetted);
+    }
+
+    public boolean isVettingInProgress(String multipleReference) {
+        if (StringUtils.isBlank(multipleReference)) {
+            return false;
+        }
+        MapSqlParameterSource params = new MapSqlParameterSource()
+                .addValue("multipleReference", multipleReference)
+                .addValue("vettingTrackingKey", MultipleFailureNoteHelper.vettingTrackingKey(multipleReference));
+        Boolean inProgress = jdbcTemplate.queryForObject(IS_VETTING_IN_PROGRESS_SQL, params, Boolean.class);
+        return Boolean.TRUE.equals(inProgress);
     }
 
     public Optional<String> findMultipleNoteByCaseId(long multipleCaseId) {

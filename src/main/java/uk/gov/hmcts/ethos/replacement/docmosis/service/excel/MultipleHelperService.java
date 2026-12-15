@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import uk.gov.hmcts.ecm.common.model.servicebus.CreateUpdatesDto;
 import uk.gov.hmcts.ecm.common.model.servicebus.datamodel.DataModelParent;
 import uk.gov.hmcts.ecm.common.model.servicebus.datamodel.Et1VettingDataModel;
 import uk.gov.hmcts.et.common.model.ccd.CaseData;
@@ -349,21 +350,31 @@ public class MultipleHelperService {
     public void sendEt1VettingToSinglesWithConfirmation(String userToken, MultipleDetails multipleDetails,
                                                         List<String> ethosCaseRefCollection,
                                                         Et1VettingDataModel et1VettingDataModel,
+                                                        String idempotencyKeyPrefix,
                                                         List<String> errors) {
+        if (ethosCaseRefCollection.isEmpty()) {
+            log.warn("Case Ref collection is empty");
+            return;
+        }
         MultipleData multipleData = multipleDetails.getCaseData();
         String username = userIdamService.getUserDetails(userToken).getEmail();
+        CreateUpdatesDto createUpdatesDto = CreateUpdatesDto.builder()
+                .caseTypeId(multipleDetails.getCaseTypeId())
+                .jurisdiction(multipleDetails.getJurisdiction())
+                .multipleRef(multipleData.getMultipleReference())
+                .multipleReferenceLinkMarkUp(
+                        getFullLinkMarkUp(multipleDetails.getCaseId(), multipleData.getMultipleReference()))
+                .username(username)
+                .confirmation(YES)
+                .ethosCaseRefCollection(ethosCaseRefCollection)
+                .build();
 
-        PersistentQHelper.sendSingleUpdatesPersistentQ(multipleDetails.getCaseTypeId(),
-                multipleDetails.getJurisdiction(),
-                username,
-                ethosCaseRefCollection,
+        createUpdatesBusSender.sendUpdatesToQueueIdempotently(
+                createUpdatesDto,
                 et1VettingDataModel,
+                idempotencyKeyPrefix,
                 errors,
-                multipleData.getMultipleReference(),
-                YES,
-                createUpdatesBusSender,
-                String.valueOf(ethosCaseRefCollection.size()),
-                getFullLinkMarkUp(multipleDetails.getCaseId(), multipleData.getMultipleReference()));
+                String.valueOf(ethosCaseRefCollection.size()));
     }
 
     private void sendTaskToSinglesWithConfirmation(String userToken, MultipleDetails multipleDetails,

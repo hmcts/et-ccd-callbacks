@@ -4,13 +4,16 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import uk.gov.hmcts.ecm.common.helpers.CreateUpdatesHelper;
 import uk.gov.hmcts.ecm.common.model.servicebus.CreateUpdatesDto;
 import uk.gov.hmcts.ecm.common.model.servicebus.CreateUpdatesMsg;
 import uk.gov.hmcts.ecm.common.model.servicebus.datamodel.CreationDataModel;
+import uk.gov.hmcts.ethos.replacement.docmosis.domain.messagequeue.CreateUpdatesQueueMessage;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.repository.messagequeue.CreateUpdatesQueueRepository;
 import uk.gov.hmcts.ethos.replacement.docmosis.utils.InternalException;
 
@@ -145,6 +148,85 @@ class CreateUpdatesBusSenderTest {
 
         verify(createUpdatesQueueRepository, never()).save(any());
         assertEquals(List.of("Failed to send the message to the queue"), errors);
+    }
+
+    @Test
+    void sendUpdatesToQueueIdempotentlySavesWithDeterministicMessageId() throws Exception {
+        CreateUpdatesMsg msg = new CreateUpdatesMsg();
+        msg.setMsgId("chunk-0");
+        List<String> errors = new ArrayList<>();
+        String prefix = "et1-vetting:1700000000000001:doc-uuid";
+
+        try (MockedStatic<CreateUpdatesHelper> helper = org.mockito.Mockito.mockStatic(CreateUpdatesHelper.class)) {
+            helper.when(() -> CreateUpdatesHelper.getCreateUpdatesMessagesCollection(
+                    createUpdatesDto, creationDataModel, 500, "5"))
+                    .thenReturn(List.of(msg));
+            when(createUpdatesQueueRepository.existsByMessageId(prefix + ":0")).thenReturn(false);
+            when(objectMapper.writeValueAsString(msg)).thenReturn("{\"id\":\"chunk-0\"}");
+
+            createUpdatesBusSender.sendUpdatesToQueueIdempotently(
+                    createUpdatesDto, creationDataModel, prefix, errors, "5");
+
+            assertEquals(0, errors.size());
+            ArgumentCaptor<CreateUpdatesQueueMessage> captor = ArgumentCaptor.forClass(CreateUpdatesQueueMessage.class);
+            verify(createUpdatesQueueRepository).save(captor.capture());
+            assertEquals(prefix + ":0", captor.getValue().getMessageId());
+        }
+    }
+
+    @Test
+    void sendUpdatesToQueueIdempotentlySkipsExistingAndConcurrentDuplicates() throws Exception {
+        CreateUpdatesMsg msg = new CreateUpdatesMsg();
+        List<String> errors = new ArrayList<>();
+        String prefix = "et1-vetting:1700000000000001:doc-uuid";
+
+        try (MockedStatic<CreateUpdatesHelper> helper = org.mockito.Mockito.mockStatic(CreateUpdatesHelper.class)) {
+            helper.when(() -> CreateUpdatesHelper.getCreateUpdatesMessagesCollection(
+                    createUpdatesDto, creationDataModel, 500, "5"))
+                    .thenReturn(List.of(msg));
+            when(createUpdatesQueueRepository.existsByMessageId(prefix + ":0")).thenReturn(true);
+
+            createUpdatesBusSender.sendUpdatesToQueueIdempotently(
+                    createUpdatesDto, creationDataModel, prefix, errors, "5");
+
+            assertEquals(0, errors.size());
+            verify(createUpdatesQueueRepository, never()).save(any());
+        }
+
+        try (MockedStatic<CreateUpdatesHelper> helper = org.mockito.Mockito.mockStatic(CreateUpdatesHelper.class)) {
+            helper.when(() -> CreateUpdatesHelper.getCreateUpdatesMessagesCollection(
+                    createUpdatesDto, creationDataModel, 500, "5"))
+                    .thenReturn(List.of(msg));
+            when(createUpdatesQueueRepository.existsByMessageId(prefix + ":0")).thenReturn(false);
+            when(objectMapper.writeValueAsString(msg)).thenReturn("{}");
+            doThrow(new DataIntegrityViolationException("duplicate"))
+                    .when(createUpdatesQueueRepository).save(any());
+
+            createUpdatesBusSender.sendUpdatesToQueueIdempotently(
+                    createUpdatesDto, creationDataModel, prefix, errors, "5");
+
+            assertEquals(0, errors.size());
+        }
+    }
+
+    @Test
+    void sendUpdatesToQueueIdempotentlyAppendsErrorOnFailure() throws Exception {
+        CreateUpdatesMsg msg = new CreateUpdatesMsg();
+        List<String> errors = new ArrayList<>();
+        String prefix = "et1-vetting:1700000000000001:doc-uuid";
+
+        try (MockedStatic<CreateUpdatesHelper> helper = org.mockito.Mockito.mockStatic(CreateUpdatesHelper.class)) {
+            helper.when(() -> CreateUpdatesHelper.getCreateUpdatesMessagesCollection(
+                    createUpdatesDto, creationDataModel, 500, "5"))
+                    .thenReturn(List.of(msg));
+            when(createUpdatesQueueRepository.existsByMessageId(prefix + ":0")).thenReturn(false);
+            when(objectMapper.writeValueAsString(msg)).thenThrow(new RuntimeException("boom"));
+
+            createUpdatesBusSender.sendUpdatesToQueueIdempotently(
+                    createUpdatesDto, creationDataModel, prefix, errors, "5");
+
+            assertEquals(List.of("Failed to send the message to the queue"), errors);
+        }
     }
 
     private CreateUpdatesDto getCreateUpdatesDto(List<String> ethosCaseRefCollection) {

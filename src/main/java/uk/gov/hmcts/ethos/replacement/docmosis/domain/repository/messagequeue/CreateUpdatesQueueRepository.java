@@ -14,6 +14,8 @@ import java.util.List;
 @Repository
 public interface CreateUpdatesQueueRepository extends JpaRepository<CreateUpdatesQueueMessage, Long> {
 
+    boolean existsByMessageId(String messageId);
+
     @Query("SELECT m FROM CreateUpdatesQueueMessage m "
            + "WHERE m.status = "
            + "uk.gov.hmcts.ethos.replacement.docmosis.domain.messagequeue.QueueMessageStatus.PENDING "

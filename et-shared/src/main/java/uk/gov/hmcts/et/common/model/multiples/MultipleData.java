@@ -45,6 +45,10 @@ public class MultipleData extends BaseCaseData {
     @JsonProperty("multipleCasesMarkdown")
     private String multipleCasesMarkdown;
 
+    @External
+    @JsonProperty("preAcceptEnabled")
+    private String preAcceptEnabled;
+
     @JsonProperty("caseIdCollection")
     private List<CaseIdTypeItem> caseIdCollection;
 

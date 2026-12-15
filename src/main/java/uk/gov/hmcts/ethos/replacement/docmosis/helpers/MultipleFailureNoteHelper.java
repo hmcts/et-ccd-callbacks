@@ -64,6 +64,13 @@ public final class MultipleFailureNoteHelper {
         );
     }
 
+    public static String vettingTrackingKey(String multipleRef) {
+        if (StringUtils.isBlank(multipleRef)) {
+            return null;
+        }
+        return appendTrackingKeySuffix(multipleRef, VETTING_KEY_SUFFIX);
+    }
+
     private static String appendTrackingKeySuffix(String multipleRef, String suffix) {
         int maxBaseLength = MAX_TRACKING_KEY_LENGTH - suffix.length();
         String truncatedBase = multipleRef.length() > maxBaseLength

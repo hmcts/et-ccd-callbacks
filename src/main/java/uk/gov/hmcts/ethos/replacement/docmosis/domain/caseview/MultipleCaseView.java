@@ -9,13 +9,18 @@ import uk.gov.hmcts.et.common.model.generic.BaseCaseData;
 import uk.gov.hmcts.et.common.model.multiples.MultipleData;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.caseview.state.MultipleCaseState;
 import uk.gov.hmcts.ethos.replacement.docmosis.helpers.Et1VettingHelper;
+import uk.gov.hmcts.ethos.replacement.docmosis.service.FeatureToggleService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.caseview.MultipleCasesRenderer;
+import uk.gov.hmcts.ethos.replacement.docmosis.service.caseview.MultipleCasesRenderer.RenderedMultipleCases;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.multiples.MultipleVettingCaseRepository;
 
 import java.util.Set;
 
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.ENGLANDWALES_BULK_CASE_TYPE_ID;
+import static uk.gov.hmcts.ecm.common.model.helper.Constants.ET1_ONLINE_CASE_SOURCE;
+import static uk.gov.hmcts.ecm.common.model.helper.Constants.NO;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.SCOTLAND_BULK_CASE_TYPE_ID;
+import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 
 @Component
 @RequiredArgsConstructor
@@ -23,6 +28,7 @@ public class MultipleCaseView implements CaseView<MultipleData, MultipleCaseStat
 
     private final MultipleCasesRenderer multipleCasesRenderer;
     private final MultipleVettingCaseRepository multipleVettingCaseRepository;
+    private final FeatureToggleService featureToggleService;
 
     @Override
     public Set<String> caseTypeIds() {
@@ -31,10 +37,13 @@ public class MultipleCaseView implements CaseView<MultipleData, MultipleCaseStat
 
     @Override
     public MultipleData getCase(CaseViewRequest<MultipleCaseState> request, MultipleData blobCase) {
-        blobCase.setMultipleCasesMarkdown(
-            multipleCasesRenderer.render(request.caseRef(), blobCase.getMultipleReference())
-        );
-        if (!hasVettingData(blobCase)) {
+        boolean shellVetted = hasVettingData(blobCase);
+        RenderedMultipleCases rendered = multipleCasesRenderer.renderWithStatus(
+                request.caseRef(), blobCase.getMultipleReference());
+        blobCase.setMultipleCasesMarkdown(rendered.markdown());
+        blobCase.setPreAcceptEnabled(resolvePreAcceptEnabled(blobCase, shellVetted, rendered));
+
+        if (!shellVetted) {
             multipleVettingCaseRepository.findLeadCaseDataByMultipleCaseRef(
                     request.caseRef(), blobCase.getMultipleReference(), blobCase.getLeadEthosCaseRef())
                 .filter(this::hasVettingData)
@@ -44,6 +53,21 @@ public class MultipleCaseView implements CaseView<MultipleData, MultipleCaseStat
                 });
         }
         return blobCase;
+    }
+
+    private String resolvePreAcceptEnabled(MultipleData blobCase,
+                                           boolean shellVetted,
+                                           RenderedMultipleCases rendered) {
+        if (!featureToggleService.isMultiplesEnabled()) {
+            return YES;
+        }
+        if (!ET1_ONLINE_CASE_SOURCE.equals(blobCase.getMultipleSource())) {
+            return NO;
+        }
+        if (!shellVetted || rendered.hasSubmittedCases() || !rendered.hasPreAcceptEligibleCases()) {
+            return NO;
+        }
+        return multipleVettingCaseRepository.isVettingInProgress(blobCase.getMultipleReference()) ? NO : YES;
     }
 
     private boolean hasVettingData(BaseCaseData vettingData) {

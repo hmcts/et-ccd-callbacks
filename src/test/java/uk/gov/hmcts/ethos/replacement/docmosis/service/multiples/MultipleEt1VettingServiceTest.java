@@ -31,7 +31,10 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -247,29 +250,73 @@ class MultipleEt1VettingServiceTest {
     }
 
     @Test
-    void queueSingleCaseVetting_queuesThinPointerForEligibleSubmittedOrVettedCases() {
+    void initialiseEt1Vetting_blockedWhenVettingAlreadyInProgress() {
+        when(multipleVettingCaseRepository.isVettingInProgress(MULTIPLE_REF)).thenReturn(true);
+
+        List<String> errors = new ArrayList<>();
+        multipleEt1VettingService.initialiseEt1Vetting(multipleDetails, USER_TOKEN, errors);
+
+        assertThat(errors).containsExactly(MultipleEt1VettingService.VETTING_IN_PROGRESS_ERROR);
+        verify(et1VettingService, never()).initialiseMultipleEt1Vetting(any(), any(), any());
+    }
+
+    @Test
+    void aboutToSubmit_blockedWhenVettingAlreadyInProgress() {
+        when(multipleVettingCaseRepository.isVettingInProgress(MULTIPLE_REF)).thenReturn(true);
+
+        List<String> errors = new ArrayList<>();
+        multipleEt1VettingService.aboutToSubmit(multipleDetails, USER_TOKEN, errors);
+
+        assertThat(errors).containsExactly(MultipleEt1VettingService.VETTING_IN_PROGRESS_ERROR);
+        verifyNoInteractions(et1VettingService);
+    }
+
+    @Test
+    void queueSingleCaseVetting_queuesThinPointerWithDeterministicIdempotencyKey() {
+        multipleDetails.getCaseData().setEt1VettingDocument(UploadedDocumentType.builder()
+                .documentUrl("http://dm-store/documents/abc-123")
+                .documentBinaryUrl("http://dm-store/documents/abc-123/binary")
+                .build());
         List<String> eligibleRefs = List.of(LEAD_REF, CHILD_REF);
         when(multipleVettingCaseRepository.findEligibleSingleCaseRefsForVetting(
                 ENGLANDWALES_CASE_TYPE_ID, MULTIPLE_REF))
                 .thenReturn(eligibleRefs);
 
-        multipleEt1VettingService.queueSingleCaseVetting(multipleDetails, USER_TOKEN);
+        boolean result = multipleEt1VettingService.queueSingleCaseVetting(multipleDetails, USER_TOKEN);
 
+        assertThat(result).isTrue();
         ArgumentCaptor<Et1VettingDataModel> modelCaptor = ArgumentCaptor.forClass(Et1VettingDataModel.class);
+        ArgumentCaptor<String> keyCaptor = ArgumentCaptor.forClass(String.class);
         verify(multipleHelperService).sendEt1VettingToSinglesWithConfirmation(
-                eq(USER_TOKEN), eq(multipleDetails), eq(eligibleRefs), modelCaptor.capture(), any());
+                eq(USER_TOKEN), eq(multipleDetails), eq(eligibleRefs), modelCaptor.capture(),
+                keyCaptor.capture(), anyList());
         assertThat(modelCaptor.getValue().getMultipleCaseId()).isEqualTo(MULTIPLE_CASE_ID);
+        assertThat(keyCaptor.getValue()).isEqualTo("et1-vetting:" + MULTIPLE_CASE_ID + ":abc-123");
     }
 
     @Test
-    void queueSingleCaseVetting_noEligibleCasesDoesNotQueue() {
+    void queueSingleCaseVetting_returnsFalseWhenQueueErrorsOccur() {
+        List<String> eligibleRefs = List.of(LEAD_REF);
+        when(multipleVettingCaseRepository.findEligibleSingleCaseRefsForVetting(
+                ENGLANDWALES_CASE_TYPE_ID, MULTIPLE_REF))
+                .thenReturn(eligibleRefs);
+        doAnswer(invocation -> {
+            List<String> errors = invocation.getArgument(5);
+            errors.add("Failed to send the message to the queue");
+            return null;
+        }).when(multipleHelperService).sendEt1VettingToSinglesWithConfirmation(
+                eq(USER_TOKEN), eq(multipleDetails), eq(eligibleRefs), any(), anyString(), anyList());
+
+        assertThat(multipleEt1VettingService.queueSingleCaseVetting(multipleDetails, USER_TOKEN)).isFalse();
+    }
+
+    @Test
+    void queueSingleCaseVetting_noEligibleCasesReturnsTrueWithoutQueueing() {
         when(multipleVettingCaseRepository.findEligibleSingleCaseRefsForVetting(
                 ENGLANDWALES_CASE_TYPE_ID, MULTIPLE_REF))
                 .thenReturn(List.of());
 
-        multipleEt1VettingService.queueSingleCaseVetting(multipleDetails, USER_TOKEN);
-
-        assertThat(multipleDetails.getCaseData().getState()).isEqualTo(OPEN_STATE);
+        assertThat(multipleEt1VettingService.queueSingleCaseVetting(multipleDetails, USER_TOKEN)).isTrue();
         verifyNoInteractions(multipleHelperService);
     }
 

@@ -4,9 +4,11 @@ import org.junit.jupiter.api.Test;
 import uk.gov.hmcts.et.common.model.bulk.types.DynamicFixedListType;
 import uk.gov.hmcts.et.common.model.bulk.types.DynamicValueType;
 import uk.gov.hmcts.et.common.model.ccd.CaseData;
+import uk.gov.hmcts.et.common.model.ccd.items.DocumentTypeItem;
 import uk.gov.hmcts.et.common.model.ccd.items.JurCodesTypeItem;
 import uk.gov.hmcts.et.common.model.ccd.items.VettingJurCodesTypeItem;
 import uk.gov.hmcts.et.common.model.ccd.types.JurCodesType;
+import uk.gov.hmcts.et.common.model.ccd.types.UploadedDocumentType;
 import uk.gov.hmcts.et.common.model.ccd.types.VettingJurisdictionCodesType;
 import uk.gov.hmcts.et.common.model.multiples.MultipleData;
 
@@ -16,6 +18,8 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.NO;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
+import static uk.gov.hmcts.ecm.common.model.helper.DocumentConstants.ET1;
+import static uk.gov.hmcts.ecm.common.model.helper.DocumentConstants.STARTING_A_CLAIM;
 import static uk.gov.hmcts.ethos.replacement.docmosis.service.EmploymentRightsActService.NOT_APPLICABLE;
 
 class Et1VettingHelperTest {
@@ -53,6 +57,32 @@ class Et1VettingHelperTest {
         CaseData nullEraCase = buildSingleCase(List.of());
         Et1VettingHelper.applyMultipleVettingToSingleCase(buildShellVetting(null), nullEraCase);
         assertThat(nullEraCase.getAdditionalCaseInfoType().getEra()).isNull();
+    }
+
+    @Test
+    void addEt1VettingToDocTabReplacesExistingVettingDocAndKeepsOtherDocs() {
+        MultipleData multipleData = new MultipleData();
+        DocumentTypeItem et1Doc = DocumentHelper.createDocumentTypeItemFromTopLevel(
+                UploadedDocumentType.builder().documentFilename("ET1.pdf").build(), STARTING_A_CLAIM, ET1, null);
+        multipleData.setDocumentCollection(new ArrayList<>(List.of(et1Doc)));
+
+        multipleData.setEt1VettingDocument(UploadedDocumentType.builder()
+                .documentFilename("ET1 Vetting - first.pdf")
+                .documentUrl("http://dm-store/documents/first")
+                .build());
+        Et1VettingHelper.addEt1VettingToDocTab(multipleData);
+        assertThat(multipleData.getDocumentCollection()).hasSize(2);
+
+        multipleData.setEt1VettingDocument(UploadedDocumentType.builder()
+                .documentFilename("ET1 Vetting - second.pdf")
+                .documentUrl("http://dm-store/documents/second")
+                .build());
+        Et1VettingHelper.addEt1VettingToDocTab(multipleData);
+
+        assertThat(multipleData.getDocumentCollection()).hasSize(2);
+        assertThat(multipleData.getDocumentCollection().stream()
+                .map(item -> item.getValue().getUploadedDocument().getDocumentFilename())
+                .toList()).containsExactly("ET1.pdf", "ET1 Vetting - second.pdf");
     }
 
     private CaseData buildSingleCase(List<String> existingCodes) {

@@ -12,6 +12,10 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
+import static uk.gov.hmcts.ecm.common.model.helper.Constants.REJECTED_STATE;
+import static uk.gov.hmcts.ecm.common.model.helper.Constants.SUBMITTED_STATE;
+import static uk.gov.hmcts.ecm.common.model.helper.Constants.VETTED_STATE;
+
 @Component
 @RequiredArgsConstructor
 public class MultipleCasesRenderer {
@@ -52,8 +56,13 @@ public class MultipleCasesRenderer {
     private final Template template = compileTemplate();
 
     public String render(long multipleCaseReference, String multipleReference) {
+        return renderWithStatus(multipleCaseReference, multipleReference).markdown();
+    }
+
+    public RenderedMultipleCases renderWithStatus(long multipleCaseReference, String multipleReference) {
         if (multipleReference == null || multipleReference.isBlank()) {
-            return template.execute(new MultipleCasesModel(multipleCaseReference, List.of()));
+            String emptyHtml = template.execute(new MultipleCasesModel(multipleCaseReference, List.of()));
+            return new RenderedMultipleCases(emptyHtml, false, false);
         }
 
         List<LinkedCase> linkedCases = jdbcTemplate.query(
@@ -72,7 +81,18 @@ public class MultipleCasesRenderer {
             )
         );
 
-        return template.execute(new MultipleCasesModel(multipleCaseReference, linkedCases));
+        boolean hasSubmittedCases = linkedCases.stream()
+                .anyMatch(linkedCase -> SUBMITTED_STATE.equals(linkedCase.state()));
+        boolean hasPreAcceptEligibleCases = linkedCases.stream()
+                .anyMatch(linkedCase -> VETTED_STATE.equals(linkedCase.state())
+                        || REJECTED_STATE.equals(linkedCase.state()));
+        String markdown = template.execute(new MultipleCasesModel(multipleCaseReference, linkedCases));
+        return new RenderedMultipleCases(markdown, hasSubmittedCases, hasPreAcceptEligibleCases);
+    }
+
+    public record RenderedMultipleCases(String markdown,
+                                        boolean hasSubmittedCases,
+                                        boolean hasPreAcceptEligibleCases) {
     }
 
     private static Template compileTemplate() {

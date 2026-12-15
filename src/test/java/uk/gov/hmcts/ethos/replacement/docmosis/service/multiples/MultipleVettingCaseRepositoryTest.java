@@ -118,7 +118,7 @@ class MultipleVettingCaseRepositoryTest {
     }
 
     @Test
-    void findEligibleSingleCaseRefsForVetting_returnsMatchingRefs() {
+    void findEligibleSingleCaseRefsForVetting_returnsMatchingSubmittedRefsOnly() {
         when(jdbcTemplate.query(anyString(), any(MapSqlParameterSource.class), any(RowMapper.class)))
                 .thenReturn(List.of("6000001/2026", "6000002/2026"));
 
@@ -126,6 +126,9 @@ class MultipleVettingCaseRepositoryTest {
                 ENGLANDWALES_CASE_TYPE_ID, "6000001");
 
         assertThat(refs).containsExactly("6000001/2026", "6000002/2026");
+        ArgumentCaptor<MapSqlParameterSource> paramsCaptor = ArgumentCaptor.forClass(MapSqlParameterSource.class);
+        verify(jdbcTemplate).query(anyString(), paramsCaptor.capture(), any(RowMapper.class));
+        assertThat(paramsCaptor.getValue().getValue("states")).isEqualTo(List.of("Submitted"));
     }
 
     @Test
@@ -207,5 +210,27 @@ class MultipleVettingCaseRepositoryTest {
 
             assertThat(repository.findMultipleDataByCaseId(1_700_000_000_000_001L)).isEmpty();
         }
+    }
+
+    @Test
+    void isVettingInProgress_checksActiveCounterAndQueues() {
+        when(jdbcTemplate.queryForObject(anyString(), any(MapSqlParameterSource.class), any(Class.class)))
+                .thenReturn(Boolean.TRUE)
+                .thenReturn(Boolean.FALSE);
+
+        assertThat(repository.isVettingInProgress("6000005")).isTrue();
+        assertThat(repository.isVettingInProgress("6000005")).isFalse();
+        assertThat(repository.isVettingInProgress(" ")).isFalse();
+    }
+
+    @Test
+    void isShellVetted_checksPersistedShellVettingFields() {
+        when(jdbcTemplate.queryForObject(anyString(), any(MapSqlParameterSource.class), any(Class.class)))
+                .thenReturn(Boolean.TRUE)
+                .thenReturn(Boolean.FALSE);
+
+        assertThat(repository.isShellVetted(1_700_000_000_000_001L)).isTrue();
+        assertThat(repository.isShellVetted(1_700_000_000_000_001L)).isFalse();
+        assertThat(repository.isShellVetted(0L)).isFalse();
     }
 }

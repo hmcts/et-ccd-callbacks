@@ -11,6 +11,7 @@ import uk.gov.hmcts.et.common.model.ccd.items.DocumentTypeItem;
 import uk.gov.hmcts.et.common.model.ccd.items.JurCodesTypeItem;
 import uk.gov.hmcts.et.common.model.ccd.items.VettingJurCodesTypeItem;
 import uk.gov.hmcts.et.common.model.ccd.types.AdditionalCaseInfoType;
+import uk.gov.hmcts.et.common.model.ccd.types.DocumentType;
 import uk.gov.hmcts.et.common.model.ccd.types.JurCodesType;
 import uk.gov.hmcts.et.common.model.generic.BaseCaseData;
 import uk.gov.hmcts.et.common.model.multiples.MultipleData;
@@ -200,7 +201,18 @@ public final class Et1VettingHelper {
         if (caseData.getDocumentCollection() == null) {
             caseData.setDocumentCollection(new ArrayList<>());
         }
-        caseData.getDocumentCollection().add(documentTypeItem);
+        List<DocumentTypeItem> documents = caseData.getDocumentCollection();
+        documents.removeIf(item -> item != null && isEt1VettingDocument(item.getValue()));
+        documents.add(documentTypeItem);
+    }
+
+    private static boolean isEt1VettingDocument(DocumentType documentType) {
+        if (documentType == null) {
+            return false;
+        }
+        return ET1_VETTING.equals(documentType.getStartingClaimDocuments())
+                || ET1_VETTING.equals(documentType.getDocumentType())
+                || ET1_VETTING.equals(documentType.getTypeOfDocument());
     }
 
     public static CaseData buildVettingCaseDataForShellDocument(MultipleData multipleData) {

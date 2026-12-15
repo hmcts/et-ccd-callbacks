@@ -10,7 +10,6 @@ import uk.gov.hmcts.ccd.sdk.RetainAndDisposePolicy;
 import uk.gov.hmcts.et.common.model.ccd.CaseData;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.caseview.state.CaseState;
 
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -41,8 +40,7 @@ public class EtRetainAndDisposePolicy implements RetainAndDisposePolicy {
     public record CandidateCase(
         Long reference,
         String data,
-        String state,
-        LocalDateTime lastStateModifiedDate
+        String state
     ) {}
 
     @Override
@@ -72,8 +70,7 @@ public class EtRetainAndDisposePolicy implements RetainAndDisposePolicy {
             """
                 select reference,
                        data,
-                       state,
-                       coalesce(last_state_modified_date, last_modified) as last_state_modified_date
+                       state
                 from ccd.case_data
                 where case_type_id in (:caseTypeIds)
                   and (
@@ -102,10 +99,7 @@ public class EtRetainAndDisposePolicy implements RetainAndDisposePolicy {
             (rs, rowNum) -> new CandidateCase(
                 rs.getLong("reference"),
                 rs.getString("data"),
-                rs.getString("state"),
-                rs.getTimestamp("last_state_modified_date") != null
-                    ? rs.getTimestamp("last_state_modified_date").toLocalDateTime()
-                    : null
+                rs.getString("state")
             )
         );
 

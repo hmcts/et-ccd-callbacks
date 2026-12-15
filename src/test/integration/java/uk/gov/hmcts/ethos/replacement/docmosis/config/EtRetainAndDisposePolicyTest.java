@@ -5,10 +5,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
-import org.springframework.boot.autoconfigure.flyway.FlywayAutoConfiguration;
-import org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration;
-import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
-import org.springframework.boot.autoconfigure.jdbc.JdbcTemplateAutoConfiguration;
+import org.springframework.boot.flyway.autoconfigure.FlywayAutoConfiguration;
+import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
+import org.springframework.boot.jdbc.autoconfigure.JdbcTemplateAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -44,12 +43,16 @@ class EtRetainAndDisposePolicyTest {
     private EtRetainAndDisposePolicy policy;
 
     @SpringBootConfiguration
-    @Import({DecentralisedDataConfiguration.class, EtRetainAndDisposePolicy.class})
+    @Import({
+        DecentralisedDataConfiguration.class,
+        JacksonConfiguration.class,
+        EtRetainAndDisposeClosedCaseRules.class,
+        EtRetainAndDisposePolicy.class
+    })
     @ImportAutoConfiguration({
         DataSourceAutoConfiguration.class,
         FlywayAutoConfiguration.class,
-        JdbcTemplateAutoConfiguration.class,
-        JacksonAutoConfiguration.class
+        JdbcTemplateAutoConfiguration.class
     })
     static class TestApplication {
     }
@@ -71,34 +74,51 @@ class EtRetainAndDisposePolicyTest {
 
         // Closed cases
         // 8: Rejected closed case > 1 year -> true
-        insertCase(8, ENGLANDWALES_CASE_TYPE_ID, CLOSED_STATE, 500, "{\"preAcceptCase\": {\"caseAccepted\": \"No\"}}");
+        insertCase(8, ENGLANDWALES_CASE_TYPE_ID, CLOSED_STATE, 500, rejectedSingleClosedData());
         // 9: Accepted closed case > 1 year with valid jurCodes -> true
         insertCase(9, SCOTLAND_CASE_TYPE_ID, CLOSED_STATE, 500, """
             {
+              "caseType": "Single",
               "preAcceptCase": {"caseAccepted": "Yes"},
               "jurCodesCollection": [
-                {"id": "1", "value": {"juridictionCodesList": "BOC", "judgmentOutcome": "Successful at hearing", "disposalDate": "2023-01-15"}}
+                {
+                  "id": "1",
+                  "value": {
+                    "juridictionCodesList": "BOC",
+                    "judgmentOutcome": "Successful at hearing",
+                    "disposalDate": "2023-01-15"
+                  }
+                }
               ]
             }
             """);
         // 10: Closed case <= 1 year (200 days) -> filtered by SQL
-        insertCase(10, SCOTLAND_CASE_TYPE_ID, CLOSED_STATE, 200, "{\"preAcceptCase\": {\"caseAccepted\": \"No\"}}");
+        insertCase(10, SCOTLAND_CASE_TYPE_ID, CLOSED_STATE, 200, rejectedSingleClosedData());
         // 11: Closed case without preAcceptCase -> returns false
-        insertCase(11, ENGLANDWALES_CASE_TYPE_ID, CLOSED_STATE, 500, "{}");
+        insertCase(11, ENGLANDWALES_CASE_TYPE_ID, CLOSED_STATE, 500, "{\"caseType\": \"Single\"}");
         // 12: Closed case for ET_Admin -> filtered by SQL
-        insertCase(12, "ET_Admin", CLOSED_STATE, 500, "{\"preAcceptCase\": {\"caseAccepted\": \"No\"}}");
+        insertCase(12, "ET_Admin", CLOSED_STATE, 500, rejectedSingleClosedData());
         // 13: Accepted closed case with 'Not allocated' outcome -> returns false
         insertCase(13, ENGLANDWALES_CASE_TYPE_ID, CLOSED_STATE, 500, """
             {
+              "caseType": "Single",
               "preAcceptCase": {"caseAccepted": "Yes"},
               "jurCodesCollection": [
-                {"id": "1", "value": {"juridictionCodesList": "BOC", "judgmentOutcome": "Not allocated", "disposalDate": "2023-01-15"}}
+                {
+                  "id": "1",
+                  "value": {
+                    "juridictionCodesList": "BOC",
+                    "judgmentOutcome": "Not allocated",
+                    "disposalDate": "2023-01-15"
+                  }
+                }
               ]
             }
             """);
         // 14: Accepted closed case missing disposal date -> returns false
         insertCase(14, ENGLANDWALES_CASE_TYPE_ID, CLOSED_STATE, 500, """
             {
+              "caseType": "Single",
               "preAcceptCase": {"caseAccepted": "Yes"},
               "jurCodesCollection": [
                 {"id": "1", "value": {"juridictionCodesList": "BOC", "judgmentOutcome": "Dismissed at hearing"}}
@@ -108,32 +128,102 @@ class EtRetainAndDisposePolicyTest {
         // 15: Accepted closed case with multiple jurisdictions, one missing disposal date -> returns false
         insertCase(15, SCOTLAND_CASE_TYPE_ID, CLOSED_STATE, 500, """
             {
+              "caseType": "Single",
               "preAcceptCase": {"caseAccepted": "Yes"},
               "jurCodesCollection": [
-                {"id": "1", "value": {"juridictionCodesList": "BOC", "judgmentOutcome": "Successful at hearing", "disposalDate": "2023-01-15"}},
-                {"id": "2", "value": {"juridictionCodesList": "WA", "judgmentOutcome": "Dismissed at hearing"}}
+                {
+                  "id": "1",
+                  "value": {
+                    "juridictionCodesList": "BOC",
+                    "judgmentOutcome": "Successful at hearing",
+                    "disposalDate": "2023-01-15"
+                  }
+                },
+                {
+                  "id": "2",
+                  "value": {
+                    "juridictionCodesList": "WA",
+                    "judgmentOutcome": "Dismissed at hearing"
+                  }
+                }
               ]
             }
             """);
         // 16: Accepted closed case with multiple valid jurisdictions -> returns true
         insertCase(16, SCOTLAND_CASE_TYPE_ID, CLOSED_STATE, 500, """
             {
+              "caseType": "Single",
               "preAcceptCase": {"caseAccepted": "Yes"},
               "jurCodesCollection": [
-                {"id": "1", "value": {"juridictionCodesList": "BOC", "judgmentOutcome": "Successful at hearing", "disposalDate": "2023-01-15"}},
-                {"id": "2", "value": {"juridictionCodesList": "WA", "judgmentOutcome": "Dismissed at hearing", "disposalDate": "2023-01-16"}}
+                {
+                  "id": "1",
+                  "value": {
+                    "juridictionCodesList": "BOC",
+                    "judgmentOutcome": "Successful at hearing",
+                    "disposalDate": "2023-01-15"
+                  }
+                },
+                {
+                  "id": "2",
+                  "value": {
+                    "juridictionCodesList": "WA",
+                    "judgmentOutcome": "Dismissed at hearing",
+                    "disposalDate": "2023-01-16"
+                  }
+                }
               ]
             }
             """);
         // 17: Accepted closed case with empty jurCodesCollection -> returns false
         insertCase(17, ENGLANDWALES_CASE_TYPE_ID, CLOSED_STATE, 500, """
             {
+              "caseType": "Single",
               "preAcceptCase": {"caseAccepted": "Yes"},
               "jurCodesCollection": []
             }
             """);
 
         assertThat(policy.findCandidatesForDisposal()).containsExactly(1L, 2L, 6L, 8L, 9L, 16L);
+    }
+
+    @Test
+    void excludesClosedCasesWithinRetentionPeriod() {
+        insertCase(101, ENGLANDWALES_CASE_TYPE_ID, CLOSED_STATE, 200, rejectedSingleClosedData());
+
+        assertThat(policy.findCandidatesForDisposal()).isEmpty();
+    }
+
+    @Test
+    void excludesClosedCasesInAMultiple() {
+        insertCase(201, ENGLANDWALES_CASE_TYPE_ID, CLOSED_STATE, 500, """
+            {
+              "caseType": "Multiple",
+              "preAcceptCase": {"caseAccepted": "No"}
+            }
+            """);
+        insertCase(202, SCOTLAND_CASE_TYPE_ID, CLOSED_STATE, 500, rejectedSingleClosedData());
+
+        assertThat(policy.findCandidatesForDisposal()).containsExactly(202L);
+    }
+
+    @Test
+    void excludesClosedCasesWithLiveAppeal() {
+        insertCase(301, ENGLANDWALES_CASE_TYPE_ID, CLOSED_STATE, 500, """
+            {
+              "caseType": "Single",
+              "preAcceptCase": {"caseAccepted": "No"},
+              "additionalCaseInfo": {"additional_live_appeal": "Yes"}
+            }
+            """);
+        insertCase(302, SCOTLAND_CASE_TYPE_ID, CLOSED_STATE, 500, rejectedSingleClosedData());
+
+        assertThat(policy.findCandidatesForDisposal()).containsExactly(302L);
+    }
+
+    private static String rejectedSingleClosedData() {
+        return """
+            {"caseType": "Single", "preAcceptCase": {"caseAccepted": "No"}}
+            """;
     }
 
     private void insertCase(long reference, String caseType, String state, int ageInDays) {

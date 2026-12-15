@@ -194,8 +194,18 @@ In the decentralised model, retention and disposal runs locally against the `et_
 
 1. **Deleted cases**: state `Delete` — eligible immediately.
 2. **Expired drafts**: state `AWAITING_SUBMISSION_TO_HMCTS` where `created_date` is more than **365** days ago.
+3. **Closed cases**: state `Closed`, `data->>'caseType'` is **`Single`**, `coalesce(last_state_modified_date, last_modified)` is more than **365** days ago, and Java business rules pass (see below). Cases in a **multiple** (`caseType` = `Multiple`) are excluded until a later disposal step.
 
-Eligibility uses the **local** `created_date` column. Creating a draft through ExUI or SYA sets that date to “now”; ageing a local test candidate requires updating `et_cos` (see [cftlib.md](cftlib.md#retain-and-dispose-dry-run)).
+Draft eligibility uses the **local** `created_date` column. Creating a draft through ExUI or SYA sets that date to “now”; ageing a local test candidate requires updating `et_cos` (see [cftlib.md](cftlib.md#retain-and-dispose-dry-run)).
+
+**Closed-case rules (in code):** After the SQL filter, `EtRetainAndDisposePolicy` inspects `case_data`:
+
+- **Live appeal** (`additionalCaseInfo.additional_live_appeal` = `Yes`) — excluded.
+- **Rejected** (`preAcceptCase.caseAccepted` = `No`) — eligible (unless live appeal is `Yes`).
+- **Accepted** (`Yes`) — eligible only when every `jurCodesCollection` entry has a disposal date and judgment outcome, and no outcome is `Not allocated`.
+- All other closed profiles are excluded from the candidate list.
+
+`MarkForDisposal` must allow transition from `Closed` to `PendingDisposal` (see `CaseEvent-RetainAndDispose.json` in E&W and Scotland).
 
 ### Local cleanup (`dispose`)
 
@@ -224,6 +234,8 @@ ccd:
       zone: ${ET_RETAIN_AND_DISPOSE_ZONE:UTC}
       maximum-candidate-percentage-by-state:
         Delete: 100
+        AWAITING_SUBMISSION_TO_HMCTS: 50
+        Closed: 50
       system-user:
         username: ${ET_COS_SYSTEM_USER}
         password: ${ET_COS_SYSTEM_USER_PASSWORD}
@@ -231,7 +243,7 @@ ccd:
 
 Deployed environments default to **`off`**. Use **`dry-run`** first to log candidates without side effects; use **`live`** only after backlog and system-user checks.
 
-**Circuit breaker:** before marking any case, the SDK compares tonight’s candidates to all cases in the same `case_type_id` and `state` (with `resolved_ttl` null). If the share exceeds a configured percentage, the **whole run aborts**. `Delete` is configured at **100%**; `AWAITING_SUBMISSION_TO_HMCTS` uses the SDK default (**5%**) unless overridden per state. Analyse draft backlog before enabling `live` in an environment with many old drafts.
+**Circuit breaker:** before marking any case, the SDK compares tonight’s candidates to all cases in the same `case_type_id` and `state` (with `resolved_ttl` null). If the share exceeds a configured percentage, the **whole run aborts**. `Delete` is **100%**; `AWAITING_SUBMISSION_TO_HMCTS` and `Closed` are **50%**; other states use the SDK default (**5%**). Analyse draft and closed backlogs before enabling `live` in an environment with large historical volumes.
 
 Further reference: [DTSSE retain-and-dispose guide](https://github.com/hmcts/dtsse-ccd-config-generator/blob/master/docs/retain-and-dispose.md). Local dry-run and test candidates: [cftlib.md — Retain and dispose dry-run](cftlib.md#retain-and-dispose-dry-run). Automated live path: `RetainAndDisposeCftlibTest` (`./gradlew cftlibTest`).
 

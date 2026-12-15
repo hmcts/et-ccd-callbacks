@@ -52,6 +52,8 @@ java:
     SPRING_JMS_SERVICEBUS_ENABLED: true
     AZURE_SERVICE_BUS_TOPIC_NAME: ${SERVICE_NAME}-ccd-case-events
     AZURE_SERVICE_BUS_SUBSCRIPTION_NAME: ${SERVICE_NAME}-ccd-case-events
+    # ERA Start date backdated to 1st November 2026 to allow for testing of the new ERA functionality in preview.
+    EMPLOYMENT_RIGHTS_ACT_ERA_START_DATE: 2026-11-01
   keyVaults:
     et-cos:
       secrets:

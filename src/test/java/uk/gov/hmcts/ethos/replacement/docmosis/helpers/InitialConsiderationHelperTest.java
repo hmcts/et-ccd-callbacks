@@ -35,6 +35,7 @@ class InitialConsiderationHelperTest {
     void getDocumentRequest_returnsExpectedJsonForEnglandWales() throws JsonProcessingException {
         CaseData caseDataForEnglandWales = CaseDataBuilder.builder().build();
         setCaseDataValues(caseDataForEnglandWales);
+        caseDataForEnglandWales.setEtICUnfairDismissalEra("Yes");
         caseDataForEnglandWales.setEtICHearingNotListedListUpdated(
                 Collections.singletonList("List for preliminary hearing"));
         caseDataForEnglandWales.setEtICHearingNotListedListForPrelimHearingUpdated(
@@ -46,12 +47,14 @@ class InitialConsiderationHelperTest {
         assertNotNull(documentRequest);
         assertTrue(documentRequest.contains("\"templateName\":\"EM-TRB-EGW-ENG-02203.docx\""));
         assertTrue(documentRequest.contains("\"caseNumber\":\"6000001/2024\""));
+        assertTrue(documentRequest.contains("\"udlEra\":\"Yes\""));
     }
 
     @Test
     void getDocumentRequest_returnsExpectedJsonForScotland() throws JsonProcessingException {
         CaseData caseDataForScotland = CaseDataBuilder.builder().build();
         setCaseDataValues(caseDataForScotland);
+        caseDataForScotland.setEtICUnfairDismissalEra("Yes");
         caseDataForScotland.setEtICHearingNotListedListUpdated(Collections.singletonList("List for final hearing"));
         caseDataForScotland.setEtICHearingNotListedListForFinalHearingUpdated(populateFinalHearingUpdated());
 
@@ -61,6 +64,7 @@ class InitialConsiderationHelperTest {
         assertNotNull(documentRequest);
         assertTrue(documentRequest.contains("\"templateName\":\"EM-TRB-SCO-ENG-02204.docx\""));
         assertTrue(documentRequest.contains("\"caseNumber\":\"6000001/2024\""));
+        assertTrue(documentRequest.contains("\"udlEra\":\"Yes\""));
     }
 
     @Test

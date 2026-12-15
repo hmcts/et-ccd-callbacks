@@ -31,7 +31,7 @@ dependencyManagement {
         dependency 'org.apache.logging.log4j:log4j-core:2.26.1'
         dependency 'com.nimbusds:nimbus-jose-jwt:10.9.1'
         dependency 'net.minidev:json-smart:2.5.2'
-        dependency 'com.squareup.okhttp3:logging-interceptor:4.12.0'
+        dependency 'com.squareup.okhttp3:logging-interceptor:4.12.1'
         dependency 'com.squareup.okhttp3:okhttp:4.12.0'
         dependency 'com.squareup.okhttp3:okhttp-urlconnection:4.12.0'
         dependency 'com.squareup.okio:okio:3.18.0'
@@ -192,7 +192,7 @@ configurations.configureEach {
             'org.apache.logging.log4j:log4j-core:2.26.1',
             'com.nimbusds:nimbus-jose-jwt:10.9.1',
             'net.minidev:json-smart:2.5.2',
-            'com.squareup.okhttp3:logging-interceptor:4.12.0',
+            'com.squareup.okhttp3:logging-interceptor:4.12.1',
             'com.squareup.okhttp3:okhttp:4.12.0',
             'com.squareup.okhttp3:okhttp-urlconnection:4.12.0',
             'com.squareup.okio:okio:3.18.0',

@@ -252,7 +252,7 @@
     "ID": "et1VettingMultipleApi",
     "Name": "ET1 vetting (Multiple API)",
     "Description": "Vetting a single case as part of a multiple",
-    "PreConditionState(s)": "Submitted;Rejected;Vetted;Accepted",
+    "PreConditionState(s)": "Submitted;Vetted",
     "PostConditionState": "Accepted(preAcceptCase.caseAccepted=\"Yes\"):1;Rejected(preAcceptCase.caseAccepted=\"No\"):2;Vetted",
     "SecurityClassification": "Public",
     "ShowEventNotes": "N",

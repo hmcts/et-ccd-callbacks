@@ -71,7 +71,14 @@ public class EtRetainAndDisposePolicy implements RetainAndDisposePolicy {
         List<CandidateCase> candidates = jdbc.query(
             """
                 select reference,
-                       data,
+                       case
+                         when state = :closedState then
+                           jsonb_build_object(
+                             'preAcceptCase', data->'preAcceptCase',
+                             'additionalCaseInfo', data->'additionalCaseInfo',
+                             'jurCodesCollection', data->'jurCodesCollection'
+                           )::text
+                       end as data,
                        state,
                        coalesce(last_state_modified_date, last_modified) as last_state_modified_date
                 from ccd.case_data

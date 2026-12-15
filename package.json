@@ -30,7 +30,7 @@
   },
   "dependencies": {
     "@hmcts/et-shared-test-library": "portal:./et-shared-test-library",
-    "@hmcts/playwright-common": "1.1.7",
+    "@hmcts/playwright-common": "1.1.8",
     "@playwright/test": "1.64.0",
     "playwright-core": "1.64.0"
   },
@@ -38,6 +38,15 @@
     "eslint": "^10.12.0",
     "husky": "^9.0.3",
     "lint-staged": "^17.6.0"
+  },
+  "resolutions": {
+    "cross-spawn": "^7.1.1",
+    "minimatch@npm:^10.0.1": "^11.0.8",
+    "minimatch@npm:^10.2.2": "^11.0.8",
+    "minimatch@npm:^10.2.4": "^11.0.8",
+    "minimatch@npm:^10.2.5": "^11.0.8",
+    "ws@npm:^7.0.0": "^7.5.14",
+    "ws@npm:^8.22.0": "^8.23.0"
   },
   "packageManager": "yarn@4.18.0"
 }

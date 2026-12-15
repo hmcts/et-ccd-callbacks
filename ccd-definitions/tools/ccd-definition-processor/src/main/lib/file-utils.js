@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const glob = require('glob');
+const { globSync } = require('glob');
 const matcher = require('matcher');
 
 const readJson = (filename, processFn) => {
@@ -31,7 +31,7 @@ const writeJson = (filename, json) => {
 const exists = (path) => fs.existsSync(path);
 
 const getJsonFilePaths = (directory, exclusions = []) => {
-  const paths = glob.sync(directory + '/**/*.json');
+  const paths = globSync(directory + '/**/*.json');
   const relativePaths = toRelativePaths(paths, directory);
   return exclusions.length === 0 ? relativePaths : relativePaths.filter(
     path => !exclusions.some(exclusion => path.split('/').some(chunk => matcher.isMatch(chunk, exclusion))));

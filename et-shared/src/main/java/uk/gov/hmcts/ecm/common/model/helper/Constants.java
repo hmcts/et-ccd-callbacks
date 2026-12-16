@@ -345,7 +345,8 @@ public class Constants {
     public static final String INVALID_LISTING_DATE_RANGE_ERROR_MESSAGE = "Please enter a date range that does not "
             + "exceed 31 days.";
 
-    public static final List<String> SINGLE_OPEN_CASE_STATES = List.of(ACCEPTED_STATE, REJECTED_STATE, SUBMITTED_STATE);
+    public static final List<String> SINGLE_OPEN_CASE_STATES = List.of(
+            ACCEPTED_STATE, REJECTED_STATE, SUBMITTED_STATE, VETTED_STATE);
 
     public static final String BOTH_PARTIES = "Both parties";
     public static final String CLAIMANT_ONLY = "Claimant only";

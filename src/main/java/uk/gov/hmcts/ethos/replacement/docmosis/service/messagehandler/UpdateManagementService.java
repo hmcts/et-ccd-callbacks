@@ -10,6 +10,7 @@ import uk.gov.hmcts.ethos.replacement.docmosis.domain.MultipleCounter;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.MultipleErrors;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.repository.MultipleCounterRepository;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.repository.MultipleErrorsRepository;
+import uk.gov.hmcts.ethos.replacement.docmosis.helpers.MultipleFailureNoteHelper;
 
 import java.io.IOException;
 import java.security.SecureRandom;
@@ -28,7 +29,6 @@ import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 @Service
 public class UpdateManagementService {
 
-    private static final String UNPROCESSABLE_MESSAGE = "Unprocessable message";
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final MultipleCounterRepository multipleCounterRepository;
@@ -49,7 +49,8 @@ public class UpdateManagementService {
 
             log.info("Resetting state of multiple to Open State");
 
-            deleteMultipleRefDatabase(updateCaseMsg.getMultipleRef());
+            MultipleFailureNoteHelper.allTrackingKeys(updateCaseMsg.getMultipleRef())
+                .forEach(this::deleteMultipleRefDatabase);
 
         } else {
 
@@ -66,24 +67,25 @@ public class UpdateManagementService {
     }
 
     public void checkIfFinish(UpdateCaseMsg updateCaseMsg) throws IOException, InterruptedException {
+        String trackingKey = MultipleFailureNoteHelper.resolveTrackingKey(updateCaseMsg);
 
-        int counter = getNextCounterNumberWithDelay(updateCaseMsg.getMultipleRef());
+        int counter = getNextCounterNumberWithDelay(trackingKey);
 
-        log.info("COUNTER: " + counter + " TOTAL CASES: " + updateCaseMsg.getTotalCases());
+        log.info("COUNTER: {} TOTAL CASES: {} for key {}", counter, updateCaseMsg.getTotalCases(), trackingKey);
 
         if (counter == Integer.parseInt(updateCaseMsg.getTotalCases())) {
 
             log.info("----- MULTIPLE UPDATE FINISHED: sending update to multiple ------");
 
-            if (updateCaseMsg.getConfirmation().equals(YES)) {
+            if (YES.equals(updateCaseMsg.getConfirmation())) {
 
                 List<MultipleErrors> multipleErrorsList =
-                    multipleErrorsRepository.findByMultipleref(updateCaseMsg.getMultipleRef());
+                    multipleErrorsRepository.findByMultipleref(trackingKey);
 
                 multipleUpdateService.sendUpdateToMultipleLogic(updateCaseMsg, multipleErrorsList);
             }
 
-            deleteMultipleRefDatabase(updateCaseMsg.getMultipleRef());
+            deleteMultipleRefDatabase(trackingKey);
         }
 
     }
@@ -113,9 +115,15 @@ public class UpdateManagementService {
     }
 
     public void addUnrecoverableErrorToDatabase(UpdateCaseMsg updateCaseMsg) {
+        addUnrecoverableErrorToDatabase(updateCaseMsg, null);
+    }
 
-        multipleErrorsRepository.persistentQLogMultipleError(updateCaseMsg.getMultipleRef(),
+    public void addUnrecoverableErrorToDatabase(UpdateCaseMsg updateCaseMsg, Exception exception) {
+        String trackingKey = MultipleFailureNoteHelper.resolveTrackingKey(updateCaseMsg);
+        String description = MultipleFailureNoteHelper.buildFailureDescription(updateCaseMsg, exception);
+
+        multipleErrorsRepository.persistentQLogMultipleError(trackingKey,
                                                              updateCaseMsg.getEthosCaseReference(),
-                                                             UNPROCESSABLE_MESSAGE);
+                                                             description);
     }
 }

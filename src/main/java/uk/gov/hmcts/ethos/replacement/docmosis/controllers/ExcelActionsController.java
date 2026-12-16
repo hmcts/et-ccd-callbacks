@@ -61,6 +61,10 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.CallbackRespHelper
 public class ExcelActionsController {
 
     private static final String LOG_MESSAGE = " ---> received notification request for multiple reference : {}";
+    private static final String PRE_ACCEPT_SUBMITTED_BODY = "<hr><h2>What happens next</h2>"
+            + "<p>Individual claimant cases are being updated in the background as part of a batch update. "
+            + "If any case fails to update, the case reference and reason will be added to Multiple Note "
+            + "so you can accept or reject it manually.</p>";
 
     private final MultipleCreationService multipleCreationService;
     private final MultiplePreAcceptService multiplePreAcceptService;
@@ -221,6 +225,28 @@ public class ExcelActionsController {
         multiplePreAcceptService.bulkPreAcceptLogic(userToken, multipleDetails, errors);
 
         return getMultipleCallbackRespEntity(errors, multipleDetails);
+    }
+
+    @PostMapping(value = "/preAcceptMultiple/submitted", consumes = APPLICATION_JSON_VALUE)
+    @Operation(summary = "Display confirmation after Accept/Reject Multiple submission")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Accessed successfully",
+                content = {
+                    @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = MultipleCallbackResponse.class))
+                }),
+        @ApiResponse(responseCode = "400", description = "Bad Request"),
+        @ApiResponse(responseCode = "500", description = "Internal Server Error")
+    })
+    public ResponseEntity<MultipleCallbackResponse> preAcceptMultipleSubmitted(
+            @RequestBody MultipleRequest multipleRequest) {
+        MultipleDetails multipleDetails = multipleRequest.getCaseDetails();
+        log.info("PRE ACCEPT MULTIPLE SUBMITTED" + LOG_MESSAGE, multipleDetails.getCaseId());
+
+        return ResponseEntity.ok(MultipleCallbackResponse.builder()
+                .data(multipleDetails.getCaseData())
+                .confirmation_body(PRE_ACCEPT_SUBMITTED_BODY)
+                .build());
     }
 
     @PostMapping(value = "/initialiseBatchUpdate", consumes = APPLICATION_JSON_VALUE)

@@ -259,6 +259,18 @@ class ExcelActionsControllerTest extends BaseControllerTest {
     }
 
     @Test
+    void preAcceptMultipleSubmitted() throws Exception {
+        when(verifyTokenService.verifyTokenSignature(AUTH_TOKEN)).thenReturn(true);
+        mvc.perform(post(PRE_ACCEPT_MULTIPLE_URL + "/submitted")
+                .content(requestContent.toString())
+                .header(AUTHORIZATION, AUTH_TOKEN)
+                .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(JsonMapper.DATA, notNullValue()))
+                .andExpect(jsonPath("$.confirmation_body", notNullValue()));
+    }
+
+    @Test
     void initialiseBatchUpdate() throws Exception {
         when(verifyTokenService.verifyTokenSignature(AUTH_TOKEN)).thenReturn(true);
         mvc.perform(post(INITIALISE_BATCH_UPDATE_URL)

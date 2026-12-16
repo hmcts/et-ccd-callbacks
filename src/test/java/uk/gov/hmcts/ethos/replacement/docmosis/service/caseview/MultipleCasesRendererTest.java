@@ -116,5 +116,10 @@ class MultipleCasesRendererTest {
             .contains("<td class=\"govuk-table__cell\">-</td>")
             .contains("Submitted")
             .doesNotContain("No single cases are linked to this multiple.");
+
+        MultipleCasesRenderer.RenderedMultipleCases rendered =
+                renderer.renderWithStatus(MULTIPLE_CASE_REF, MULTIPLE_REF);
+        assertThat(rendered.hasSubmittedCases()).isTrue();
+        assertThat(rendered.hasPreAcceptEligibleCases()).isFalse();
     }
 }

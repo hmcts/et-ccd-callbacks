@@ -242,6 +242,19 @@ test {
     }
 }
 
+tasks.withType(Test).configureEach {
+    jacoco {
+        // CaseData (~750 Lombok fields) has an ~35KB generated equals() method.
+        // Runtime JaCoCo probes push it just under the 64KB JVM bytecode limit, causing
+        // Mockito inline ByteBuddy retransformation to fail with MethodTooLargeException.
+        // CaseData lives in :et-shared (not reported by root JaCoCo) and its equals/hashCode
+        // are @lombok.Generated.
+        // TODO: Split CaseData fields into domain superclasses (e.g. HMC / Initial Consideration)
+        // so Lombok's generated equals() stays well under 64KB with instrumentation, then remove this exclusion.
+        excludes += ['uk.gov.hmcts.et.common.model.ccd.CaseData']
+    }
+}
+
 // Infrastructure 2.4.9 invokes these tasks with --rerun-tasks. Its deployment
 // stages receive the outputs produced by the earlier check, so avoid rebuilding
 // Java when those outputs are present. Cold and local runs still build

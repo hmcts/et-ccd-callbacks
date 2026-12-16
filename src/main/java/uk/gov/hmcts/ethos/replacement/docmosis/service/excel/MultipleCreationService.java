@@ -34,8 +34,10 @@ import java.util.Map.Entry;
 import java.util.Objects;
 
 import static com.google.common.base.Strings.isNullOrEmpty;
+import static uk.gov.hmcts.ecm.common.model.helper.Constants.ET1_ONLINE_CASE_SOURCE;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.MANUALLY_CREATED_POSITION;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.MIGRATION_CASE_SOURCE;
+import static uk.gov.hmcts.ecm.common.model.helper.Constants.NO;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.OPEN_STATE;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 
@@ -200,7 +202,11 @@ public class MultipleCreationService {
 
         MultipleData multipleData = multipleDetails.getCaseData();
 
-        multipleData.setPreAcceptDone(YES);
+        if (ET1_ONLINE_CASE_SOURCE.equals(multipleData.getMultipleSource())) {
+            multipleData.setPreAcceptDone(NO);
+        } else {
+            multipleData.setPreAcceptDone(YES);
+        }
 
         log.info("Filter duplicated and empty caseIds");
 

@@ -882,7 +882,9 @@
     "DisplayOrder": 2,
     "PreConditionState(s)": "Open",
     "PostConditionState": "*",
+    "EventEnablingCondition": "multipleSource=\"ET1 Online\" AND preAcceptEnabled!=\"No\"",
     "CallBackURLAboutToSubmitEvent": "${ET_COS_URL}/preAcceptMultiple",
+    "CallBackURLSubmittedEvent": "${ET_COS_URL}/preAcceptMultiple/submitted",
     "SecurityClassification": "Public",
     "ShowEventNotes": "N",
     "ShowSummary": "N"

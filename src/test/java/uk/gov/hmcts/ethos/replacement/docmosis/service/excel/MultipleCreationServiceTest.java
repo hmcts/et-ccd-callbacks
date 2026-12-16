@@ -43,6 +43,8 @@ import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.ENGLANDWALES_BULK_CASE_TYPE_ID;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.ET1_ONLINE_CASE_SOURCE;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.MIGRATION_CASE_SOURCE;
+import static uk.gov.hmcts.ecm.common.model.helper.Constants.NO;
+import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 
 @MockitoSettings(strictness = Strictness.LENIENT)
 @ExtendWith(MockitoExtension.class)
@@ -113,6 +115,7 @@ class MultipleCreationServiceTest {
                 userToken,
                 multipleDetails);
         verifyNoMoreInteractions(excelDocManagementService);
+        assertEquals(YES, multipleDetails.getCaseData().getPreAcceptDone());
     }
 
     @Test
@@ -125,6 +128,7 @@ class MultipleCreationServiceTest {
                 userToken,
                 multipleDetails);
         verifyNoMoreInteractions(excelDocManagementService);
+        assertEquals(YES, multipleDetails.getCaseData().getPreAcceptDone());
     }
 
     @Test
@@ -137,6 +141,7 @@ class MultipleCreationServiceTest {
                 userToken,
                 multipleDetails);
         verifyNoMoreInteractions(excelDocManagementService);
+        assertEquals(NO, multipleDetails.getCaseData().getPreAcceptDone());
     }
 
     @Test
@@ -252,6 +257,7 @@ class MultipleCreationServiceTest {
                 userToken,
                 multipleDetails);
         verifyNoMoreInteractions(excelDocManagementService);
+        assertEquals(NO, multipleDetails.getCaseData().getPreAcceptDone());
     }
 
     @Test

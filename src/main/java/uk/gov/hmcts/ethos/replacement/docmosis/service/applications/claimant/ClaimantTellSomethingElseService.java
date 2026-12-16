@@ -24,6 +24,7 @@ import uk.gov.hmcts.ethos.replacement.docmosis.service.EmailService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.FeatureToggleService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.TornadoService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.exceptions.EmailServiceException;
+import uk.gov.hmcts.ethos.replacement.docmosis.utils.NotificationUtils;
 import uk.gov.hmcts.ethos.replacement.docmosis.utils.TSEApplicationTypeData;
 import uk.gov.service.notify.NotificationClient;
 import uk.gov.service.notify.NotificationClientException;
@@ -207,12 +208,12 @@ public class ClaimantTellSomethingElseService {
 
     private Map<String, String> prepareEmailContentTypeC(CaseDetails caseDetails) {
         CaseData caseData = caseDetails.getCaseData();
-        return Map.of(
+        return NotificationUtils.addCaseIdToPersonalisation(Map.of(
                 CASE_NUMBER, caseData.getEthosCaseReference(),
                 CLAIMANT, caseData.getClaimant(),
                 RESPONDENT_NAMES, getRespondentNames(caseData),
                 EXUI_CASE_DETAILS_LINK, emailService.getExuiCaseLink(caseDetails.getCaseId())
-        );
+        ), caseDetails.getCaseId());
     }
 
     private Map<String, String> prepareEmailContent(CaseDetails caseDetails) {
@@ -226,7 +227,7 @@ public class ClaimantTellSomethingElseService {
         content.put(SHORT_TEXT, caseData.getClaimantTseSelectApplication());
         content.put(EXUI_CASE_DETAILS_LINK, emailService.getExuiCaseLink(caseDetails.getCaseId()));
 
-        return content;
+        return NotificationUtils.addCaseIdToPersonalisation(content, caseDetails.getCaseId());
     }
 
     public void sendEmails(CaseDetails caseDetails) {
@@ -328,7 +329,7 @@ public class ClaimantTellSomethingElseService {
         }
 
         log.info("Email content prepared successfully");
-        return Map.of(
+        return NotificationUtils.addCaseIdToPersonalisation(Map.of(
                 CLAIMANT, caseData.getClaimant(),
                 RESPONDENT_NAMES, getRespondentNames(caseData),
                 CASE_NUMBER, caseData.getEthosCaseReference(),
@@ -337,7 +338,7 @@ public class ClaimantTellSomethingElseService {
                 DATE_PLUS_7, datePlus7,
                 LINK_TO_DOCUMENT, documentJson,
                 LINK_TO_CITIZEN_HUB, caseLink
-        );
+        ), caseDetails.getCaseId());
     }
 
     private String translateDateToWelsh(String date) {

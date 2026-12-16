@@ -29,6 +29,7 @@ import uk.gov.hmcts.et.common.model.ccd.items.DocumentTypeItem;
 import uk.gov.hmcts.et.common.model.ccd.items.JurCodesTypeItem;
 import uk.gov.hmcts.et.common.model.ccd.types.DocumentType;
 import uk.gov.hmcts.et.common.model.ccd.types.JurCodesType;
+import uk.gov.hmcts.et.common.model.ccd.types.RespondentTse;
 import uk.gov.hmcts.et.common.model.ccd.types.UploadedDocumentType;
 import uk.gov.hmcts.et.common.model.ccd.types.multiples.AdditionalClaimant;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.UserIdamService;
@@ -84,7 +85,12 @@ import static uk.gov.hmcts.ecm.common.model.helper.Constants.MULTIPLE_CASE_TYPE;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.RESPONDENT_TITLE;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.SUBMITTED;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.SUBMITTED_STATE;
+import static uk.gov.hmcts.ecm.common.model.helper.Constants.TSE_APP_STRIKE_OUT_ALL_OR_PART_OF_A_CLAIM;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
+import static uk.gov.hmcts.ecm.common.model.helper.DocumentConstants.APP_TO_AMEND_RESPONSE;
+import static uk.gov.hmcts.ecm.common.model.helper.DocumentConstants.APP_TO_STRIKE_OUT_ALL_OR_PART_OF_THE_CLAIM;
+import static uk.gov.hmcts.ecm.common.model.helper.DocumentConstants.CASE_MANAGEMENT;
+import static uk.gov.hmcts.reform.et.syaapi.constants.DocumentCategoryConstants.CASE_MANAGEMENT_DOC_CATEGORY;
 import static uk.gov.hmcts.reform.et.syaapi.constants.DocumentCategoryConstants.ET1_PDF_DOC_CATEGORY;
 import static uk.gov.hmcts.reform.et.syaapi.constants.EtSyaConstants.DRAFT_EVENT_TYPE;
 import static uk.gov.hmcts.reform.et.syaapi.constants.EtSyaConstants.ENGLAND_CASE_TYPE;
@@ -894,17 +900,66 @@ class CaseServiceTest {
 
     @Test
     void shouldInvokeRespondentTsePdf()
-        throws DocumentGenerationException {
+        throws DocumentGenerationException, CaseDocumentException {
         when(pdfUploadService.convertRespondentTseIntoMultipartFile(any(), any(), anyString())).thenReturn(
             tsePdfMultipartFileMock);
+        CaseDetails caseDetails = caseTestData.getCaseDetails();
+        RespondentTse respondentTse = caseTestData.getRespondentTse();
+        CaseData caseData = convertCaseDataMapToCaseDataObject(caseDetails.getData());
+        String expectedDocName = "Application %d - Amend response.pdf".formatted(
+            ApplicationService.getNextApplicationNumber(caseData));
 
         assertDoesNotThrow(() ->
                                caseService.uploadRespondentTseAsPdf(
                                    TEST_SERVICE_AUTH_TOKEN,
-                                   caseTestData.getCaseDetails(),
-                                   caseTestData.getRespondentTse(),
+                                   caseDetails,
+                                   respondentTse,
                                    "TEST"
                                )
+        );
+        verify(pdfUploadService).convertRespondentTseIntoMultipartFile(
+            eq(respondentTse), any(), eq(expectedDocName));
+        verify(caseDocumentService).createDocumentTypeItemLevels(
+            TEST_SERVICE_AUTH_TOKEN,
+            "TEST",
+            CASE_MANAGEMENT,
+            APP_TO_AMEND_RESPONSE,
+            CASE_MANAGEMENT_DOC_CATEGORY,
+            tsePdfMultipartFileMock
+        );
+    }
+
+    @Test
+    void shouldUploadRespondentStrikeOutTsePdfUsingContactApplicationType()
+        throws DocumentGenerationException, CaseDocumentException {
+        when(pdfUploadService.convertRespondentTseIntoMultipartFile(any(), any(), anyString())).thenReturn(
+            tsePdfMultipartFileMock);
+        CaseDetails caseDetails = caseTestData.getCaseDetails();
+        CaseData caseData = convertCaseDataMapToCaseDataObject(caseDetails.getData());
+        RespondentTse respondentTse = caseTestData.getRespondentTse();
+        respondentTse.setContactApplicationType(TSE_APP_STRIKE_OUT_ALL_OR_PART_OF_A_CLAIM);
+        respondentTse.setContactApplicationClaimantType("Strike out all/part of response");
+        String expectedDocName = "Application %d - %s.pdf".formatted(
+            ApplicationService.getNextApplicationNumber(caseData),
+            TSE_APP_STRIKE_OUT_ALL_OR_PART_OF_A_CLAIM);
+
+        assertDoesNotThrow(() ->
+                               caseService.uploadRespondentTseAsPdf(
+                                   TEST_SERVICE_AUTH_TOKEN,
+                                   caseDetails,
+                                   respondentTse,
+                                   "TEST"
+                               )
+        );
+        verify(pdfUploadService).convertRespondentTseIntoMultipartFile(
+            eq(respondentTse), any(), eq(expectedDocName));
+        verify(caseDocumentService).createDocumentTypeItemLevels(
+            TEST_SERVICE_AUTH_TOKEN,
+            "TEST",
+            CASE_MANAGEMENT,
+            APP_TO_STRIKE_OUT_ALL_OR_PART_OF_THE_CLAIM,
+            CASE_MANAGEMENT_DOC_CATEGORY,
+            tsePdfMultipartFileMock
         );
     }
 

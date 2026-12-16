@@ -331,7 +331,7 @@ public class PdfUploadService {
             tseApplicationPdf,
             docName,
             PDF_FILE_TIKA_CONTENT_TYPE,
-            TSE_FILENAME + respondentTse.getContactApplicationClaimantType()
+            TSE_FILENAME + respondentTse.getContactApplicationType()
         );
     }
 }

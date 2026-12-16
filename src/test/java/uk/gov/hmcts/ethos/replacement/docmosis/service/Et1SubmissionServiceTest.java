@@ -52,10 +52,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static uk.gov.hmcts.ecm.common.model.helper.Constants.NO;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.SUBMITTED_STATE;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.ENGLISH_LANGUAGE;
@@ -280,6 +282,7 @@ class Et1SubmissionServiceTest {
     void shouldNotAddVexationNotes() {
         when(featureToggleService.isFeatureEnabled("vexationCheck")).thenReturn(true);
         caseDetails = generateCaseDetails("citizenCaseData.json");
+        caseDetails.getCaseData().setClaimantRepresentedQuestion(NO);
         when(ccdClient.buildAndGetElasticSearchRequest(anyString(), anyString(), anyString()))
             .thenReturn(Collections.emptyList());
         et1SubmissionService.vexationCheck(caseDetails, "authToken");
@@ -292,6 +295,7 @@ class Et1SubmissionServiceTest {
     void shouldAddVexationNotes() {
         when(featureToggleService.isFeatureEnabled("vexationCheck")).thenReturn(true);
         caseDetails = generateCaseDetails("citizenCaseData.json");
+        caseDetails.getCaseData().setClaimantRepresentedQuestion(NO);
         // CCD client will be called twice to return 4 cases which will trigger adding vexation notes
         when(ccdClient.buildAndGetElasticSearchRequest(anyString(), anyString(), anyString()))
             .thenReturn(createSubmitEventList());
@@ -302,12 +306,45 @@ class Et1SubmissionServiceTest {
 
     @SneakyThrows
     @Test
+    void shouldAddVexationNotesWhenClaimantRepresentedQuestionIsNull() {
+        when(featureToggleService.isFeatureEnabled("vexationCheck")).thenReturn(true);
+        caseDetails = generateCaseDetails("citizenCaseData.json");
+        caseDetails.getCaseData().setClaimantRepresentedQuestion(null);
+        when(ccdClient.buildAndGetElasticSearchRequest(anyString(), anyString(), anyString()))
+            .thenReturn(createSubmitEventList());
+        et1SubmissionService.vexationCheck(caseDetails, "authToken");
+        assertEquals(YES, caseDetails.getCaseData().getAdditionalCaseInfoType().getInterventionRequired());
+        assertTrue(caseDetails.getCaseData().getFlagsImageAltText().contains("SPEAK TO REJ"));
+    }
+
+    @SneakyThrows
+    @Test
+    void shouldNotRunVexationCheckWhenClaimantIsRepresented() {
+        when(featureToggleService.isFeatureEnabled("vexationCheck")).thenReturn(true);
+        caseDetails = generateCaseDetails("citizenCaseData.json");
+        caseDetails.getCaseData().setClaimantRepresentedQuestion(YES);
+        et1SubmissionService.vexationCheck(caseDetails, "authToken");
+        verify(ccdClient, never()).buildAndGetElasticSearchRequest(anyString(), anyString(), anyString());
+        assertNull(caseDetails.getCaseData().getCaseNotes());
+        assertNull(caseDetails.getCaseData().getAdditionalCaseInfoType());
+    }
+
+    @SneakyThrows
+    @Test
+    void shouldNotRunVexationCheckWhenCaseDataIsNull() {
+        when(featureToggleService.isFeatureEnabled("vexationCheck")).thenReturn(true);
+        caseDetails = new CaseDetails();
+        et1SubmissionService.vexationCheck(caseDetails, "authToken");
+        verify(ccdClient, never()).buildAndGetElasticSearchRequest(anyString(), anyString(), anyString());
+    }
+
+    @SneakyThrows
+    @Test
     void shouldAddVexationNotesWhenToggleIsOff() {
         when(featureToggleService.isFeatureEnabled("vexationCheck")).thenReturn(false);
         caseDetails = generateCaseDetails("citizenCaseData.json");
         et1SubmissionService.vexationCheck(caseDetails, "authToken");
         verify(ccdClient, times(0)).buildAndGetElasticSearchRequest(anyString(), anyString(), anyString());
-
     }
 
     private List<SubmitEvent> createSubmitEventList() {
@@ -326,7 +363,9 @@ class Et1SubmissionServiceTest {
     @SneakyThrows
     @Test
     void shouldNotAddVexationNotesIfCcdThrowsAnError() {
+        when(featureToggleService.isFeatureEnabled("vexationCheck")).thenReturn(true);
         caseDetails = generateCaseDetails("citizenCaseData.json");
+        caseDetails.getCaseData().setClaimantRepresentedQuestion(NO);
         when(ccdClient.buildAndGetElasticSearchRequest(anyString(), anyString(), anyString()))
             .thenThrow(new IOException("CCD error"));
         et1SubmissionService.vexationCheck(caseDetails, "authToken");

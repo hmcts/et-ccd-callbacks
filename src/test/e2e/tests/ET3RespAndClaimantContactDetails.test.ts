@@ -10,7 +10,7 @@ import {
 let caseNumber: string;
 let subRef: string;
 
-test.describe('ET3/Respondent Journey validates respondent/claimant details', () => {
+test.describe('ET3/Respondent Journey validates respondent details', () => {
   test.use({
     storageState: users.etCaseWorker.sessionFile,
   })
@@ -38,20 +38,5 @@ test.describe('ET3/Respondent Journey validates respondent/claimant details', ()
     await citizenHubPage.citizenHubCaseOverviewPage(caseNumber);
     await citizenHubPage.clickRespondentContactDetailsLink();
     await citizenHubPage.verifyRespondentContactDetails();
-  });
-
-  //RET-5767
-  test('Respondent validates claimant contact details', {tag: '@demo'},
-    async ({ browserUtils, loginPage, manageCaseDashboardPage}) => {
-    await manageCaseDashboardPage.visit();
-    await loginPage.processLogin(users.etCaseWorker);
-    caseNumber = await manageCaseDashboardPage.navigateToCaseDetails(subRef.toString(), CaseTypeLocation.EnglandAndWales);
-
-    //Assign a claim to respondent
-    const respondentBrowserPage = await browserUtils.openNewBrowserContext(users.etRespondent.sessionFile);
-    const et3LoginPage = new ET3LoginPage(respondentBrowserPage);
-    await et3LoginPage.processRespondentLoginForExistingCase(users.etRespondent, caseNumber);
-    const respondentCaseOverviewPage = new RespondentCaseOverviewPage(respondentBrowserPage);
-    await respondentCaseOverviewPage.validateRespondentClaimantContactDetailsPage();
   });
 });

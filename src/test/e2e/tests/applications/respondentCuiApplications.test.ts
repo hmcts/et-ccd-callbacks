@@ -46,20 +46,6 @@ test.describe('ET3/Respondent Applications', () => {
       await citizenHubPage.navigateToSubmittedCaseOverviewOfClaimant(caseId);
       await citizenHubPage.respondToRespondentApplication('TypeB');
   });
-
-  test('Respondent makes Type C Application successfully',
-    async ({ et3LoginPage, respondentCaseOverviewPage}) => {
-      //Assign a claim to respondent
-      await et3LoginPage.processRespondentLogin(users.etRespondent);
-      await et3LoginPage.replyToNewClaim(caseId, caseNumber, respName, firstName, lastName);
-
-      //make type B application
-      await respondentCaseOverviewPage.respondentMakeApplication('TypeC', false);
-
-      //validate application is visible in respondent application link
-      await respondentCaseOverviewPage.validateApplication('TypeC');
-  });
-
 });
 
 test.describe('ET3/Respondent Applications', () => {

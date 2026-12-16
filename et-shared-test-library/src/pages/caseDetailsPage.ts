@@ -410,4 +410,22 @@ export class CaseDetailsPage extends BasePage {
     await this.page.bringToFront();
     await newPage.close();
   }
+
+  async verifyTaskPriority(taskName: string, priority: string, isPresent: boolean = true): Promise<void> {
+    const priorityRow = this.page
+      .locator(`//p[normalize-space()="${taskName}"]/following-sibling::dl[1]`)
+      .locator('.govuk-summary-list__row', { hasText: 'Priority' });
+
+    await expect(priorityRow).toBeVisible();
+
+    const priorityTag = priorityRow.locator('.hmcts-badge', {
+      hasText: new RegExp(`^\\s*${priority}\\s*$`, 'i'),
+    });
+
+    if (isPresent) {
+      await expect(priorityTag).toBeVisible();
+    } else {
+      await expect(priorityTag).toBeHidden();
+    }
+  }
 }

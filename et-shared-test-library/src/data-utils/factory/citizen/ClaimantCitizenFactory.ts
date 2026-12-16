@@ -27,6 +27,8 @@ export class CitizenClaimantFactory {
    * Creates a draft CUI case for a claimant, updates it, and submits it.
    *
    * @param caseTypeLocation - The jurisdiction for the case (e.g., EnglandAndWales).
+   * @param multipleRespondent
+   * @param user
    * @returns Promise resolving to the created case ID as a string.
    *
    * Steps:
@@ -45,7 +47,7 @@ export class CitizenClaimantFactory {
       user.email,
       user.password,
       case_id,
-      CaseTypeLocation.EnglandAndWales, multipleRespondent
+      caseTypeLocation, multipleRespondent
     );
     console.log('CUI case submitted successfully:' + submitResponse.id);
     return case_id;

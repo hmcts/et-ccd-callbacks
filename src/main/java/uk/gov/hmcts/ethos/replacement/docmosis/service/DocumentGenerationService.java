@@ -175,7 +175,8 @@ public class DocumentGenerationService {
 
     public boolean areBfActionsForScotlandToBeUpdated(CaseData caseData, String sectionName) {
         if (caseData.getCorrespondenceScotType() != null) {
-            String[] values = {"7", "72", "75", "76", "77.2", "77.2 Reform", "7 Reform", "72 Reform", "76 Reform"};
+            String[] values = {"7", "7.1", "72", "75", "76", "77.2", "77.2 Reform", "7 Reform", "72 Reform",
+                "76 Reform"};
             return Arrays.asList(values).contains(sectionName);
         }
         return false;

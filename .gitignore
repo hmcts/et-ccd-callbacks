@@ -59,6 +59,9 @@ yarn-error.log*
 ### VSCode ###
 .vscode/
 bin/
+# Local-only CFTLib helpers (optional; may set credentials — never commit)
+bin/boot-cftlib-retain-dry-run.sh
+bin/retain-dispose-cftlib-db.sh
 !bin/
 !bin/preview/
 !bin/preview/import-ref-data.sh

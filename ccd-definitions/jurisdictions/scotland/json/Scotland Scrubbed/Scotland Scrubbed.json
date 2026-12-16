@@ -6978,21 +6978,15 @@
   },
   {
     "ID": "msl_IcVideoOrders",
-    "ListElementCode": "5 Witness statements",
-    "ListElement": "5 Witness statements",
+    "ListElementCode": "5 Medical evidence/Disability Impact Statement",
+    "ListElement": "5 Medical evidence/Disability Impact Statement",
     "DisplayOrder": 5
   },
   {
     "ID": "msl_IcVideoOrders",
-    "ListElementCode": "6 Medical evidence/Disability Impact Statement",
-    "ListElement": "6 Medical evidence/Disability Impact Statement",
+    "ListElementCode": "6 Response to medical evidence",
+    "ListElement": "6 Response to medical evidence",
     "DisplayOrder": 6
-  },
-  {
-    "ID": "msl_IcVideoOrders",
-    "ListElementCode": "7 Response to medical evidence",
-    "ListElement": "7 Response to medical evidence",
-    "DisplayOrder": 7
   },
   {
     "ID": "msl_IcF2FOrders",

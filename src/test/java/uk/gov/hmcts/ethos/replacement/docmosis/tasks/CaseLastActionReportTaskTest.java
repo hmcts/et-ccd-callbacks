@@ -12,6 +12,8 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.EmailService;
 import uk.gov.hmcts.ethos.replacement.docmosis.tasks.CaseLastActionReportTask.CaseLastActionRow;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.sql.ResultSet;
 import java.sql.Timestamp;
@@ -21,8 +23,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.LongStream;
+import java.util.zip.GZIPOutputStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -166,6 +170,25 @@ class CaseLastActionReportTaskTest {
     }
 
     @Test
+    void parseCaseReferences_decodesGzipBase64Payload() throws IOException {
+        String raw = CASE_REF_1 + "," + CASE_REF_2 + "\n" + CASE_REF_1;
+        String encoded = CaseLastActionReportTask.GZIP_PREFIX + gzipAndBase64(raw);
+
+        assertThat(CaseLastActionReportTask.parseCaseReferences(encoded))
+                .containsExactly(CASE_REF_1, CASE_REF_2);
+    }
+
+    @Test
+    void parseCaseReferences_throwsOnInvalidGzipPayload() {
+        String invalidGzip = CaseLastActionReportTask.GZIP_PREFIX
+                + Base64.getEncoder().encodeToString("not-gzip-data".getBytes(StandardCharsets.UTF_8));
+
+        assertThatThrownBy(() -> CaseLastActionReportTask.parseCaseReferences(invalidGzip))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Failed to decompress gzip-encoded case IDs");
+    }
+
+    @Test
     void escapeCsv_handlesNullPlainAndSpecialCharacters() {
         assertThat(CaseLastActionReportTask.escapeCsv(null)).isEmpty();
         assertThat(CaseLastActionReportTask.escapeCsv("simple")).isEqualTo("simple");
@@ -206,6 +229,15 @@ class CaseLastActionReportTaskTest {
             CaseLastActionRow withoutDate = CaseLastActionReportTask.CASE_LAST_ACTION_ROW_MAPPER.mapRow(rs, 1);
             assertThat(withoutDate).isNotNull();
             assertThat(withoutDate.lastActionDate()).isNull();
+        }
+    }
+
+    private static String gzipAndBase64(String input) throws IOException {
+        try (ByteArrayOutputStream outputStream = new ByteArrayOutputStream()) {
+            try (GZIPOutputStream gzipStream = new GZIPOutputStream(outputStream)) {
+                gzipStream.write(input.getBytes(StandardCharsets.UTF_8));
+            }
+            return Base64.getEncoder().encodeToString(outputStream.toByteArray());
         }
     }
 

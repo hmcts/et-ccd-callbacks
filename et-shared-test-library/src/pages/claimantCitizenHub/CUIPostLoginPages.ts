@@ -35,8 +35,13 @@ export class CUIPostLoginPages extends BasePage {
 
     // Claim details
     await expect(this.page.getByText('Claim details')).toBeVisible();
-    await expect(this.page.getByText('Tell us about your claim')).toBeVisible();
-    await expect(this.page.getByText('Tell us what you want from your claim')).toBeVisible();
+    if(typeOfClaim == 'Claiming for myself') {
+      await expect(this.page.getByText('Tell us about your claim')).toBeVisible();
+      await expect(this.page.getByText('Tell us what you want from your claim')).toBeVisible();
+    } else  {
+      await expect(this.page.getByText('Tell us about the claim')).toBeVisible();
+      await expect(this.page.getByText('Tell us what you want from the claim')).toBeVisible();
+    }
     await expect(this.page.getByText('Check and submit')).toBeVisible();
     await expect(this.page.getByText('Check your answers')).toBeVisible();
   }

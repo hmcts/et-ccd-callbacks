@@ -11,15 +11,19 @@ import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.EmailService;
 import uk.gov.service.notify.NotificationClientException;
 
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import java.util.zip.GZIPInputStream;
 
 import static uk.gov.service.notify.NotificationClient.prepareUpload;
 
@@ -28,13 +32,15 @@ import static uk.gov.service.notify.NotificationClient.prepareUpload;
  * list of case IDs, formats the output as a CSV, and emails it via GOV.UK Notify.
  *
  * <p>Configure the target cases via {@code CRON_RECONFIGURATION_CASE_IDS} (comma- or
- * whitespace-separated CCD case references) and set {@code TASK_NAME=CaseLastActionReportTask}.</p>
+ * whitespace-separated CCD case references, optionally gzip+Base64 encoded with a {@code gzip:}
+ * prefix) and set {@code TASK_NAME=CaseLastActionReportTask}.</p>
  */
 @Component
 @Slf4j
 public class CaseLastActionReportTask implements Runnable {
 
     static final int QUERY_BATCH_SIZE = 500;
+    static final String GZIP_PREFIX = "gzip:";
     static final String REPORT_RUN_MODE = "REPORT";
     static final String REPORT_FILENAME = "case-last-action-report.csv";
     static final String CSV_HEADER = "ccd_case_id,ethos_case_reference,case_type,managing_office,"
@@ -156,12 +162,27 @@ public class CaseLastActionReportTask implements Runnable {
         if (StringUtils.isBlank(rawCaseIds)) {
             return List.of();
         }
-        return Arrays.stream(rawCaseIds.split("[,\\s]+"))
+        String decodedCaseIds = decodeIfGzipped(rawCaseIds.strip());
+        return Arrays.stream(decodedCaseIds.split("[,\\s]+"))
                 .map(String::strip)
                 .filter(StringUtils::isNotBlank)
                 .map(Long::parseLong)
                 .distinct()
                 .toList();
+    }
+
+    private static String decodeIfGzipped(String value) {
+        if (!value.startsWith(GZIP_PREFIX)) {
+            return value;
+        }
+        String encodedPayload = value.substring(GZIP_PREFIX.length()).strip();
+        byte[] compressedBytes = Base64.getMimeDecoder().decode(encodedPayload);
+        try (ByteArrayInputStream byteStream = new ByteArrayInputStream(compressedBytes);
+             GZIPInputStream gzipStream = new GZIPInputStream(byteStream)) {
+            return new String(gzipStream.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException ex) {
+            throw new IllegalArgumentException("Failed to decompress gzip-encoded case IDs", ex);
+        }
     }
 
     static String buildCsv(List<CaseLastActionRow> rows) {

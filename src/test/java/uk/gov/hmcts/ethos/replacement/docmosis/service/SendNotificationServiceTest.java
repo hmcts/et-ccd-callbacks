@@ -28,6 +28,7 @@ import uk.gov.hmcts.et.common.model.ccd.types.citizenhub.HubLinksStatuses;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.ClaimantSolicitorRole;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.SolicitorRole;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.hearings.HearingSelectionService;
+import uk.gov.hmcts.ethos.replacement.docmosis.test.utils.LoggerTestUtils;
 import uk.gov.hmcts.ethos.replacement.docmosis.utils.EmailUtils;
 import uk.gov.hmcts.ethos.utils.CaseDataBuilder;
 
@@ -63,6 +64,8 @@ import static uk.gov.hmcts.ecm.common.model.helper.Constants.SCOTLAND_CASE_TYPE_
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.SEND_NOTIFICATION_RESPONSE_REQUIRED;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.TRIBUNAL;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CASE_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CCD_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE_PARAM;
 import static uk.gov.hmcts.ethos.replacement.docmosis.service.SendNotificationService.CASE_MANAGEMENT_ORDERS_REQUESTS;
@@ -110,8 +113,43 @@ class SendNotificationServiceTest {
             "bundlesClaimantSubmittedNotificationForTribunalTemplateId";
     private static final String ERROR_MSG_PARTY_TO_NOTIFY_MUST_INCLUDE_SELECTED =
         "Select the party or parties to notify must include the party or parties who must respond";
+
+    private static final String CLAIMANT = "claimant";
     private static final String CLAIMANT_ONLY = "Claimant only";
+    private static final String CLAIMANT_EMAIL = "claimant@email.com";
+    private static final String CLAIMANT_REPRESENTATIVE_1_EMAIL = "claimantRep@email.com";
+    private static final String CLAIMANT_REPRESENTATIVE_2_EMAIL = "claimant.rep@example.com";
+    private static final String RESPONDENT = "respondent";
+    private static final String RESPONDENT_EMAIL = "respondent@email.com";
+    private static final String RESPONDENT_REPRESENTATIVE_EMAIL = "respondentRep@email.com";
+    private static final String SHARED_REPRESENTATIVE_1_EMAIL = "shared1@example.com";
+    private static final String SHARED_REPRESENTATIVE_2_EMAIL = "shared2@example.com";
+    private static final String PORTAL_EMAIL = "portal@email.com";
+    private static final String REPRESENTATIVE_EMAIL = "rep@example.com";
+    private static final String TRIBUNAL_EMAIL = "tribunal_hmcts@email.com";
     private static final String DUMMY_ADMIN_USER_TOKEN = "DUMMY_ADMIN_USER_TOKEN";
+    private static final String ORGANISATION_ID = "orgId";
+    private static final String CASE_ID = "1234567890123456";
+    private static final String DEFENDANT_USER_ID = "defendant-user-id";
+    private static final String ETHOS_CASE_REFERENCE = "6000001/2026";
+    private static final String EXUI_URL = "exuiUrl";
+    private static final String CITIZEN_URL = "citizenUrl";
+    private static final String PERSONALISATION_KEY_EXUI_HEARING_DOCUMENT_LINK = "exuiHearingDocumentsLink";
+    private static final String PERSONALISATION_KEY_RESPONDENT_NAMES = "respondentNames";
+    private static final String CASE_DETAILS_URL = "http://localhost:3455/cases/case-details/";
+    private static final String TITLE = "title";
+    private static final String PERSONALISATION_KEY_ENVIRONMENT_URL = "environmentUrl";
+    private static final String PERSONALISATION_KEY_SEND_NOTIFICATION_TITLE = "sendNotificationTitle";
+    private static final String PERSONALISATION_KEY_CASE_NUMBER = "caseNumber";
+    private static final String PERSONALISATION_KEY_HEARING_DATE = "hearingDate";
+    private static final String HEARING_DATE = "2020-01-02";
+    private static final String SEND_NOTIFICATION_SUBJECT = "Employer Contract Claim";
+    private static final String SOME_USER_ID = "someUserId";
+    private static final String OTHER_SUBJECT = "OTHER_SUBJECT";
+    private static final String DASH_NOTIFICATIONS = "#Notifications";
+    private static final String MY_HMCTS = "MyHMCTS";
+    private static final String HEARING_DOCUMENTS = "#Hearing%20Documents";
+    private static final String USER_TOKEN = "userToken";
 
     @BeforeEach
      void setUp() {
@@ -137,21 +175,21 @@ class SendNotificationServiceTest {
                 BUNDLES_CLAIMANT_SUBMITTED_NOTIFICATION_FOR_TRIBUNAL_TEMPLATE_ID,
                 "bundlesClaimantSubmittedNotificationForTribunalTemplateId");
 
-        caseDetails = CaseDataBuilder.builder().withEthosCaseReference("1234")
-                .withClaimantType("claimant@email.com")
-                .withRespondent("Name", YES, "2020-01-02", "respondent@email.com", false)
-                .withRespondentRepresentative("Name", "Sally", "respondentRep@email.com")
-                .withRepresentativeClaimantType("Mr Claimant Represent",  "claimantRep@email.com")
+        caseDetails = CaseDataBuilder.builder().withEthosCaseReference(ETHOS_CASE_REFERENCE)
+                .withClaimantType(CLAIMANT_EMAIL)
+                .withRespondent("Name", YES, HEARING_DATE, RESPONDENT_EMAIL, false)
+                .withRespondentRepresentative("Name", "Sally", RESPONDENT_REPRESENTATIVE_EMAIL)
+                .withRepresentativeClaimantType("Mr Claimant Represent", CLAIMANT_REPRESENTATIVE_1_EMAIL)
                 .buildAsCaseDetails(SCOTLAND_CASE_TYPE_ID);
 
-        caseDetails.setCaseId("1234");
+        caseDetails.setCaseId(CASE_ID);
 
         caseData = caseDetails.getCaseData();
-        caseData.setClaimant("claimant");
-        caseData.setRespondent("claimant");
-        caseData.setTargetHearingDate("2020-01-02");
+        caseData.setClaimant(CLAIMANT);
+        caseData.setRespondent(RESPONDENT);
+        caseData.setTargetHearingDate(HEARING_DATE);
 
-        caseData.setSendNotificationTitle("title");
+        caseData.setSendNotificationTitle(TITLE);
         caseData.setSendNotificationLetter("no");
         caseData.setSendNotificationUploadDocument(new ArrayList<>());
         caseData.setSendNotificationSubject(List.of("Hearing", "Judgment"));
@@ -170,7 +208,7 @@ class SendNotificationServiceTest {
         caseData.setNotificationSentFrom("60001");
 
         //ensures that the case is for system user
-        caseDetails.getCaseData().setEt1OnlineSubmission("Yes");
+        caseDetails.getCaseData().setEt1OnlineSubmission(YES);
         caseDetails.getCaseData().setHubLinksStatuses(new HubLinksStatuses());
     }
 
@@ -180,7 +218,7 @@ class SendNotificationServiceTest {
         sendNotificationService.createSendNotification(caseData);
         SendNotificationType sendNotificationType = caseData.getSendNotificationCollection().getFirst().getValue();
 
-        assertEquals("title", sendNotificationType.getSendNotificationTitle());
+        assertEquals(TITLE, sendNotificationType.getSendNotificationTitle());
         assertEquals("no", sendNotificationType.getSendNotificationLetter());
         assertEquals(0, sendNotificationType.getSendNotificationUploadDocument().size());
         assertEquals("[Hearing, Judgment]", sendNotificationType.getSendNotificationSubject().toString());
@@ -273,18 +311,22 @@ class SendNotificationServiceTest {
     void sendNotifyEmails_bothParties() {
         caseData.setSendNotificationNotify(BOTH_PARTIES);
         CaseUserAssignment caseUserAssignment = new CaseUserAssignment();
-        caseUserAssignment.setCaseId("1234");
-        caseUserAssignment.setOrganisationId("orgId");
+        caseUserAssignment.setCaseId(CASE_ID);
+        caseUserAssignment.setOrganisationId(ORGANISATION_ID);
         caseUserAssignment.setCaseRole(ClaimantSolicitorRole.CLAIMANTSOLICITOR.getCaseRoleLabel());
         when(caseAccessService.getCaseUserAssignmentsById(any())).thenReturn(List.of(caseUserAssignment));
 
         sendNotificationService.sendNotifyEmails(caseDetails);
-        verify(emailService, times(1))
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE))
                 .sendEmail(eq(CLAIMANT_SEND_NOTIFICATION_TEMPLATE_ID), any(), personalisationCaptor.capture());
-        verify(emailService, times(1))
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE))
                 .sendEmail(eq(RESPONDENT_SEND_NOTIFICATION_TEMPLATE_ID), any(), personalisationCaptor.capture());
         Map<String, String> persVal = personalisationCaptor.getValue();
-        assertEquals("exuiUrl1234", persVal.get("environmentUrl"));
+        assertThat(persVal).containsEntry(PERSONALISATION_KEY_ENVIRONMENT_URL, EXUI_URL + CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_SEND_NOTIFICATION_TITLE, TITLE)
+                .containsEntry(PERSONALISATION_KEY_CASE_NUMBER, ETHOS_CASE_REFERENCE)
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, CASE_ID);
     }
 
     @Test
@@ -292,8 +334,8 @@ class SendNotificationServiceTest {
         caseData.setSendNotificationNotify(BOTH_PARTIES);
         caseData.getClaimantType().setClaimantEmailAddress(null);
         CaseUserAssignment caseUserAssignment = new CaseUserAssignment();
-        caseUserAssignment.setCaseId("1234");
-        caseUserAssignment.setOrganisationId("orgId");
+        caseUserAssignment.setCaseId(CASE_ID);
+        caseUserAssignment.setOrganisationId(ORGANISATION_ID);
         caseUserAssignment.setCaseRole(ClaimantSolicitorRole.CLAIMANTSOLICITOR.getCaseRoleLabel());
         when(caseAccessService.getCaseUserAssignmentsById(any())).thenReturn(List.of(caseUserAssignment));
 
@@ -301,7 +343,11 @@ class SendNotificationServiceTest {
         verify(emailService, times(1))
                 .sendEmail(eq(RESPONDENT_SEND_NOTIFICATION_TEMPLATE_ID), any(), personalisationCaptor.capture());
         Map<String, String> valueMe = personalisationCaptor.getValue();
-        assertEquals("exuiUrl1234", valueMe.get("environmentUrl"));
+        assertThat(valueMe).containsEntry(PERSONALISATION_KEY_ENVIRONMENT_URL, EXUI_URL + CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_SEND_NOTIFICATION_TITLE, TITLE)
+                .containsEntry(PERSONALISATION_KEY_CASE_NUMBER, ETHOS_CASE_REFERENCE)
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, CASE_ID);
     }
 
     @Test
@@ -310,95 +356,124 @@ class SendNotificationServiceTest {
         caseData.getRespondentCollection().forEach(o -> o.getValue().setRespondentEmail(null));
         caseData.getRepCollection().forEach(o -> o.getValue().setRepresentativeEmailAddress(null));
         CaseUserAssignment caseUserAssignment = new CaseUserAssignment();
-        caseUserAssignment.setCaseId("1234");
-        caseUserAssignment.setOrganisationId("orgId");
+        caseUserAssignment.setCaseId(CASE_ID);
+        caseUserAssignment.setOrganisationId(ORGANISATION_ID);
         caseUserAssignment.setCaseRole(ClaimantSolicitorRole.CLAIMANTSOLICITOR.getCaseRoleLabel());
         when(caseAccessService.getCaseUserAssignmentsById(any())).thenReturn(List.of(caseUserAssignment));
         sendNotificationService.sendNotifyEmails(caseDetails);
-        verify(emailService, times(1)).sendEmail(eq(CLAIMANT_SEND_NOTIFICATION_TEMPLATE_ID), any(), any());
+        Map<String, String> personalisation = Map.of(PERSONALISATION_KEY_SEND_NOTIFICATION_TITLE, TITLE,
+                PERSONALISATION_KEY_CASE_NUMBER, ETHOS_CASE_REFERENCE,
+                PERSONALISATION_KEY_ENVIRONMENT_URL, CITIZEN_URL + CASE_ID,
+                PERSONALISATION_KEY_CASE_ID, CASE_ID,
+                PERSONALISATION_KEY_CCD_ID, CASE_ID);
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE))
+                .sendEmail(CLAIMANT_SEND_NOTIFICATION_TEMPLATE_ID, CLAIMANT_EMAIL, personalisation);
     }
 
     @Test
     void sendNotifyEmails_EccToBothParties() {
         when(featureToggleService.isEccEnabled()).thenReturn(true);
-        caseData.setSendNotificationSubject(List.of("Employer Contract Claim"));
+        caseData.setSendNotificationSubject(List.of(SEND_NOTIFICATION_SUBJECT));
         caseData.setSendNotificationNotify(BOTH_PARTIES);
         CaseUserAssignment caseUserAssignment = new CaseUserAssignment();
-        caseUserAssignment.setCaseId("1234");
-        caseUserAssignment.setOrganisationId("orgId");
+        caseUserAssignment.setCaseId(CASE_ID);
+        caseUserAssignment.setOrganisationId(ORGANISATION_ID);
         caseUserAssignment.setCaseRole(ClaimantSolicitorRole.CLAIMANTSOLICITOR.getCaseRoleLabel());
         when(caseAccessService.getCaseUserAssignmentsById(any())).thenReturn(List.of(caseUserAssignment));
 
         sendNotificationService.sendNotifyEmails(caseDetails);
-        verify(emailService, times(1)).sendEmail(eq(CLAIMANT_SEND_NOTIFICATION_TEMPLATE_ID), any(), any());
-        verify(emailService, times(1)).sendEmail(eq(RESPONDENT_SEND_NOTIFICATION_TEMPLATE_ID), any(), any());
+        Map<String, String> claimantPersonalisation = Map.of(PERSONALISATION_KEY_SEND_NOTIFICATION_TITLE, TITLE,
+                PERSONALISATION_KEY_CASE_NUMBER, ETHOS_CASE_REFERENCE,
+                PERSONALISATION_KEY_ENVIRONMENT_URL, CITIZEN_URL + CASE_ID,
+                PERSONALISATION_KEY_CASE_ID, CASE_ID,
+                PERSONALISATION_KEY_CCD_ID, CASE_ID);
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(CLAIMANT_SEND_NOTIFICATION_TEMPLATE_ID,
+                CLAIMANT_EMAIL, claimantPersonalisation);
+        Map<String, String> respondentPersonalisation = Map.of(PERSONALISATION_KEY_SEND_NOTIFICATION_TITLE, TITLE,
+                PERSONALISATION_KEY_CASE_NUMBER, ETHOS_CASE_REFERENCE,
+                PERSONALISATION_KEY_ENVIRONMENT_URL, EXUI_URL + CASE_ID,
+                PERSONALISATION_KEY_CASE_ID, CASE_ID,
+                PERSONALISATION_KEY_CCD_ID, CASE_ID);
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(RESPONDENT_SEND_NOTIFICATION_TEMPLATE_ID,
+                RESPONDENT_REPRESENTATIVE_EMAIL, respondentPersonalisation);
     }
 
     @Test
     void sendNotifyEmails_EccDisabled() {
         when(featureToggleService.isEccEnabled()).thenReturn(false);
-        caseData.setSendNotificationSubject(List.of("Employer Contract Claim"));
+        caseData.setSendNotificationSubject(List.of(SEND_NOTIFICATION_SUBJECT));
         caseData.setSendNotificationNotify(BOTH_PARTIES);
         sendNotificationService.sendNotifyEmails(caseDetails);
-        verify(emailService, times(0)).sendEmail(eq(CLAIMANT_SEND_NOTIFICATION_TEMPLATE_ID), any(), any());
-        verify(emailService, times(0)).sendEmail(eq(RESPONDENT_SEND_NOTIFICATION_TEMPLATE_ID), any(), any());
+        verify(emailService, times(LoggerTestUtils.INTEGER_ZERO))
+                .sendEmail(eq(CLAIMANT_SEND_NOTIFICATION_TEMPLATE_ID), any(), any());
+        verify(emailService, times(LoggerTestUtils.INTEGER_ZERO))
+                .sendEmail(eq(RESPONDENT_SEND_NOTIFICATION_TEMPLATE_ID), any(), any());
     }
 
     @Test
     void sendNotifyEmails_claimantOnly() {
         caseData.setSendNotificationNotify(CLAIMANT_ONLY);
         CaseUserAssignment caseUserAssignment = new CaseUserAssignment();
-        caseUserAssignment.setCaseId("1234");
-        caseUserAssignment.setOrganisationId("orgId");
+        caseUserAssignment.setCaseId(CASE_ID);
+        caseUserAssignment.setOrganisationId(ORGANISATION_ID);
         caseUserAssignment.setCaseRole(ClaimantSolicitorRole.CLAIMANTSOLICITOR.getCaseRoleLabel());
         when(caseAccessService.getCaseUserAssignmentsById(any())).thenReturn(List.of(caseUserAssignment));
 
         sendNotificationService.sendNotifyEmails(caseDetails);
 
-        verify(emailService, times(1))
-                .sendEmail(eq(CLAIMANT_SEND_NOTIFICATION_TEMPLATE_ID), any(), personalisationCaptor.capture());
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(eq(CLAIMANT_SEND_NOTIFICATION_TEMPLATE_ID),
+                any(), personalisationCaptor.capture());
         Map<String, String> persVal = personalisationCaptor.getValue();
-        assertEquals("citizenUrl1234", persVal.get("environmentUrl"));
+        assertThat(persVal).containsEntry(PERSONALISATION_KEY_ENVIRONMENT_URL, CITIZEN_URL + CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_SEND_NOTIFICATION_TITLE, TITLE)
+                .containsEntry(PERSONALISATION_KEY_CASE_NUMBER, ETHOS_CASE_REFERENCE)
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, CASE_ID);
     }
 
     @Test
     void sendNotifyEmails_ClaimantNotRepresented() {
-        caseData.setSendNotificationSubject(List.of("OTHER_SUBJECT"));
+        caseData.setSendNotificationSubject(List.of(OTHER_SUBJECT));
         when(featureToggleService.isEccEnabled()).thenReturn(true);
         caseData.setSendNotificationNotify(CLAIMANT_ONLY);
         ClaimantType mockClaimantType = mock(ClaimantType.class);
-        mockClaimantType.setClaimantEmailAddress("claimant@example.com");
+        mockClaimantType.setClaimantEmailAddress(CLAIMANT_EMAIL);
         caseData.setClaimantType(mockClaimantType);
-        when(caseData.getClaimantType().getClaimantEmailAddress()).thenReturn("claimant@example.com");
+        when(caseData.getClaimantType().getClaimantEmailAddress()).thenReturn(CLAIMANT_EMAIL);
 
         CaseUserAssignment caseUserAssignment = mock(CaseUserAssignment.class);
         when(caseUserAssignment.getCaseRole()).thenReturn(ClaimantSolicitorRole.CLAIMANTSOLICITOR.getCaseRoleLabel());
-        when(caseUserAssignment.getUserId()).thenReturn("someUserId");
+        when(caseUserAssignment.getUserId()).thenReturn(SOME_USER_ID);
         when(caseAccessService.getCaseUserAssignmentsById(any())).thenReturn(List.of(new CaseUserAssignment()));
 
         sendNotificationService.sendNotifyEmails(caseDetails);
-        verify(emailService, times(1)).sendEmail(
-                eq(CLAIMANT_SEND_NOTIFICATION_TEMPLATE_ID),
-                eq("claimant@example.com"),
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(eq(CLAIMANT_SEND_NOTIFICATION_TEMPLATE_ID),
+                eq(CLAIMANT_EMAIL),
                 personalisationCaptor.capture());
+        Map<String, String> persVal = personalisationCaptor.getValue();
+        assertThat(persVal).containsEntry(PERSONALISATION_KEY_ENVIRONMENT_URL, CITIZEN_URL + CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_SEND_NOTIFICATION_TITLE, TITLE)
+                .containsEntry(PERSONALISATION_KEY_CASE_NUMBER, ETHOS_CASE_REFERENCE)
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, CASE_ID);
     }
 
     @Test
     void sendNotifyEmails_ClaimantRepresented() {
-        caseDetails.getCaseData().setSendNotificationSubject(List.of("OTHER_SUBJECT"));
+        caseDetails.getCaseData().setSendNotificationSubject(List.of(OTHER_SUBJECT));
         when(featureToggleService.isEccEnabled()).thenReturn(true);
         caseDetails.getCaseData().setSendNotificationNotify(CLAIMANT_ONLY);
-        caseDetails.getCaseData().setCaseSource("MyHMCTS");
-        caseDetails.getCaseData().setClaimantRepresentedQuestion("Yes");
+        caseDetails.getCaseData().setCaseSource(MY_HMCTS);
+        caseDetails.getCaseData().setClaimantRepresentedQuestion(YES);
         RepresentedTypeC representedTypeC = new RepresentedTypeC();
         representedTypeC.setNameOfRepresentative("testRep");
-        representedTypeC.setRepresentativeEmailAddress("rep@example.com");
+        representedTypeC.setRepresentativeEmailAddress(REPRESENTATIVE_EMAIL);
         Organisation org = Organisation.builder().organisationID("myHmctsOrgId").organisationName("testOrg").build();
         representedTypeC.setMyHmctsOrganisation(org);
         caseDetails.getCaseData().setRepresentativeClaimantType(representedTypeC);
         when(emailService.getClaimantRepExuiCaseNotificationsLink(anyString()))
-                .thenReturn("http://localhost:3455/cases/case-details/"
-                        + caseDetails.getCaseId() + "#Notifications");
+                .thenReturn(CASE_DETAILS_URL
+                        + caseDetails.getCaseId() + DASH_NOTIFICATIONS);
         CaseUserAssignment mockAssignment = CaseUserAssignment
                 .builder()
                 .userId("claimantSolicitorUserId")
@@ -411,26 +486,31 @@ class SendNotificationServiceTest {
         UserDetails userDetails = mock(UserDetails.class);
         when(adminUserService.getAdminUserToken()).thenReturn(DUMMY_ADMIN_USER_TOKEN);
         when(adminUserService.getUserDetails(eq(DUMMY_ADMIN_USER_TOKEN), anyString())).thenReturn(userDetails);
-        when(userDetails.getEmail()).thenReturn("rep@example.com");
+        when(userDetails.getEmail()).thenReturn(REPRESENTATIVE_EMAIL);
         when(emailNotificationService.getCaseClaimantSolicitorEmails(List.of(mockAssignment)))
-                .thenReturn(List.of("rep@example.com"));
+                .thenReturn(List.of(REPRESENTATIVE_EMAIL));
 
         personalisationCaptor.getAllValues().clear();
         sendNotificationService.sendNotifyEmails(caseDetails);
-
-        verify(emailService, times(1)).sendEmail(any(), any(), anyMap());
+        Map<String, String> personalisation = Map.of(PERSONALISATION_KEY_SEND_NOTIFICATION_TITLE, TITLE,
+                PERSONALISATION_KEY_CASE_NUMBER, ETHOS_CASE_REFERENCE,
+                PERSONALISATION_KEY_ENVIRONMENT_URL, CASE_DETAILS_URL + CASE_ID + DASH_NOTIFICATIONS,
+                PERSONALISATION_KEY_CASE_ID, CASE_ID,
+                PERSONALISATION_KEY_CCD_ID, CASE_ID);
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(RESPONDENT_SEND_NOTIFICATION_TEMPLATE_ID,
+                REPRESENTATIVE_EMAIL, personalisation);
     }
 
     @Test
     void sendNotifyEmails_ClaimantRepresented_WithSharedList() {
-        caseDetails.getCaseData().setSendNotificationSubject(List.of("OTHER_SUBJECT"));
+        caseDetails.getCaseData().setSendNotificationSubject(List.of(OTHER_SUBJECT));
         when(featureToggleService.isEccEnabled()).thenReturn(true);
         caseDetails.getCaseData().setSendNotificationNotify(CLAIMANT_ONLY);
-        caseDetails.getCaseData().setCaseSource("MyHMCTS");
-        caseDetails.getCaseData().setClaimantRepresentedQuestion("Yes");
+        caseDetails.getCaseData().setCaseSource(MY_HMCTS);
+        caseDetails.getCaseData().setClaimantRepresentedQuestion(YES);
         RepresentedTypeC representedTypeC = new RepresentedTypeC();
         representedTypeC.setNameOfRepresentative("testRep");
-        representedTypeC.setRepresentativeEmailAddress("rep@example.com");
+        representedTypeC.setRepresentativeEmailAddress(REPRESENTATIVE_EMAIL);
         Organisation org = Organisation.builder().organisationID("myHmctsOrgId").organisationName("testOrg").build();
         representedTypeC.setMyHmctsOrganisation(org);
         caseDetails.getCaseData().setRepresentativeClaimantType(representedTypeC);
@@ -462,32 +542,41 @@ class SendNotificationServiceTest {
         when(adminUserService.getUserDetails(eq(DUMMY_ADMIN_USER_TOKEN), anyString())).thenAnswer(invocation -> {
             String userId = invocation.getArgument(1);
             String email = switch (userId) {
-                case "claimantSolicitorUserId" -> "claimant.rep@example.com";
-                case "sharedListUserId" -> "shared1@example.com";
-                case "sharedListUserId2" -> "shared2@example.com";
+                case "claimantSolicitorUserId" -> CLAIMANT_REPRESENTATIVE_2_EMAIL;
+                case "sharedListUserId" -> SHARED_REPRESENTATIVE_1_EMAIL;
+                case "sharedListUserId2" -> SHARED_REPRESENTATIVE_2_EMAIL;
                 default -> "";
             };
             when(userDetails.getEmail()).thenReturn(email);
             return userDetails;
         });
         when(emailNotificationService.getCaseClaimantSolicitorEmails(assignments))
-                .thenReturn(List.of("claimant.rep@example.com",
-                        "shared1@example.com",
-                        "shared2@example.com"));
+                .thenReturn(List.of(CLAIMANT_REPRESENTATIVE_2_EMAIL,
+                        SHARED_REPRESENTATIVE_1_EMAIL,
+                        SHARED_REPRESENTATIVE_2_EMAIL));
 
         personalisationCaptor.getAllValues().clear();
         sendNotificationService.sendNotifyEmails(caseDetails);
-
-        verify(emailService, times(3)).sendEmail(any(), any(), anyMap());
+        Map<String, String> personalisation = Map.of(PERSONALISATION_KEY_SEND_NOTIFICATION_TITLE, TITLE,
+                PERSONALISATION_KEY_CASE_NUMBER, ETHOS_CASE_REFERENCE,
+                PERSONALISATION_KEY_ENVIRONMENT_URL, CASE_DETAILS_URL + CASE_ID + DASH_NOTIFICATIONS,
+                PERSONALISATION_KEY_CASE_ID, CASE_ID,
+                PERSONALISATION_KEY_CCD_ID, CASE_ID);
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(RESPONDENT_SEND_NOTIFICATION_TEMPLATE_ID,
+                CLAIMANT_REPRESENTATIVE_2_EMAIL, personalisation);
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(RESPONDENT_SEND_NOTIFICATION_TEMPLATE_ID,
+                SHARED_REPRESENTATIVE_1_EMAIL, personalisation);
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(RESPONDENT_SEND_NOTIFICATION_TEMPLATE_ID,
+                SHARED_REPRESENTATIVE_2_EMAIL, personalisation);
     }
 
     @Test
     void sendNotifyEmails_ClaimantRepresented_NoEmail() {
-        caseDetails.getCaseData().setSendNotificationSubject(List.of("OTHER_SUBJECT"));
+        caseDetails.getCaseData().setSendNotificationSubject(List.of(OTHER_SUBJECT));
         caseDetails.getCaseData().setSendNotificationNotify(CLAIMANT_ONLY);
         when(featureToggleService.isEccEnabled()).thenReturn(true);
-        caseDetails.getCaseData().setCaseSource("MyHMCTS");
-        caseDetails.getCaseData().setClaimantRepresentedQuestion("Yes");
+        caseDetails.getCaseData().setCaseSource(MY_HMCTS);
+        caseDetails.getCaseData().setClaimantRepresentedQuestion(YES);
         RepresentedTypeC representedTypeC = new RepresentedTypeC();
         representedTypeC.setNameOfRepresentative("testRep");
         representedTypeC.setRepresentativeEmailAddress(null);
@@ -496,43 +585,47 @@ class SendNotificationServiceTest {
         caseDetails.getCaseData().setRepresentativeClaimantType(representedTypeC);
 
         sendNotificationService.sendNotifyEmails(caseDetails);
-        verify(emailService, times(0)).sendEmail(anyString(), anyString(), anyMap());
+        verify(emailService, times(LoggerTestUtils.INTEGER_ZERO)).sendEmail(anyString(), anyString(), anyMap());
     }
 
     @Test
     void sendNotifyEmails_ClaimantNotRepresented_NonSystemUser() {
-        caseDetails.getCaseData().setSendNotificationSubject(List.of("OTHER_SUBJECT"));
+        caseDetails.getCaseData().setSendNotificationSubject(List.of(OTHER_SUBJECT));
         caseDetails.getCaseData().setSendNotificationNotify(CLAIMANT_ONLY);
         when(featureToggleService.isEccEnabled()).thenReturn(true);
         caseDetails.getCaseData().setCaseSource("ET1Online");
-        caseDetails.getCaseData().setClaimantRepresentedQuestion("Yes");
+        caseDetails.getCaseData().setClaimantRepresentedQuestion(YES);
         caseDetails.getCaseData().setEt1OnlineSubmission(null);
         caseDetails.getCaseData().setHubLinksStatuses(null);
         caseDetails.getCaseData().setRepresentativeClaimantType(null);
 
         sendNotificationService.sendNotifyEmails(caseDetails);
-        verify(emailService, times(0)).sendEmail(anyString(), anyString(), anyMap());
+        verify(emailService, times(LoggerTestUtils.INTEGER_ZERO)).sendEmail(anyString(), anyString(), anyMap());
     }
 
     @Test
     void sendNotifyEmails_respondentOnly() {
         caseData.setSendNotificationNotify(RESPONDENT_ONLY);
         CaseUserAssignment caseUserAssignment = new CaseUserAssignment();
-        caseUserAssignment.setCaseId("1234");
-        caseUserAssignment.setOrganisationId("orgId");
+        caseUserAssignment.setCaseId(CASE_ID);
+        caseUserAssignment.setOrganisationId(ORGANISATION_ID);
         caseUserAssignment.setCaseRole(ClaimantSolicitorRole.CLAIMANTSOLICITOR.getCaseRoleLabel());
         when(caseAccessService.getCaseUserAssignmentsById(any())).thenReturn(List.of(caseUserAssignment));
         sendNotificationService.sendNotifyEmails(caseDetails);
-        verify(emailService, times(1))
-                .sendEmail(eq(RESPONDENT_SEND_NOTIFICATION_TEMPLATE_ID), any(), personalisationCaptor.capture());
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(eq(RESPONDENT_SEND_NOTIFICATION_TEMPLATE_ID),
+                any(), personalisationCaptor.capture());
         Map<String, String> persVal = personalisationCaptor.getValue();
-        assertEquals("exuiUrl1234", persVal.get("environmentUrl"));
+        assertThat(persVal).containsEntry(PERSONALISATION_KEY_ENVIRONMENT_URL, EXUI_URL + CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_SEND_NOTIFICATION_TITLE, TITLE)
+                .containsEntry(PERSONALISATION_KEY_CASE_NUMBER, ETHOS_CASE_REFERENCE)
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, CASE_ID);
     }
 
     @Test
     void sendNotifyEmails_respondentOnly_withSharedList() {
         caseData.setSendNotificationNotify(RESPONDENT_ONLY);
-        caseData.setCcdID("1234");
+        caseData.setCcdID(CASE_ID);
 
         CaseUserAssignment assignment1 = CaseUserAssignment.builder()
                 .userId("respondentSolicitorUserId")
@@ -558,26 +651,40 @@ class SendNotificationServiceTest {
         when(adminUserService.getUserDetails(eq(DUMMY_ADMIN_USER_TOKEN), anyString())).thenAnswer(invocation -> {
             String userId = invocation.getArgument(1);
             String email = switch (userId) {
-                case "respondentSolicitorUserId" -> "respondentRep@email.com";
-                case "sharedListUserId" -> "shared1@example.com";
-                case "sharedListUserId2" -> "shared2@example.com";
+                case "respondentSolicitorUserId" -> RESPONDENT_REPRESENTATIVE_EMAIL;
+                case "sharedListUserId" -> SHARED_REPRESENTATIVE_1_EMAIL;
+                case "sharedListUserId2" -> SHARED_REPRESENTATIVE_2_EMAIL;
                 default -> "";
             };
             when(userDetails.getEmail()).thenReturn(email);
             return userDetails;
         });
         when(emailNotificationService.getRespondentSolicitorEmails(assignments))
-                .thenReturn(Set.of("respondentRep@email.com",
-                        "shared1@example.com",
-                        "shared2@example.com"));
+                .thenReturn(Set.of(RESPONDENT_REPRESENTATIVE_EMAIL,
+                        SHARED_REPRESENTATIVE_1_EMAIL,
+                        SHARED_REPRESENTATIVE_2_EMAIL));
 
         sendNotificationService.sendNotifyEmails(caseDetails);
-
+        Map<String, String> personalisation = Map.of(PERSONALISATION_KEY_SEND_NOTIFICATION_TITLE, TITLE,
+                PERSONALISATION_KEY_CASE_NUMBER, ETHOS_CASE_REFERENCE,
+                PERSONALISATION_KEY_ENVIRONMENT_URL, EXUI_URL + CASE_ID,
+                PERSONALISATION_KEY_CASE_ID, CASE_ID,
+                PERSONALISATION_KEY_CCD_ID, CASE_ID);
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(RESPONDENT_SEND_NOTIFICATION_TEMPLATE_ID,
+                RESPONDENT_REPRESENTATIVE_EMAIL, personalisation);
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(RESPONDENT_SEND_NOTIFICATION_TEMPLATE_ID,
+                SHARED_REPRESENTATIVE_1_EMAIL, personalisation);
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(RESPONDENT_SEND_NOTIFICATION_TEMPLATE_ID,
+                SHARED_REPRESENTATIVE_2_EMAIL, personalisation);
         // Should send to all emails in the shared list
         verify(emailService, times(3))
                 .sendEmail(eq(RESPONDENT_SEND_NOTIFICATION_TEMPLATE_ID), any(), personalisationCaptor.capture());
         Map<String, String> persVal = personalisationCaptor.getValue();
-        assertEquals("exuiUrl1234", persVal.get("environmentUrl"));
+        assertThat(persVal).containsEntry(PERSONALISATION_KEY_ENVIRONMENT_URL, EXUI_URL + CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_SEND_NOTIFICATION_TITLE, TITLE)
+                .containsEntry(PERSONALISATION_KEY_CASE_NUMBER, ETHOS_CASE_REFERENCE)
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, CASE_ID);
     }
 
     @Test
@@ -585,14 +692,18 @@ class SendNotificationServiceTest {
         givenUnrepresentedRespondentWithPortalAccess();
         caseData.setSendNotificationNotify(RESPONDENT_ONLY);
         when(caseAccessService.getCaseUserAssignmentsById(any())).thenReturn(List.of(defendantAssignment()));
-
         sendNotificationService.sendNotifyEmails(caseDetails);
 
-        verify(emailService, times(1)).sendEmail(
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(
                 eq(RESPONDENT_SEND_NOTIFICATION_TEMPLATE_ID),
-                eq("respondent@email.com"),
+                eq(RESPONDENT_EMAIL),
                 personalisationCaptor.capture());
-        assertEquals(syrNotificationLink(), personalisationCaptor.getValue().get("environmentUrl"));
+        assertThat(personalisationCaptor.getValue()).containsEntry(PERSONALISATION_KEY_ENVIRONMENT_URL,
+                        syrNotificationLink())
+                .containsEntry(PERSONALISATION_KEY_SEND_NOTIFICATION_TITLE, TITLE)
+                .containsEntry(PERSONALISATION_KEY_CASE_NUMBER, ETHOS_CASE_REFERENCE)
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, CASE_ID);
         verify(emailService, never()).sendEmail(eq(CLAIMANT_SEND_NOTIFICATION_TEMPLATE_ID), any(), any());
     }
 
@@ -603,15 +714,18 @@ class SendNotificationServiceTest {
         caseData.getRespondentCollection().getFirst().getValue().setEt3ResponseLanguagePreference(WELSH_LANGUAGE);
         when(featureToggleService.isWelshEnabled()).thenReturn(true);
         when(caseAccessService.getCaseUserAssignmentsById(any())).thenReturn(List.of(defendantAssignment()));
-
         sendNotificationService.sendNotifyEmails(caseDetails);
 
-        verify(emailService, times(1)).sendEmail(
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(
                 eq(RESPONDENT_SEND_NOTIFICATION_TEMPLATE_ID),
-                eq("respondent@email.com"),
+                eq(RESPONDENT_EMAIL),
                 personalisationCaptor.capture());
-        assertEquals(syrNotificationLink() + WELSH_LANGUAGE_PARAM,
-                personalisationCaptor.getValue().get("environmentUrl"));
+        assertThat(personalisationCaptor.getValue()).containsEntry(PERSONALISATION_KEY_ENVIRONMENT_URL,
+                        syrNotificationLink() + WELSH_LANGUAGE_PARAM)
+                .containsEntry(PERSONALISATION_KEY_SEND_NOTIFICATION_TITLE, TITLE)
+                .containsEntry(PERSONALISATION_KEY_CASE_NUMBER, ETHOS_CASE_REFERENCE)
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, CASE_ID);
     }
 
     @Test
@@ -621,14 +735,18 @@ class SendNotificationServiceTest {
         caseData.getRespondentCollection().getFirst().getValue().setEt3ResponseLanguagePreference(WELSH_LANGUAGE);
         when(featureToggleService.isWelshEnabled()).thenReturn(false);
         when(caseAccessService.getCaseUserAssignmentsById(any())).thenReturn(List.of(defendantAssignment()));
-
         sendNotificationService.sendNotifyEmails(caseDetails);
 
-        verify(emailService, times(1)).sendEmail(
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(
                 eq(RESPONDENT_SEND_NOTIFICATION_TEMPLATE_ID),
-                eq("respondent@email.com"),
+                eq(RESPONDENT_EMAIL),
                 personalisationCaptor.capture());
-        assertEquals(syrNotificationLink(), personalisationCaptor.getValue().get("environmentUrl"));
+        assertThat(personalisationCaptor.getValue()).containsEntry(PERSONALISATION_KEY_ENVIRONMENT_URL,
+                        syrNotificationLink())
+                .containsEntry(PERSONALISATION_KEY_SEND_NOTIFICATION_TITLE, TITLE)
+                .containsEntry(PERSONALISATION_KEY_CASE_NUMBER, ETHOS_CASE_REFERENCE)
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, CASE_ID);
     }
 
     @Test
@@ -636,19 +754,29 @@ class SendNotificationServiceTest {
         givenUnrepresentedRespondentWithPortalAccess();
         caseData.setSendNotificationNotify(BOTH_PARTIES);
         when(caseAccessService.getCaseUserAssignmentsById(any())).thenReturn(List.of(defendantAssignment()));
-
         sendNotificationService.sendNotifyEmails(caseDetails);
 
-        verify(emailService, times(1)).sendEmail(
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(
                 eq(CLAIMANT_SEND_NOTIFICATION_TEMPLATE_ID),
-                eq("claimant@email.com"),
+                eq(CLAIMANT_EMAIL),
                 personalisationCaptor.capture());
-        verify(emailService, times(1)).sendEmail(
+        assertThat(personalisationCaptor.getValue()).containsEntry(PERSONALISATION_KEY_ENVIRONMENT_URL,
+                        CITIZEN_URL + CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_SEND_NOTIFICATION_TITLE, TITLE)
+                .containsEntry(PERSONALISATION_KEY_CASE_NUMBER, ETHOS_CASE_REFERENCE)
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, CASE_ID);
+
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(
                 eq(RESPONDENT_SEND_NOTIFICATION_TEMPLATE_ID),
-                eq("respondent@email.com"),
+                eq(RESPONDENT_EMAIL),
                 personalisationCaptor.capture());
-        assertEquals("citizenUrl1234", personalisationCaptor.getAllValues().get(0).get("environmentUrl"));
-        assertEquals(syrNotificationLink(), personalisationCaptor.getAllValues().get(1).get("environmentUrl"));
+        assertThat(personalisationCaptor.getAllValues().get(LoggerTestUtils.INTEGER_ONE))
+                .containsEntry(PERSONALISATION_KEY_ENVIRONMENT_URL, syrNotificationLink())
+                .containsEntry(PERSONALISATION_KEY_SEND_NOTIFICATION_TITLE, TITLE)
+                .containsEntry(PERSONALISATION_KEY_CASE_NUMBER, ETHOS_CASE_REFERENCE)
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, CASE_ID);
     }
 
     @Test
@@ -657,24 +785,35 @@ class SendNotificationServiceTest {
         caseData.setSendNotificationNotify(BOTH_PARTIES);
         caseData.getRespondentCollection().getFirst().getValue().setRespondentEmail(null);
         caseData.getRespondentCollection().getFirst().getValue()
-                .setResponseRespondentEmail("portal@email.com");
+                .setResponseRespondentEmail(PORTAL_EMAIL);
         CaseUserAssignment claimantAssignment = new CaseUserAssignment();
-        claimantAssignment.setCaseId("1234");
+        claimantAssignment.setCaseId(CASE_ID);
         claimantAssignment.setUserId("claimant-user-id");
         claimantAssignment.setCaseRole(ClaimantSolicitorRole.CLAIMANTSOLICITOR.getCaseRoleLabel());
         when(caseAccessService.getCaseUserAssignmentsById(any())).thenReturn(List.of(claimantAssignment));
-
         sendNotificationService.sendNotifyEmails(caseDetails);
 
-        verify(emailService, times(1)).sendEmail(
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(
                 eq(CLAIMANT_SEND_NOTIFICATION_TEMPLATE_ID),
-                eq("claimant@email.com"),
-                any());
-        verify(emailService, times(1)).sendEmail(
-                eq(RESPONDENT_SEND_NOTIFICATION_TEMPLATE_ID),
-                eq("portal@email.com"),
+                eq(CLAIMANT_EMAIL),
                 personalisationCaptor.capture());
-        assertEquals(syrNotificationLink(), personalisationCaptor.getValue().get("environmentUrl"));
+        assertThat(personalisationCaptor.getValue()).containsEntry(PERSONALISATION_KEY_ENVIRONMENT_URL,
+                        CITIZEN_URL + CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_SEND_NOTIFICATION_TITLE, TITLE)
+                .containsEntry(PERSONALISATION_KEY_CASE_NUMBER, ETHOS_CASE_REFERENCE)
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, CASE_ID);
+
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(
+                eq(RESPONDENT_SEND_NOTIFICATION_TEMPLATE_ID),
+                eq(PORTAL_EMAIL),
+                personalisationCaptor.capture());
+        assertThat(personalisationCaptor.getAllValues().get(LoggerTestUtils.INTEGER_ONE))
+                .containsEntry(PERSONALISATION_KEY_ENVIRONMENT_URL, syrNotificationLink())
+                .containsEntry(PERSONALISATION_KEY_SEND_NOTIFICATION_TITLE, TITLE)
+                .containsEntry(PERSONALISATION_KEY_CASE_NUMBER, ETHOS_CASE_REFERENCE)
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, CASE_ID);
     }
 
     @Test
@@ -683,12 +822,10 @@ class SendNotificationServiceTest {
         caseData.getRespondentCollection().getFirst().getValue().setIdamId(null);
         caseData.setSendNotificationNotify(RESPONDENT_ONLY);
         CaseUserAssignment claimantAssignment = new CaseUserAssignment();
-        claimantAssignment.setCaseId("1234");
+        claimantAssignment.setCaseId(CASE_ID);
         claimantAssignment.setCaseRole(ClaimantSolicitorRole.CLAIMANTSOLICITOR.getCaseRoleLabel());
         when(caseAccessService.getCaseUserAssignmentsById(any())).thenReturn(List.of(claimantAssignment));
-
         sendNotificationService.sendNotifyEmails(caseDetails);
-
         verify(emailService, never()).sendEmail(anyString(), anyString(), anyMap());
     }
 
@@ -698,43 +835,54 @@ class SendNotificationServiceTest {
         caseData.getRespondentCollection().getFirst().getValue().setIdamId(null);
         caseData.setSendNotificationNotify(BOTH_PARTIES);
         CaseUserAssignment claimantAssignment = new CaseUserAssignment();
-        claimantAssignment.setCaseId("1234");
+        claimantAssignment.setCaseId(CASE_ID);
         claimantAssignment.setCaseRole(ClaimantSolicitorRole.CLAIMANTSOLICITOR.getCaseRoleLabel());
         when(caseAccessService.getCaseUserAssignmentsById(any())).thenReturn(List.of(claimantAssignment));
 
         sendNotificationService.sendNotifyEmails(caseDetails);
 
-        verify(emailService, times(1)).sendEmail(
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(
                 eq(CLAIMANT_SEND_NOTIFICATION_TEMPLATE_ID),
-                eq("claimant@email.com"),
+                eq(CLAIMANT_EMAIL),
                 personalisationCaptor.capture());
-        assertEquals("citizenUrl1234", personalisationCaptor.getValue().get("environmentUrl"));
-        verify(emailService, never()).sendEmail(
-                eq(RESPONDENT_SEND_NOTIFICATION_TEMPLATE_ID), any(), any());
+        assertThat(personalisationCaptor.getValue()).containsEntry(PERSONALISATION_KEY_ENVIRONMENT_URL,
+                        CITIZEN_URL + CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_SEND_NOTIFICATION_TITLE, TITLE)
+                .containsEntry(PERSONALISATION_KEY_CASE_NUMBER, ETHOS_CASE_REFERENCE)
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, CASE_ID);
+
+        verify(emailService, never()).sendEmail(eq(RESPONDENT_SEND_NOTIFICATION_TEMPLATE_ID), any(), any());
     }
 
     @Test
     void sendNotifyEmails_respondentOnly_representedRespondentIsNotEmailed() {
         caseData.setSendNotificationNotify(RESPONDENT_ONLY);
-        caseData.getRespondentCollection().getFirst().getValue().setIdamId("defendant-user-id");
+        caseData.getRespondentCollection().getFirst().getValue().setIdamId(DEFENDANT_USER_ID);
         caseData.getRespondentCollection().getFirst().getValue()
-                .setResponseRespondentEmail("portal@email.com");
+                .setResponseRespondentEmail(PORTAL_EMAIL);
         when(caseAccessService.getCaseUserAssignmentsById(any())).thenReturn(List.of(defendantAssignment()));
-
         sendNotificationService.sendNotifyEmails(caseDetails);
 
-        verify(emailService, times(1)).sendEmail(
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(
                 eq(RESPONDENT_SEND_NOTIFICATION_TEMPLATE_ID),
-                eq("respondentRep@email.com"),
+                eq(RESPONDENT_REPRESENTATIVE_EMAIL),
                 personalisationCaptor.capture());
-        assertEquals("exuiUrl1234", personalisationCaptor.getValue().get("environmentUrl"));
+        assertThat(personalisationCaptor.getValue()).containsEntry(PERSONALISATION_KEY_ENVIRONMENT_URL,
+                        EXUI_URL + CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_SEND_NOTIFICATION_TITLE, TITLE)
+                .containsEntry(PERSONALISATION_KEY_CASE_NUMBER, ETHOS_CASE_REFERENCE)
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, CASE_ID);
+
         verify(emailService, never()).sendEmail(
                 eq(RESPONDENT_SEND_NOTIFICATION_TEMPLATE_ID),
-                eq("respondent@email.com"),
+                eq(RESPONDENT_EMAIL),
                 any());
+
         verify(emailService, never()).sendEmail(
                 eq(RESPONDENT_SEND_NOTIFICATION_TEMPLATE_ID),
-                eq("portal@email.com"),
+                eq(PORTAL_EMAIL),
                 any());
     }
 
@@ -743,14 +891,19 @@ class SendNotificationServiceTest {
         givenUnrepresentedRespondentWithPortalAccess();
         caseData.setSendNotificationNotify(CLAIMANT_ONLY);
         when(caseAccessService.getCaseUserAssignmentsById(any())).thenReturn(List.of(defendantAssignment()));
-
         sendNotificationService.sendNotifyEmails(caseDetails);
 
-        verify(emailService, times(1)).sendEmail(
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(
                 eq(CLAIMANT_SEND_NOTIFICATION_TEMPLATE_ID),
-                eq("claimant@email.com"),
+                eq(CLAIMANT_EMAIL),
                 personalisationCaptor.capture());
-        assertEquals("citizenUrl1234", personalisationCaptor.getValue().get("environmentUrl"));
+        assertThat(personalisationCaptor.getValue()).containsEntry(PERSONALISATION_KEY_ENVIRONMENT_URL,
+                        CITIZEN_URL + CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_SEND_NOTIFICATION_TITLE, TITLE)
+                .containsEntry(PERSONALISATION_KEY_CASE_NUMBER, ETHOS_CASE_REFERENCE)
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, CASE_ID);
+
         verify(emailService, never()).sendEmail(
                 eq(RESPONDENT_SEND_NOTIFICATION_TEMPLATE_ID), any(), any());
     }
@@ -761,9 +914,7 @@ class SendNotificationServiceTest {
         caseData.setSendNotificationNotify(RESPONDENT_ONLY);
         caseData.getRespondentCollection().getFirst().getValue().setRespondentEmail(null);
         when(caseAccessService.getCaseUserAssignmentsById(any())).thenReturn(List.of(defendantAssignment()));
-
         sendNotificationService.sendNotifyEmails(caseDetails);
-
         verify(emailService, never()).sendEmail(anyString(), anyString(), anyMap());
     }
 
@@ -772,19 +923,22 @@ class SendNotificationServiceTest {
         caseData.setSendNotificationNotify(CLAIMANT_ONLY);
         caseData.setSendNotificationSubject(List.of("Hearing"));
         CaseUserAssignment caseUserAssignment = new CaseUserAssignment();
-        caseUserAssignment.setCaseId("1234");
-        caseUserAssignment.setOrganisationId("orgId");
+        caseUserAssignment.setCaseId(CASE_ID);
+        caseUserAssignment.setOrganisationId(ORGANISATION_ID);
         caseUserAssignment.setCaseRole(ClaimantSolicitorRole.CLAIMANTSOLICITOR.getCaseRoleLabel());
         when(caseAccessService.getCaseUserAssignmentsById(any())).thenReturn(List.of(caseUserAssignment));
         sendNotificationService.sendNotifyEmails(caseDetails);
-        verify(emailService, times(1))
+
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE))
                 .sendEmail(eq(CLAIMANT_SEND_NOTIFICATION_TEMPLATE_ID),
                         any(), personalisationCaptor.capture());
-        Map<String, String> persVal = personalisationCaptor.getValue();
-        assertEquals("1234", persVal.get("caseNumber"));
-        assertEquals("title", persVal.get("sendNotificationTitle"));
-        assertEquals("citizenUrl1234", persVal.get("environmentUrl"));
-        assertEquals("1234", persVal.get("caseId"));
+        assertThat(personalisationCaptor.getValue()).containsEntry(PERSONALISATION_KEY_ENVIRONMENT_URL,
+                        CITIZEN_URL + CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_SEND_NOTIFICATION_TITLE, TITLE)
+                .containsEntry(PERSONALISATION_KEY_CASE_NUMBER, ETHOS_CASE_REFERENCE)
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, CASE_ID);
+
     }
 
     @Test
@@ -792,110 +946,156 @@ class SendNotificationServiceTest {
         caseData.setSendNotificationNotify(BOTH_PARTIES);
         caseData.setSendNotificationSubject(List.of("Hearing"));
         CaseUserAssignment caseUserAssignment = new CaseUserAssignment();
-        caseUserAssignment.setCaseId("1234");
-        caseUserAssignment.setOrganisationId("orgId");
+        caseUserAssignment.setCaseId(CASE_ID);
+        caseUserAssignment.setOrganisationId(ORGANISATION_ID);
         caseUserAssignment.setCaseRole(ClaimantSolicitorRole.CLAIMANTSOLICITOR.getCaseRoleLabel());
         when(caseAccessService.getCaseUserAssignmentsById(any())).thenReturn(List.of(caseUserAssignment));
         sendNotificationService.sendNotifyEmails(caseDetails);
-        verify(emailService, times(1))
+
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE))
                 .sendEmail(eq(RESPONDENT_SEND_NOTIFICATION_TEMPLATE_ID),
                         any(), personalisationCaptor.capture());
-        verify(emailService, times(1))
+        assertThat(personalisationCaptor.getAllValues().getFirst()).containsEntry(PERSONALISATION_KEY_ENVIRONMENT_URL,
+                        EXUI_URL + CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_SEND_NOTIFICATION_TITLE, TITLE)
+                .containsEntry(PERSONALISATION_KEY_CASE_NUMBER, ETHOS_CASE_REFERENCE)
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, CASE_ID);
+
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE))
                 .sendEmail(eq(CLAIMANT_SEND_NOTIFICATION_TEMPLATE_ID),
                         any(), personalisationCaptor.capture());
-        Map<String, String> persVal = personalisationCaptor.getValue();
-        assertEquals("1234", persVal.get("caseNumber"));
-        assertEquals("title", persVal.get("sendNotificationTitle"));
-        assertEquals("citizenUrl1234", persVal.get("environmentUrl"));
-        assertEquals("1234", persVal.get("caseId"));
+        assertThat(personalisationCaptor.getAllValues().get(LoggerTestUtils.INTEGER_ONE))
+                .containsEntry(PERSONALISATION_KEY_ENVIRONMENT_URL, CITIZEN_URL + CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_SEND_NOTIFICATION_TITLE, TITLE)
+                .containsEntry(PERSONALISATION_KEY_CASE_NUMBER, ETHOS_CASE_REFERENCE)
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, CASE_ID);
     }
 
     @Test
     void sendNotifyEmailsToAdminAndClaimant() {
         sendNotificationService.notify(caseDetails);
-        verify(emailService, times(1))
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE))
                 .sendEmail(eq(BUNDLES_SUBMITTED_NOTIFICATION_FOR_CLAIMANT_TEMPLATE_ID),
                         any(), personalisationCaptor.capture());
-        verify(emailService, times(1))
-                .sendEmail(eq(BUNDLES_SUBMITTED_NOTIFICATION_FOR_TRIBUNAL_TEMPLATE_ID),
-                        any(), personalisationCaptor.capture());
-        Map<String, String> persVal = personalisationCaptor.getValue();
-        assertEquals("1234", persVal.get("caseNumber"));
-        assertEquals("claimant", persVal.get("claimant"));
-        assertEquals("claimant", persVal.get("respondentNames"));
-        assertEquals("2020-01-02", persVal.get("hearingDate"));
-
+        assertThat(personalisationCaptor.getValue())
+                .containsEntry(PERSONALISATION_KEY_CASE_NUMBER, ETHOS_CASE_REFERENCE)
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, CASE_ID)
+                .containsEntry(CLAIMANT, CLAIMANT)
+                .containsEntry(PERSONALISATION_KEY_RESPONDENT_NAMES, RESPONDENT)
+                .containsEntry(PERSONALISATION_KEY_HEARING_DATE, HEARING_DATE)
+                .containsEntry(PERSONALISATION_KEY_EXUI_HEARING_DOCUMENT_LINK, EXUI_URL + CASE_ID + HEARING_DOCUMENTS);
     }
 
     @Test
     void sendNotifyEmailsToRespondentAndTribunalWhenClaimantSubmitsBundles() {
+        caseDetails.getCaseData().setTribunalCorrespondenceEmail(TRIBUNAL_EMAIL);
         when(caseAccessService.getCaseUserAssignmentsById(any())).thenReturn(List.of());
         sendNotificationService.notifyClaimantBundlesSubmitted(caseDetails);
-        verify(emailService, times(1))
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE))
                 .sendEmail(eq(BUNDLES_CLAIMANT_SUBMITTED_NOTIFICATION_FOR_RESPONDENT_TEMPLATE_ID),
-                        eq("respondentRep@email.com"), personalisationCaptor.capture());
-        verify(emailService, times(1))
+                        eq(RESPONDENT_REPRESENTATIVE_EMAIL), personalisationCaptor.capture());
+        assertThat(personalisationCaptor.getAllValues().getFirst())
+                .containsEntry(PERSONALISATION_KEY_CASE_NUMBER, ETHOS_CASE_REFERENCE)
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, CASE_ID)
+                .containsEntry(CLAIMANT, CLAIMANT)
+                .containsEntry(PERSONALISATION_KEY_RESPONDENT_NAMES, RESPONDENT)
+                .containsEntry(PERSONALISATION_KEY_HEARING_DATE, HEARING_DATE)
+                .containsEntry(PERSONALISATION_KEY_EXUI_HEARING_DOCUMENT_LINK, EXUI_URL + CASE_ID);
+
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE))
                 .sendEmail(eq(BUNDLES_CLAIMANT_SUBMITTED_NOTIFICATION_FOR_TRIBUNAL_TEMPLATE_ID),
-                        any(), personalisationCaptor.capture());
-        Map<String, String> respondentPersVal = personalisationCaptor.getAllValues().getFirst();
-        assertEquals("1234", respondentPersVal.get("caseNumber"));
-        assertEquals("claimant", respondentPersVal.get("claimant"));
-        assertEquals("exuiUrl1234", respondentPersVal.get("exuiHearingDocumentsLink"));
-        assertNull(respondentPersVal.get("linkToCitizenHub"));
-        Map<String, String> tribunalPersVal = personalisationCaptor.getAllValues().get(1);
-        assertEquals("exuiUrl1234#Hearing%20Documents", tribunalPersVal.get("exuiHearingDocumentsLink"));
-        assertNull(tribunalPersVal.get("linkToCitizenHub"));
+                        eq(TRIBUNAL_EMAIL), personalisationCaptor.capture());
+        assertThat(personalisationCaptor.getAllValues().get(LoggerTestUtils.INTEGER_ONE))
+                .containsEntry(PERSONALISATION_KEY_CASE_NUMBER, ETHOS_CASE_REFERENCE)
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, CASE_ID)
+                .containsEntry(CLAIMANT, CLAIMANT)
+                .containsEntry(PERSONALISATION_KEY_RESPONDENT_NAMES, RESPONDENT)
+                .containsEntry(PERSONALISATION_KEY_HEARING_DATE, HEARING_DATE)
+                .containsEntry(PERSONALISATION_KEY_EXUI_HEARING_DOCUMENT_LINK, EXUI_URL + CASE_ID + HEARING_DOCUMENTS);
     }
 
     @Test
     void sendNotifyEmailsToUnrepresentedRespondentWhenClaimantSubmitsBundles() {
-        caseDetails = CaseDataBuilder.builder().withEthosCaseReference("1234")
-                .withClaimantType("claimant@email.com")
-                .withRespondent("Name", YES, "2020-01-02", "respondent@email.com", false)
-                .buildAsCaseDetails(SCOTLAND_CASE_TYPE_ID);
-        caseDetails.setCaseId("1234");
-        caseData = caseDetails.getCaseData();
-        caseData.setClaimant("claimant");
-        caseData.setRespondent("respondent");
-        caseData.setTargetHearingDate("2020-01-02");
-        caseData.getRespondentCollection().getFirst().getValue().setIdamId("defendant-user-id");
 
+        caseDetails = CaseDataBuilder.builder().withEthosCaseReference(ETHOS_CASE_REFERENCE)
+                .withClaimantType(CLAIMANT_EMAIL)
+                .withRespondent("Name", YES, HEARING_DATE, RESPONDENT_EMAIL, false)
+                .buildAsCaseDetails(SCOTLAND_CASE_TYPE_ID);
+        caseDetails.setCaseId(CASE_ID);
+        caseData = caseDetails.getCaseData();
+        caseData.setClaimant(CLAIMANT);
+        caseData.setTribunalCorrespondenceEmail(TRIBUNAL_EMAIL);
+        caseData.setRespondent(RESPONDENT);
+        caseData.setTargetHearingDate(HEARING_DATE);
+        caseData.getRespondentCollection().getFirst().getValue().setIdamId(DEFENDANT_USER_ID);
+        caseData.getRespondentCollection().getFirst().setId(DEFENDANT_USER_ID);
         CaseUserAssignment defendantAssignment = CaseUserAssignment.builder()
-                .userId("defendant-user-id")
+                .userId(DEFENDANT_USER_ID)
                 .caseRole(CASE_USER_ROLE_DEFENDANT)
                 .build();
         when(caseAccessService.getCaseUserAssignmentsById(any())).thenReturn(List.of(defendantAssignment));
-
         sendNotificationService.notifyClaimantBundlesSubmitted(caseDetails);
-        verify(emailService, times(1))
+
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE))
                 .sendEmail(eq(BUNDLES_CLAIMANT_SUBMITTED_NOTIFICATION_FOR_RESPONDENT_TEMPLATE_ID),
-                        eq("respondent@email.com"), personalisationCaptor.capture());
-        assertEquals("syrUrl1234/" + caseDetails.getCaseData().getRespondentCollection().getFirst().getId(),
-                personalisationCaptor.getValue().get("exuiHearingDocumentsLink"));
-        assertNull(personalisationCaptor.getValue().get("linkToCitizenHub"));
+                        eq(RESPONDENT_EMAIL), personalisationCaptor.capture());
+        assertThat(personalisationCaptor.getAllValues().getFirst())
+                .containsEntry(PERSONALISATION_KEY_EXUI_HEARING_DOCUMENT_LINK, "syrUrl" + CASE_ID + "/"
+                        + caseDetails.getCaseData().getRespondentCollection().getFirst().getId())
+                .containsEntry(PERSONALISATION_KEY_HEARING_DATE, HEARING_DATE)
+                .containsEntry(PERSONALISATION_KEY_CASE_NUMBER, ETHOS_CASE_REFERENCE)
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, CASE_ID)
+                .containsEntry(CLAIMANT, CLAIMANT)
+                .containsEntry(PERSONALISATION_KEY_RESPONDENT_NAMES, RESPONDENT);
+
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE))
+                .sendEmail(eq(BUNDLES_CLAIMANT_SUBMITTED_NOTIFICATION_FOR_TRIBUNAL_TEMPLATE_ID),
+                        eq(TRIBUNAL_EMAIL), personalisationCaptor.capture());
+        assertThat(personalisationCaptor.getAllValues().get(LoggerTestUtils.INTEGER_ONE))
+                .containsEntry(PERSONALISATION_KEY_EXUI_HEARING_DOCUMENT_LINK, EXUI_URL + CASE_ID + HEARING_DOCUMENTS)
+                .containsEntry(PERSONALISATION_KEY_HEARING_DATE, HEARING_DATE)
+                .containsEntry(PERSONALISATION_KEY_CASE_NUMBER, ETHOS_CASE_REFERENCE)
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, CASE_ID)
+                .containsEntry(CLAIMANT, CLAIMANT)
+                .containsEntry(PERSONALISATION_KEY_RESPONDENT_NAMES, RESPONDENT);
     }
 
     @Test
     void doesNotSendEmailToUnrepresentedRespondentWithoutPortalAccessWhenClaimantSubmitsBundles() {
-        caseDetails = CaseDataBuilder.builder().withEthosCaseReference("1234")
-                .withClaimantType("claimant@email.com")
-                .withRespondent("Name", YES, "2020-01-02", "respondent@email.com", false)
+        caseDetails = CaseDataBuilder.builder().withEthosCaseReference(ETHOS_CASE_REFERENCE)
+                .withClaimantType(CLAIMANT_EMAIL)
+                .withRespondent("Name", YES, HEARING_DATE, RESPONDENT_EMAIL, false)
                 .buildAsCaseDetails(SCOTLAND_CASE_TYPE_ID);
-        caseDetails.setCaseId("1234");
+        caseDetails.setCaseId(CASE_ID);
         caseData = caseDetails.getCaseData();
-        caseData.setClaimant("claimant");
-        caseData.setRespondent("respondent");
-        caseData.setTargetHearingDate("2020-01-02");
+        caseData.setClaimant(CLAIMANT);
+        caseData.setRespondent(RESPONDENT);
+        caseData.setTargetHearingDate(HEARING_DATE);
+        caseData.setTribunalCorrespondenceEmail(TRIBUNAL_EMAIL);
         when(caseAccessService.getCaseUserAssignmentsById(any())).thenReturn(List.of());
-
         sendNotificationService.notifyClaimantBundlesSubmitted(caseDetails);
 
-        verify(emailService, never())
-                .sendEmail(eq(BUNDLES_CLAIMANT_SUBMITTED_NOTIFICATION_FOR_RESPONDENT_TEMPLATE_ID),
-                        eq("respondent@email.com"), any());
-        verify(emailService, times(1))
+        verify(emailService, never()).sendEmail(eq(BUNDLES_CLAIMANT_SUBMITTED_NOTIFICATION_FOR_RESPONDENT_TEMPLATE_ID),
+                eq(RESPONDENT_EMAIL), any());
+
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE))
                 .sendEmail(eq(BUNDLES_CLAIMANT_SUBMITTED_NOTIFICATION_FOR_TRIBUNAL_TEMPLATE_ID),
-                        any(), any());
+                        eq(TRIBUNAL_EMAIL), personalisationCaptor.capture());
+        assertThat(personalisationCaptor.getAllValues().getFirst())
+                .containsEntry(PERSONALISATION_KEY_EXUI_HEARING_DOCUMENT_LINK, EXUI_URL + CASE_ID + HEARING_DOCUMENTS)
+                .containsEntry(PERSONALISATION_KEY_HEARING_DATE, HEARING_DATE)
+                .containsEntry(PERSONALISATION_KEY_CASE_NUMBER, ETHOS_CASE_REFERENCE)
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, CASE_ID)
+                .containsEntry(CLAIMANT, CLAIMANT)
+                .containsEntry(PERSONALISATION_KEY_RESPONDENT_NAMES, RESPONDENT);
     }
 
     @Test
@@ -905,15 +1105,15 @@ class SendNotificationServiceTest {
         expectedDocumentInfo.setMarkUp("<a href=\"http://dm-store/documents/123-456-789/binary\">Document</a>");
         expectedDocumentInfo.setUrl("http://dm-store/documents/123-456-789/binary");
 
-        when(tornadoService.generateEventDocument(caseData, "userToken",
+        when(tornadoService.generateEventDocument(caseData, USER_TOKEN,
                 SCOTLAND_CASE_TYPE_ID, NOTIFICATION_SUMMARY_PDF))
                 .thenReturn(expectedDocumentInfo);
 
         DocumentInfo result = sendNotificationService.createNotificationSummary(
-                caseData, "userToken", SCOTLAND_CASE_TYPE_ID);
+                caseData, USER_TOKEN, SCOTLAND_CASE_TYPE_ID);
 
         verify(tornadoService, times(1)).generateEventDocument(
-                caseData, "userToken", SCOTLAND_CASE_TYPE_ID,
+                caseData, USER_TOKEN, SCOTLAND_CASE_TYPE_ID,
                 NOTIFICATION_SUMMARY_PDF);
         assertSame(expectedDocumentInfo, result);
         assertEquals("<a href=\"http://dm-store/documents/123-456-789/binary\">Notification 1 Summary</a>",
@@ -930,7 +1130,7 @@ class SendNotificationServiceTest {
                 .thenReturn(documentInfo);
 
         DocumentInfo result = sendNotificationService.createNotificationSummary(
-                caseData, "userToken", SCOTLAND_CASE_TYPE_ID);
+                caseData, USER_TOKEN, SCOTLAND_CASE_TYPE_ID);
 
         assertEquals("<a href=\"http://dm-store/documents/123-456-789/binary\">Notification 1 Summary</a>",
                 result.getMarkUp());
@@ -942,11 +1142,11 @@ class SendNotificationServiceTest {
                 .thenThrow(new RuntimeException("Tornado down"));
 
         DocumentManagementException exception = assertThrows(DocumentManagementException.class,
-                () -> sendNotificationService.createNotificationSummary(caseData, "userToken", SCOTLAND_CASE_TYPE_ID));
+                () -> sendNotificationService.createNotificationSummary(caseData, USER_TOKEN, SCOTLAND_CASE_TYPE_ID));
 
-        assertTrue(exception.getMessage().contains("Failed to generate document for case id: 1234"));
-        verify(tornadoService, times(1)).generateEventDocument(
-                caseData, "userToken", SCOTLAND_CASE_TYPE_ID, NOTIFICATION_SUMMARY_PDF);
+        assertTrue(exception.getMessage().contains("Failed to generate document for case id: " + ETHOS_CASE_REFERENCE));
+        verify(tornadoService, times(LoggerTestUtils.INTEGER_ONE)).generateEventDocument(
+                caseData, USER_TOKEN, SCOTLAND_CASE_TYPE_ID, NOTIFICATION_SUMMARY_PDF);
     }
 
     @Test
@@ -1115,29 +1315,29 @@ class SendNotificationServiceTest {
     }
 
     private void givenUnrepresentedRespondentWithPortalAccess() {
-        caseDetails = CaseDataBuilder.builder().withEthosCaseReference("1234")
-                .withClaimantType("claimant@email.com")
-                .withRespondent("Name", YES, "2020-01-02", "respondent@email.com", false)
+        caseDetails = CaseDataBuilder.builder().withEthosCaseReference(ETHOS_CASE_REFERENCE)
+                .withClaimantType(CLAIMANT_EMAIL)
+                .withRespondent("Name", YES, HEARING_DATE, RESPONDENT_EMAIL, false)
                 .buildAsCaseDetails(SCOTLAND_CASE_TYPE_ID);
-        caseDetails.setCaseId("1234");
+        caseDetails.setCaseId(CASE_ID);
         caseData = caseDetails.getCaseData();
-        caseData.setClaimant("claimant");
-        caseData.setSendNotificationTitle("title");
+        caseData.setClaimant(CLAIMANT);
+        caseData.setSendNotificationTitle(TITLE);
         caseData.setSendNotificationSubject(List.of("Hearing"));
-        caseData.setEt1OnlineSubmission("Yes");
+        caseData.setEt1OnlineSubmission(YES);
         caseData.setHubLinksStatuses(new HubLinksStatuses());
         caseData.getRespondentCollection().getFirst().setId("respondent-1");
-        caseData.getRespondentCollection().getFirst().getValue().setIdamId("defendant-user-id");
+        caseData.getRespondentCollection().getFirst().getValue().setIdamId(DEFENDANT_USER_ID);
     }
 
     private CaseUserAssignment defendantAssignment() {
         return CaseUserAssignment.builder()
-                .userId("defendant-user-id")
+                .userId(DEFENDANT_USER_ID)
                 .caseRole(CASE_USER_ROLE_DEFENDANT)
                 .build();
     }
 
     private String syrNotificationLink() {
-        return "syrUrl/case-details/1234/respondent-1";
+        return "syrUrl/case-details/" + CASE_ID + "/respondent-1";
     }
 }

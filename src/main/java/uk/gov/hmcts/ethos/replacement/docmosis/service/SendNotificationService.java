@@ -26,6 +26,7 @@ import uk.gov.hmcts.et.common.model.ccd.types.SendNotificationType;
 import uk.gov.hmcts.et.common.model.ccd.types.SendNotificationTypeItem;
 import uk.gov.hmcts.ethos.replacement.docmosis.helpers.NotificationHelper;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.hearings.HearingSelectionService;
+import uk.gov.hmcts.ethos.replacement.docmosis.utils.NotificationUtils;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -425,9 +426,10 @@ public class SendNotificationService {
     }
 
     private Map<String, String> buildPersonalisation(CaseDetails caseDetails, String envUrl) {
-        return Map.of(CASE_NUMBER, caseDetails.getCaseData().getEthosCaseReference(), "sendNotificationTitle",
+        return NotificationUtils.addCaseIdToPersonalisation(Map.of(CASE_NUMBER,
+                caseDetails.getCaseData().getEthosCaseReference(), "sendNotificationTitle",
                 caseDetails.getCaseData().getSendNotificationTitle(), "environmentUrl", envUrl,
-                PERSONALISATION_KEY_CASE_ID, caseDetails.getCaseId());
+                PERSONALISATION_KEY_CASE_ID, caseDetails.getCaseId()), caseDetails.getCaseId());
     }
 
     public void notify(CaseDetails caseDetails) {
@@ -456,7 +458,7 @@ public class SendNotificationService {
     public void notifyClaimantBundlesSubmitted(CaseDetails caseDetails) {
         CaseData caseData = caseDetails.getCaseData();
         String caseId = caseDetails.getCaseId();
-        Map<String, String> emailData = getBundlesSubmissionEmailData(caseData);
+        Map<String, String> emailData = getBundlesSubmissionEmailData(caseData, caseDetails.getCaseId());
 
         List<CaseUserAssignment> assignments = caseAccessService.getCaseUserAssignmentsById(caseId);
         sendRespondentBundlesSubmittedEmails(caseData, emailData, assignments, caseId);
@@ -516,13 +518,13 @@ public class SendNotificationService {
     }
 
     @NotNull
-    private Map<String, String> getBundlesSubmissionEmailData(CaseData caseData) {
+    private Map<String, String> getBundlesSubmissionEmailData(CaseData caseData, String caseId) {
         Map<String, String> emailData = new ConcurrentHashMap<>();
         emailData.put(CLAIMANT, caseData.getClaimant());
         emailData.put(CASE_NUMBER, caseData.getEthosCaseReference());
         emailData.put(RESPONDENT_NAMES, caseData.getRespondent());
         emailData.put(HEARING_DATE, caseData.getTargetHearingDate());
-        return emailData;
+        return NotificationUtils.addCaseIdToPersonalisation(emailData, caseId);
     }
 
     @NotNull
@@ -533,7 +535,7 @@ public class SendNotificationService {
         emailData.put(RESPONDENT_NAMES, caseData.getRespondent());
         emailData.put(HEARING_DATE, caseData.getTargetHearingDate());
         emailData.put(LINK_TO_CITIZEN_HUB, emailService.getCitizenCaseLink(caseId));
-        return emailData;
+        return NotificationUtils.addCaseIdToPersonalisation(emailData, caseId);
     }
 
     public DocumentInfo createNotificationSummary(CaseData caseData, String userToken, String caseTypeId) {

@@ -34,7 +34,7 @@ public class MultipleEt1VettingController {
     public static final String PROCESSING_COMPLETE_TEXT = "<hr><h2>Do this next</h2>"
             + "<p>Individual claimant cases are being updated to Vetted in the background as part of a batch update. "
             + "If any case fails to update, the case reference and reason will be added to Multiple Note "
-            + "so you can re-run ET1 Vetting (Multiple) or vet it manually.</p>"
+            + "so you can re-run ET1 Vetting (Multiple) or vet the individual cases manually.</p>"
             + "<p>Once all claimant cases have updated to Vetted, <strong>Accept/Reject Multiple</strong> "
             + "will become available from Next step, or you can "
             + "<a href=\"/cases/case-details/%s/trigger/createReferral/createReferral1\">"

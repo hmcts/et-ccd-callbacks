@@ -155,7 +155,9 @@ class MultipleEt1VettingControllerTest extends BaseControllerTest {
                 .andExpect(jsonPath("$.confirmation_body",
                         containsString("/cases/case-details/" + CASE_ID + "/trigger/createReferral")))
                 .andExpect(jsonPath("$.confirmation_body",
-                        containsString("Multiple Note")));
+                        containsString("Multiple Note")))
+                .andExpect(jsonPath("$.confirmation_body",
+                        containsString("or vet the individual cases manually.")));
 
         verify(multipleEt1VettingService).queueSingleCaseVetting(any(), eq(AUTH_TOKEN));
     }

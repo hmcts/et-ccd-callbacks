@@ -64,7 +64,7 @@ public class ExcelActionsController {
     private static final String PRE_ACCEPT_SUBMITTED_BODY = "<hr><h2>What happens next</h2>"
             + "<p>Individual claimant cases are being updated in the background as part of a batch update. "
             + "If any case fails to update, the case reference and reason will be added to Multiple Note "
-            + "so you can accept or reject it manually.</p>";
+            + "so you can accept or reject the individual cases manually.</p>";
 
     private final MultipleCreationService multipleCreationService;
     private final MultiplePreAcceptService multiplePreAcceptService;

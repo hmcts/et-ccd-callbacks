@@ -82,6 +82,7 @@ ccd:
       maximum-candidate-percentage-by-state:
         Delete: 100
         AWAITING_SUBMISSION_TO_HMCTS: 50
+        Closed: 50
       system-user:
         username: ${ET_COS_SYSTEM_USER}
         password: ${ET_COS_SYSTEM_USER_PASSWORD}

@@ -219,7 +219,7 @@ export ET_COS_SYSTEM_USER_PASSWORD=password
 
 ### Creating local dry-run candidates
 
-Retention only considers **E&W and Scotland** drafts in **`AWAITING_SUBMISSION_TO_HMCTS`** whose local **`created_date`** is more than 365 days old. CFTLib cannot backdate at create time, so use **two steps**: create a real draft, then age it in **`et_cos`**.
+Retention considers **E&W and Scotland** cases in **`Delete`**, expired drafts in **`AWAITING_SUBMISSION_TO_HMCTS`** ( **`created_date`** more than 365 days old), and eligible **`Closed`** cases (see [Closed case candidates](#closed-case-dry-run-candidates) below). CFTLib cannot backdate at create time for drafts, so use **two steps**: create a real draft, then age it in **`et_cos`**.
 
 #### 1. Create the draft
 
@@ -262,6 +262,33 @@ WHERE reference = <ccd_reference>
 Use **366 days** so `findCandidatesForDisposal` treats the draft as eligible.
 
 After the next dry-run cron tick, confirm **state** stays `AWAITING_SUBMISSION_TO_HMCTS` and **`resolved_ttl`** stays null. Check `et-cos` logs for `Dry run would mark case for disposal caseReference=<ccd_reference>`.
+
+### Closed case dry-run candidates
+
+Use a case already in **`Closed`** (for example via ExUI **Close Case** / `disposeCase` in nonprod definitions), then backdate closure in **`et_cos`**:
+
+```sql
+UPDATE ccd.case_data
+SET last_state_modified_date = current_timestamp - interval '366 days',
+    last_modified = current_timestamp - interval '366 days'
+WHERE reference = <ccd_reference>
+  AND case_type_id IN ('ET_EnglandWales', 'ET_Scotland')
+  AND state = 'Closed';
+```
+
+Ensure `data` is a **single** (`caseType` = `Single`) and satisfies closed disposal rules (rejected at pre-accept, or accepted with fully disposed `jurCodesCollection`). Cases in a multiple are not candidates. Example minimal rejected payload:
+
+```json
+{"caseType": "Single", "preAcceptCase": {"caseAccepted": "No"}}
+```
+
+After the next dry-run cron tick:
+
+- **state** remains `Closed`
+- **`resolved_ttl`** remains null
+- Logs include `Found retain and dispose candidates` and `Dry run would mark case for disposal caseReference=<ccd_reference>`
+
+Re-import CCD definitions locally if `MarkForDisposal` pre-states were updated (`./bin/import-json-ccd-definition.sh e` or `s`) before testing **live** mode.
 
 For live disposal behaviour see `RetainAndDisposeCftlibTest` (`./gradlew cftlibTest`).
 

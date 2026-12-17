@@ -154,5 +154,23 @@
     "CaseFieldID": "batchCaseStayed",
     "UserRole": "caseworker-employment-legalrep-solicitor",
     "CRUD": "R"
+  },
+  {
+    "CaseTypeId": "ET_Scotland",
+    "CaseFieldID": "multipleLeadClaim",
+    "UserRole": "caseworker-employment-etjudge-scotland",
+    "CRUD": "R"
+  },
+  {
+    "CaseTypeId": "ET_Scotland",
+    "CaseFieldID": "multipleStayedCase",
+    "UserRole": "caseworker-employment-etjudge-scotland",
+    "CRUD": "R"
+  },
+  {
+    "CaseTypeId": "ET_Scotland",
+    "CaseFieldID": "multipleNotStayedCase",
+    "UserRole": "caseworker-employment-etjudge-scotland",
+    "CRUD": "R"
   }
 ]

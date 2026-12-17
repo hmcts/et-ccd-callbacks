@@ -16,8 +16,6 @@ import uk.gov.hmcts.reform.et.syaapi.annotation.ApiResponseGroup;
 import uk.gov.hmcts.reform.et.syaapi.annotation.RequiresAcasRole;
 import uk.gov.hmcts.reform.et.syaapi.models.CaseDocumentAcasResponse;
 import uk.gov.hmcts.reform.et.syaapi.service.AcasCaseService;
-import uk.gov.hmcts.reform.et.syaapi.service.AdminUserService;
-import uk.gov.hmcts.reform.et.syaapi.service.CaseDocumentService;
 import uk.gov.hmcts.reform.et.syaapi.service.FeatureToggleService;
 
 import java.time.LocalDateTime;
@@ -37,8 +35,6 @@ import static uk.gov.hmcts.reform.et.syaapi.constants.EtSyaConstants.AUTHORIZATI
 public class AcasController {
 
     private final AcasCaseService acasCaseService;
-    private final CaseDocumentService caseDocumentService;
-    private final AdminUserService adminUserService;
     private final FeatureToggleService featureToggleService;
 
     /**
@@ -91,16 +87,18 @@ public class AcasController {
     public ResponseEntity<Object> getAcasDocuments(
         @RequestHeader(value = HttpHeaders.AUTHORIZATION) String authorisation,
         @RequestParam(name = "caseId") String caseId) {
-        List<CaseDocumentAcasResponse> body = acasCaseService.retrieveAcasDocuments(caseId);
+        List<CaseDocumentAcasResponse> body = acasCaseService.retrieveAcasDocuments(authorisation, caseId);
         return ok(body);
     }
 
     /**
-     * This method downloads documents for ACAS. Due to permissions, we retrieve a new token which can view the document
-     * and use that to retrieve the document
+     * This method downloads documents for ACAS. The caller must be entitled to the case the document belongs to, and
+     * the document must be one exposed to ACAS on that case. Only then is the ET administrator token used to fetch
+     * the binary from CDAM, as the ACAS identity cannot read it directly.
      *
      * @param documentId UUID for the document in DM Store
-     * @param authToken  idam token of ACAS to initially verify access to the API
+     * @param caseId     optional CCD case reference the document belongs to; when omitted it is resolved from CDAM
+     * @param authToken  idam token of ACAS used to verify access to the API and to the case
      * @return document
      */
     @GetMapping("/downloadAcasDocuments")
@@ -109,9 +107,9 @@ public class AcasController {
     @RequiresAcasRole
     public ResponseEntity<ByteArrayResource> getDocumentBinaryContent(
         @RequestParam(name = "documentId") final UUID documentId,
+        @RequestParam(name = "caseId", required = false) final String caseId,
         @RequestHeader(AUTHORIZATION) String authToken) {
-        String accessToken = adminUserService.getAdminUserToken();
-        return caseDocumentService.downloadDocument(accessToken, documentId);
+        return acasCaseService.downloadAcasDocument(authToken, documentId, caseId);
     }
 
     /**

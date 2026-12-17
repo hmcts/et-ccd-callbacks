@@ -15,6 +15,7 @@ import org.springframework.test.context.junit4.SpringRunner;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import org.springframework.web.server.ResponseStatusException;
 import uk.gov.hmcts.ethos.replacement.docmosis.DocmosisApplication;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.VerifyTokenService;
 import uk.gov.hmcts.reform.ccd.client.model.CaseDetails;
@@ -164,7 +165,7 @@ class AcasControllerTest {
             .modifiedOn("2023-02-06T12:41:47.000+00:00")
             .build();
         acasDocs.add(caseDocumentAcasResponse);
-        when(acasCaseService.retrieveAcasDocuments(anyString())).thenReturn(acasDocs);
+        when(acasCaseService.retrieveAcasDocuments(anyString(), anyString())).thenReturn(acasDocs);
         when(verifyTokenService.verifyTokenSignature(AUTH_TOKEN)).thenReturn(true);
 
         mockMvc.perform(get(GET_ACAS_DOCUMENTS_URL)
@@ -184,12 +185,37 @@ class AcasControllerTest {
     @Test
     void downloadAcasDocumentsDocumentsFound() throws Exception {
         when(verifyTokenService.verifyTokenSignature(AUTH_TOKEN)).thenReturn(true);
-        when(adminUserService.getAdminUserToken()).thenReturn(AUTH_TOKEN);
-        when(caseDocumentService.downloadDocument(anyString(), any())).thenReturn(getDocumentBinaryContent());
+        UUID documentId = UUID.randomUUID();
+        when(acasCaseService.downloadAcasDocument(AUTH_TOKEN, documentId, "1646225213651598"))
+            .thenReturn(getDocumentBinaryContent());
+        mockMvc.perform(get(DOWNLOAD_ACAS_DOCUMENTS_URL)
+                            .header(HttpHeaders.AUTHORIZATION, AUTH_TOKEN)
+                            .param("documentId", documentId.toString())
+                            .param(CASE_ID_PARAM, "1646225213651598"))
+            .andExpect(status().isOk());
+        verifyNoInteractions(caseDocumentService, adminUserService);
+    }
+
+    @Test
+    void downloadAcasDocumentsForbiddenWhenNotEntitledToCase() throws Exception {
+        when(verifyTokenService.verifyTokenSignature(AUTH_TOKEN)).thenReturn(true);
+        when(acasCaseService.downloadAcasDocument(anyString(), any(), any()))
+            .thenThrow(new ResponseStatusException(HttpStatus.FORBIDDEN, "Not entitled"));
         mockMvc.perform(get(DOWNLOAD_ACAS_DOCUMENTS_URL)
                             .header(HttpHeaders.AUTHORIZATION, AUTH_TOKEN)
                             .param("documentId", UUID.randomUUID().toString()))
-            .andExpect(status().isOk());
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void getAcasDocumentsForbiddenWhenNotEntitledToCase() throws Exception {
+        when(verifyTokenService.verifyTokenSignature(AUTH_TOKEN)).thenReturn(true);
+        when(acasCaseService.retrieveAcasDocuments(anyString(), anyString()))
+            .thenThrow(new ResponseStatusException(HttpStatus.FORBIDDEN, "Not entitled"));
+        mockMvc.perform(get(GET_ACAS_DOCUMENTS_URL)
+                            .header(HttpHeaders.AUTHORIZATION, AUTH_TOKEN)
+                            .param(CASE_ID_PARAM, "1646225213651598"))
+            .andExpect(status().isForbidden());
     }
 
     @Test

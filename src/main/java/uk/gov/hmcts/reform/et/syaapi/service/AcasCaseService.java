@@ -6,8 +6,13 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.ObjectUtils;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.task.TaskExecutor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.server.ResponseStatusException;
 import uk.gov.hmcts.et.common.model.ccd.CaseData;
 import uk.gov.hmcts.et.common.model.ccd.items.DocumentTypeItem;
 import uk.gov.hmcts.et.common.model.ccd.items.RespondentSumTypeItem;
@@ -18,6 +23,7 @@ import uk.gov.hmcts.reform.ccd.client.CoreCaseDataApi;
 import uk.gov.hmcts.reform.ccd.client.model.CaseDetails;
 import uk.gov.hmcts.reform.ccd.client.model.SearchResult;
 import uk.gov.hmcts.reform.ccd.client.model.StartEventResponse;
+import uk.gov.hmcts.reform.et.syaapi.config.interceptors.ResourceNotFoundException;
 import uk.gov.hmcts.reform.et.syaapi.helper.CaseDetailsConverter;
 import uk.gov.hmcts.reform.et.syaapi.models.CaseDocument;
 import uk.gov.hmcts.reform.et.syaapi.models.CaseDocumentAcasResponse;
@@ -27,9 +33,13 @@ import uk.gov.hmcts.reform.idam.client.models.UserInfo;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import static org.apache.commons.collections4.CollectionUtils.emptyIfNull;
@@ -61,6 +71,10 @@ import static uk.gov.hmcts.reform.et.syaapi.helper.EmployeeObjectMapper.convertC
 @RequiredArgsConstructor
 @SuppressWarnings({"PMD.TooManyMethods"})
 public class AcasCaseService {
+
+    private static final Pattern CCD_CASE_ID_PATTERN = Pattern.compile("^\\d{16}$");
+    private static final String FORBIDDEN_MESSAGE = "Not entitled to access this document";
+    static final String CDAM_METADATA_CASE_ID = "case_id";
 
     private final AuthTokenGenerator authTokenGenerator;
     private final CoreCaseDataApi ccdApiClient;
@@ -124,11 +138,103 @@ public class AcasCaseService {
     /**
      * Given a caseId, return a list of document IDs which are visible to ACAS.
      *
-     * @param caseId 16 digit CCD id
-     * @return a MultiValuedMap containing a list of document ids and timestamps
+     * <p>The caller must be able to see the case with their own IDAM token before the ET administrator identity is
+     * used to enumerate its documents.</p>
+     *
+     * @param authorisation the caller's IDAM token
+     * @param caseId        16 digit CCD id
+     * @return a list of document ids and timestamps
+     * @throws ResponseStatusException 400 if the case id is malformed, 403 if the caller cannot access the case
      */
-    public List<CaseDocumentAcasResponse> retrieveAcasDocuments(String caseId) {
-        String query = """
+    public List<CaseDocumentAcasResponse> retrieveAcasDocuments(String authorisation, String caseId) {
+        assertCallerCanAccessCase(authorisation, caseId);
+        return getDocumentUuids(buildCaseReferenceQuery(caseId));
+    }
+
+    /**
+     * Downloads a document for ACAS. The document must belong to a case that the caller can see with their own IDAM
+     * token, and it must be one of the documents exposed to ACAS on that case. Only once both are proven is the ET
+     * administrator identity used to fetch the binary from CDAM.
+     *
+     * @param authorisation the caller's IDAM token
+     * @param documentId    the CDAM document UUID
+     * @param caseId        optional CCD case reference that the document belongs to; when absent the owning case is
+     *                      taken from the CDAM document metadata
+     * @return the document binary
+     * @throws ResponseStatusException 400 if the case id is malformed, 403 if the caller is not entitled to the
+     *                                 document
+     */
+    public ResponseEntity<ByteArrayResource> downloadAcasDocument(String authorisation, UUID documentId,
+                                                                  String caseId) {
+        String adminToken = adminUserService.getAdminUserToken();
+        String owningCaseId = isNullOrEmpty(caseId) ? resolveCaseIdFromCdam(adminToken, documentId) : caseId;
+
+        assertCallerCanAccessCase(authorisation, owningCaseId);
+
+        if (!getAcasVisibleDocumentIds(adminToken, owningCaseId).contains(documentId)) {
+            log.warn("ACAS document {} is not an ACAS visible document on case {}", documentId, owningCaseId);
+            throw forbidden();
+        }
+
+        return caseDocumentService.downloadDocument(adminToken, documentId);
+    }
+
+    private String resolveCaseIdFromCdam(String adminToken, UUID documentId) {
+        try {
+            CaseDocument caseDocument = caseDocumentService.getDocumentDetails(adminToken, documentId).getBody();
+            String caseId = caseDocument == null || caseDocument.getMetadata() == null
+                ? null
+                : caseDocument.getMetadata().get(CDAM_METADATA_CASE_ID);
+            if (isNullOrEmpty(caseId)) {
+                log.warn("ACAS document {} has no owning case in CDAM metadata", documentId);
+                throw forbidden();
+            }
+            return caseId;
+        } catch (ResourceNotFoundException | RestClientException e) {
+            log.warn("Unable to resolve owning case for ACAS document {}", documentId);
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, FORBIDDEN_MESSAGE, e);
+        }
+    }
+
+    private void assertCallerCanAccessCase(String authorisation, String caseId) {
+        if (caseId == null || !CCD_CASE_ID_PATTERN.matcher(caseId).matches()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid caseId");
+        }
+        boolean visibleToCaller = searchEnglandScotlandCases(authorisation, buildCaseReferenceQuery(caseId))
+            .stream()
+            .anyMatch(caseDetails -> caseDetails.getId() != null && caseId.equals(caseDetails.getId().toString()));
+        if (!visibleToCaller) {
+            log.warn("ACAS caller is not entitled to case {}", caseId);
+            throw forbidden();
+        }
+    }
+
+    private Set<UUID> getAcasVisibleDocumentIds(String adminToken, String caseId) {
+        Set<UUID> documentIds = new HashSet<>();
+        searchAndReturnCaseDataList(adminToken, buildCaseReferenceQuery(caseId)).forEach(caseData -> {
+            List<DocumentTypeItem> items = new ArrayList<>();
+            emptyIfNull(caseData.getRespondentCollection())
+                .forEach(respondent -> items.addAll(getSingleRespondentDocs(respondent)));
+            items.addAll(getDocumentCollectionDocs(caseData));
+            items.addAll(getEt1AttachmentDocs(caseData));
+            items.stream()
+                .map(item -> item.getValue() == null || item.getValue().getUploadedDocument() == null
+                    ? null
+                    : item.getValue().getUploadedDocument().getDocumentUrl())
+                .filter(url -> !isNullOrEmpty(url))
+                .map(caseDocumentService::getDocumentUuid)
+                .filter(Objects::nonNull)
+                .forEach(documentIds::add);
+        });
+        return documentIds;
+    }
+
+    private static ResponseStatusException forbidden() {
+        return new ResponseStatusException(HttpStatus.FORBIDDEN, FORBIDDEN_MESSAGE);
+    }
+
+    private static String buildCaseReferenceQuery(String caseId) {
+        return """
             {
               "size": %d,
               "query": {
@@ -146,8 +252,6 @@ public class AcasCaseService {
               }
             }
             """.formatted(MAX_ES_SIZE, caseId);
-
-        return getDocumentUuids(query);
     }
 
     private List<CaseDocumentAcasResponse> getDocumentUuids(String query) {
@@ -191,14 +295,18 @@ public class AcasCaseService {
         retrieveRespondentDocuments(authorisation, documents, caseData);
 
         List<DocumentTypeItem> documentTypeItemList = new ArrayList<>(getDocumentCollectionDocs(caseData));
-
-        if (caseData.getClaimantRequests() != null
-            && caseData.getClaimantRequests().getClaimDescriptionDocument() != null) {
-            documentTypeItemList.add(caseDocumentService.createDocumentTypeItem(
-                ET1_ATTACHMENT, caseData.getClaimantRequests().getClaimDescriptionDocument()
-            ));
-        }
+        documentTypeItemList.addAll(getEt1AttachmentDocs(caseData));
         return documentTypeItemList;
+    }
+
+    private List<DocumentTypeItem> getEt1AttachmentDocs(CaseData caseData) {
+        if (caseData.getClaimantRequests() == null
+            || caseData.getClaimantRequests().getClaimDescriptionDocument() == null) {
+            return List.of();
+        }
+        return List.of(caseDocumentService.createDocumentTypeItem(
+            ET1_ATTACHMENT, caseData.getClaimantRequests().getClaimDescriptionDocument()
+        ));
     }
 
     private List<DocumentTypeItem> getDocumentCollectionDocs(CaseData caseData) {

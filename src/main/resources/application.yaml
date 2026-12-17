@@ -303,7 +303,7 @@ feature-flags:
   hearings-api: ${HEARINGS_API_FLAG:true} # will be used in future releases, remove noinspection once in use
 
 employment-rights-act:
-  era-start-date: ${EMPLOYMENT_RIGHTS_ACT_ERA_START_DATE:2026-10-01}
+  era-start-date: ${EMPLOYMENT_RIGHTS_ACT_ERA_START_DATE:2027-01-01}
 
 em-ccd-orchestrator:
   api:

@@ -5,6 +5,7 @@ import icPageData from '../../resources/payload/ic-page-content.json' with { typ
 export class InitialConsiderationPage extends BasePage {
   private readonly hearingDetails: Locator;
   private readonly jurisdictionCodeInvalidYes: Locator;
+  private readonly unfairDismissalEraNotApplicable: Locator;
   private readonly claimCamProceedYes: Locator;
   private readonly isThisUrgentYes: Locator;
   private readonly isThisUrgentNo: Locator;
@@ -21,6 +22,11 @@ export class InitialConsiderationPage extends BasePage {
     super(page);
     this.hearingDetails = page.locator('#etInitialConsiderationHearingLabel td:nth-child(2)');
     this.jurisdictionCodeInvalidYes = page.locator('#etICJuridictionCodesInvalid_No');
+    this.unfairDismissalEraNotApplicable = page
+      .getByRole('group', {
+        name: 'If there is a claim of unfair dismissal, is this a claim that can only be brought following the implementation of ERA?',
+      })
+      .getByLabel('Not applicable', { exact: true });
     this.claimCamProceedYes = page.locator('#etICCanProceed_Yes');
     this.isThisUrgentYes = page.locator('#etICIsUrgent_Yes');
     this.isThisUrgentNo = page.locator('#etICIsUrgent_No');
@@ -83,6 +89,9 @@ export class InitialConsiderationPage extends BasePage {
 
   async proceedToSecondPageIC(isUrgent: boolean = true) {
     await this.jurisdictionCodeInvalidYes.click();
+    if (await this.unfairDismissalEraNotApplicable.isVisible()) {
+      await this.unfairDismissalEraNotApplicable.check();
+    }
     await this.claimCamProceedYes.click();
     if (isUrgent) {
       await this.isThisUrgentYes.click();

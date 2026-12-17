@@ -137,13 +137,6 @@ public final class TestConstants {
               ],
               "must_not": [
                 {
-                  "match": {
-                    "data.migratedFromEcm": {
-                      "query": "Yes"
-                    }
-                  }
-                },
-                {
                   "terms": {
                     "state.keyword": [
                       "Delete",

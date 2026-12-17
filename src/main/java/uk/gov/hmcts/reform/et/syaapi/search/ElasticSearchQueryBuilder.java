@@ -222,13 +222,6 @@ public final class ElasticSearchQueryBuilder {
               ],
               "must_not": [
                 {
-                  "match": {
-                    "data.migratedFromEcm": {
-                      "query": "Yes"
-                    }
-                  }
-                },
-                {
                   "terms": {
                     "state.keyword": [
                       "Delete",

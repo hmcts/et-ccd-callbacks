@@ -24,6 +24,7 @@ import uk.gov.hmcts.et.common.model.ccd.types.RepresentedTypeR;
 import uk.gov.hmcts.et.common.model.ccd.types.RespondentSumType;
 import uk.gov.hmcts.et.common.model.ccd.types.SendNotificationType;
 import uk.gov.hmcts.et.common.model.ccd.types.SendNotificationTypeItem;
+import uk.gov.hmcts.ethos.replacement.docmosis.domain.notifications.NotificationViews;
 import uk.gov.hmcts.ethos.replacement.docmosis.helpers.NotificationHelper;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.hearings.HearingSelectionService;
 
@@ -164,6 +165,9 @@ public class SendNotificationService {
         sendNotificationType.setSendNotificationRequestMadeBy(caseData.getSendNotificationRequestMadeBy());
         sendNotificationType.setSendNotificationEccQuestion(caseData.getSendNotificationEccQuestion());
         sendNotificationType.setSendNotificationWhoMadeJudgement(caseData.getSendNotificationWhoMadeJudgement());
+        sendNotificationType.setSendNotificationGroupClaims(caseData.getSendNotificationGroupClaims());
+        sendNotificationType.setSendNotificationGroupClaimsMadeBy(caseData.getSendNotificationGroupClaimsMadeBy());
+        sendNotificationType.setSendNotificationFullName3(caseData.getSendNotificationFullName3());
         sendNotificationType.setNotificationSentFrom(caseData.getNotificationSentFrom());
 
         sendNotificationType.setNotificationState(NOT_VIEWED_YET);
@@ -188,7 +192,13 @@ public class SendNotificationService {
     private static void setStatusForCitizenHub(CaseData caseData, SendNotificationType sendNotificationType) {
         if (SEND_NOTIFICATION_RESPONSE_REQUIRED.equals(caseData.getSendNotificationResponseTribunal())
                 && !RESPONDENT_ONLY.equals(caseData.getSendNotificationSelectParties())) {
-            sendNotificationType.setNotificationState(NOT_STARTED_YET);
+            if (NotificationViews.isConsideringClaimsTogether(
+                    caseData.getSendNotificationSubject(),
+                    caseData.getSendNotificationGroupClaims())) {
+                sendNotificationType.setNotificationState(NotificationViews.RESPONSE_OPTIONAL);
+            } else {
+                sendNotificationType.setNotificationState(NOT_STARTED_YET);
+            }
         } else {
             sendNotificationType.setNotificationState(NOT_VIEWED_YET);
         }
@@ -220,6 +230,9 @@ public class SendNotificationService {
         caseData.setSendNotificationRequestMadeBy(null);
         caseData.setSendNotificationEccQuestion(null);
         caseData.setSendNotificationWhoCaseOrder(null);
+        caseData.setSendNotificationGroupClaims(null);
+        caseData.setSendNotificationGroupClaimsMadeBy(null);
+        caseData.setSendNotificationFullName3(null);
         caseData.setNotificationSentFrom(null);
     }
 

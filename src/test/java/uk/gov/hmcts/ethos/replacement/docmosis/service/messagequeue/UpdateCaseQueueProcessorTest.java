@@ -14,6 +14,8 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.client.HttpClientErrorException;
 import uk.gov.hmcts.ecm.common.model.servicebus.UpdateCaseMsg;
 import uk.gov.hmcts.ecm.common.model.servicebus.datamodel.CloseDataModel;
+import uk.gov.hmcts.ecm.common.model.servicebus.datamodel.Et1VettingDataModel;
+import uk.gov.hmcts.ecm.common.model.servicebus.datamodel.PreAcceptDataModel;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.messagequeue.QueueMessageStatus;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.messagequeue.UpdateCaseQueueMessage;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.repository.messagequeue.UpdateCaseQueueRepository;
@@ -184,6 +186,55 @@ class UpdateCaseQueueProcessorTest {
         );
         verify(updateManagementService, never()).addUnrecoverableErrorToDatabase(any());
         verify(updateManagementService, never()).checkIfFinish(any());
+    }
+
+    @Test
+    void shouldRecordErrorAndCheckIfFinishOn422ForVettingMessage() throws Exception {
+        UpdateCaseMsg msg = generateUpdateCaseMsg();
+        msg.setDataModelParent(Et1VettingDataModel.builder().build());
+        UpdateCaseQueueMessage queueMessage = createQueueMessage(msg);
+        when(objectMapper.readValue(anyString(), eq(UpdateCaseMsg.class))).thenReturn(msg);
+
+        HttpClientErrorException exception = HttpClientErrorException.create(
+                HttpStatus.UNPROCESSABLE_ENTITY,
+                "Unprocessable Entity",
+                HttpHeaders.EMPTY,
+                "{\"claimant\":\"PII Name\"}".getBytes(StandardCharsets.UTF_8),
+                StandardCharsets.UTF_8
+        );
+
+        processor.handleError(queueMessage, exception);
+
+        verify(updateCaseQueueRepository).markAsFailed(
+                eq(queueMessage.getMessageId()),
+                eq("UnprocessableEntity (422)"),
+                eq(1),
+                eq(QueueMessageStatus.FAILED),
+                any()
+        );
+        verify(updateManagementService).addUnrecoverableErrorToDatabase(msg, exception);
+        verify(updateManagementService).checkIfFinish(msg);
+    }
+
+    @Test
+    void shouldRecordErrorAndCheckIfFinishOn422ForPreAcceptMessage() throws Exception {
+        UpdateCaseMsg msg = generateUpdateCaseMsg();
+        msg.setDataModelParent(PreAcceptDataModel.builder().build());
+        UpdateCaseQueueMessage queueMessage = createQueueMessage(msg);
+        when(objectMapper.readValue(anyString(), eq(UpdateCaseMsg.class))).thenReturn(msg);
+
+        HttpClientErrorException exception = HttpClientErrorException.create(
+                HttpStatus.UNPROCESSABLE_ENTITY,
+                "Unprocessable Entity",
+                HttpHeaders.EMPTY,
+                "{\"message\":\"Invalid state\"}".getBytes(StandardCharsets.UTF_8),
+                StandardCharsets.UTF_8
+        );
+
+        processor.handleError(queueMessage, exception);
+
+        verify(updateManagementService).addUnrecoverableErrorToDatabase(msg, exception);
+        verify(updateManagementService).checkIfFinish(msg);
     }
 
     @Test

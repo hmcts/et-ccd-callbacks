@@ -17,6 +17,7 @@ import uk.gov.hmcts.ccd.domain.model.definition.CaseDetails;
 import uk.gov.hmcts.ccd.sdk.impl.CaseSubmissionService;
 import uk.gov.hmcts.ccd.sdk.testing.CcdEventTestSupport;
 import uk.gov.hmcts.ccd.sdk.testing.CcdSdkTest;
+import uk.gov.hmcts.ecm.common.helpers.UtilHelper;
 import uk.gov.hmcts.et.common.model.ccd.CaseData;
 import uk.gov.hmcts.et.common.model.ccd.items.GenericTseApplicationType;
 import uk.gov.hmcts.et.common.model.ccd.items.GenericTseApplicationTypeItem;
@@ -37,6 +38,7 @@ import uk.gov.hmcts.ethos.replacement.docmosis.domain.repository.ccd.DigitalCase
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.repository.ccd.HubLinkStatusRepository;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.repository.ccd.NotificationViewRepository;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -45,10 +47,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.ENGLANDWALES_CASE_TYPE_ID;
+import static uk.gov.hmcts.ecm.common.model.helper.Constants.GROUP_CLAIMS;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.NOT_VIEWED_YET;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.SCOTLAND_CASE_TYPE_ID;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.VIEWED;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
+import static uk.gov.hmcts.ethos.replacement.docmosis.domain.notifications.NotificationViews.CONSIDERING_CLAIMS_TOGETHER;
+import static uk.gov.hmcts.ethos.replacement.docmosis.domain.notifications.NotificationViews.RESPONSE_OPTIONAL;
 
 @CcdSdkTest(
     components = {EtJsonCcdConfig.class, JacksonConfiguration.class,
@@ -99,6 +104,61 @@ class UpdateNotificationStateEventIntegrationTest {
             .isEqualTo(VIEWED);
         assertThat(projected.getGenericTseApplicationCollection().getFirst().getValue()
             .getRespondCollection().getFirst().getValue().getViewedByClaimant()).isEqualTo(YES);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {ENGLANDWALES_CASE_TYPE_ID, SCOTLAND_CASE_TYPE_ID})
+    void projectsExpiredConsideringClaimsTogetherNotificationAsViewedWithoutChangingBlob(String caseTypeId) {
+        var cases = events.forCaseType(caseTypeId);
+        String expiredDate = UtilHelper.formatCurrentDate(LocalDate.now().minusDays(8));
+        long reference = cases.seed(
+            CaseState.Accepted,
+            consideringClaimsTogetherCaseData(RESPONSE_OPTIONAL, expiredDate)
+        );
+        final var before = cases.snapshot(reference);
+
+        var unviewedResult = cases.event(
+            reference,
+            UpdateNotificationStateEvent.EVENT_ID,
+            consideringClaimsTogetherCaseData(RESPONSE_OPTIONAL, expiredDate)
+        ).submitExpectingSuccess();
+
+        assertThat(notificationViewRepository.findItemIds(reference)).isEmpty();
+        assertThat(unviewedResult.projectedCase().getSendNotificationCollection().getFirst().getValue()
+            .getNotificationState()).isEqualTo(NOT_VIEWED_YET);
+
+        var result = cases.event(
+            reference,
+            UpdateNotificationStateEvent.EVENT_ID,
+            consideringClaimsTogetherCaseData(VIEWED, expiredDate)
+        ).submitExpectingSuccess();
+
+        assertThat(result.rawData()).isEqualTo(before.rawData());
+        assertThat(result.blobVersion()).isEqualTo(before.blobVersion());
+        assertThat(notificationViewRepository.findItemIds(reference)).containsExactly("notification");
+        assertThat(result.projectedCase().getSendNotificationCollection().getFirst().getValue().getNotificationState())
+            .isEqualTo(VIEWED);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {ENGLANDWALES_CASE_TYPE_ID, SCOTLAND_CASE_TYPE_ID})
+    void keepsConsideringClaimsTogetherNotificationResponseOptionalWithinSevenDays(String caseTypeId) {
+        var cases = events.forCaseType(caseTypeId);
+        String recentDate = UtilHelper.formatCurrentDate(LocalDate.now().minusDays(7));
+        long reference = cases.seed(
+            CaseState.Accepted,
+            consideringClaimsTogetherCaseData(RESPONSE_OPTIONAL, recentDate)
+        );
+
+        var result = cases.event(
+            reference,
+            UpdateNotificationStateEvent.EVENT_ID,
+            consideringClaimsTogetherCaseData(RESPONSE_OPTIONAL, recentDate)
+        ).submitExpectingSuccess();
+
+        assertThat(notificationViewRepository.findItemIds(reference)).isEmpty();
+        assertThat(result.projectedCase().getSendNotificationCollection().getFirst().getValue().getNotificationState())
+            .isEqualTo(RESPONSE_OPTIONAL);
     }
 
     @ParameterizedTest
@@ -242,6 +302,20 @@ class UpdateNotificationStateEventIntegrationTest {
             .id(id)
             .value(RespondNotificationType.builder().state(state).build())
             .build();
+    }
+
+    private static CaseData consideringClaimsTogetherCaseData(String state, String date) {
+        CaseData caseData = new CaseData();
+        caseData.setSendNotificationCollection(List.of(SendNotificationTypeItem.builder()
+            .id("notification")
+            .value(SendNotificationType.builder()
+                .date(date)
+                .notificationState(state)
+                .sendNotificationSubject(List.of(GROUP_CLAIMS))
+                .sendNotificationGroupClaims(CONSIDERING_CLAIMS_TOGETHER)
+                .build())
+            .build()));
+        return caseData;
     }
 
     private static CaseData caseData(String viewState, String viewedByClaimant) {

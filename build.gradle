@@ -59,9 +59,10 @@ def sonarExclusions =
          'et-shared/src/main/java/**/helpers/**',
          'et-shared/src/main/java/**/launchdarkly/**',
          'et-shared/src/main/java/**/servicebus/**',
-         'et-shared/src/main/java/uk/gov/hmcts/ecm/compat/common/client/CcdClient.java',
-         '**/uk/gov/hmcts/ethos/replacement/docmosis/domain/caseview/state/**'
-        ]
+		 'et-shared/src/main/java/uk/gov/hmcts/ecm/compat/common/client/CcdClient.java',
+         '**/uk/gov/hmcts/ethos/replacement/docmosis/domain/caseview/state/**',
+         '**/uk/gov/hmcts/ethos/replacement/docmosis/domain/caseview/MultipleCaseView.java'
+]
 
 def duplicateCodeExclusionList = [
         '**/uk/gov/hmcts/ethos/replacement/docmosis/domain/messagequeue/CreateUpdatesQueueMessage.java',
@@ -238,6 +239,19 @@ test {
     useJUnitPlatform()
     testLogging {
         events "skipped", "failed"
+    }
+}
+
+tasks.withType(Test).configureEach {
+    jacoco {
+        // CaseData (~750 Lombok fields) has an ~35KB generated equals() method.
+        // Runtime JaCoCo probes push it just under the 64KB JVM bytecode limit, causing
+        // Mockito inline ByteBuddy retransformation to fail with MethodTooLargeException.
+        // CaseData lives in :et-shared (not reported by root JaCoCo) and its equals/hashCode
+        // are @lombok.Generated.
+        // TODO: Split CaseData fields into domain superclasses (e.g. HMC / Initial Consideration)
+        // so Lombok's generated equals() stays well under 64KB with instrumentation, then remove this exclusion.
+        excludes += ['uk.gov.hmcts.et.common.model.ccd.CaseData']
     }
 }
 
@@ -634,6 +648,7 @@ dependencies {
     implementation group: 'com.github.hmcts.java-logging', name: 'logging', version: '8.0.0'
     implementation group: 'net.logstash.logback', name: 'logstash-logback-encoder', version: '8.1'
     implementation group: 'com.nimbusds', name: 'nimbus-jose-jwt', version: '10.9.1'
+    implementation 'com.samskivert:jmustache'
 
     // Log4J core added to remove startup error message
     implementation group: 'org.apache.logging.log4j', name: 'log4j-core', version: log4JVersion

@@ -724,8 +724,9 @@
     "DisplayOrder": 2,
     "PreConditionState(s)": "Open",
     "PostConditionState": "*",
-    "EventEnablingCondition": "multipleSource=\"ET1 Online\" AND preAcceptDone =\"No\"",
+    "EventEnablingCondition": "multipleSource=\"ET1 Online\" AND preAcceptEnabled!=\"No\"",
     "CallBackURLAboutToSubmitEvent": "${ET_COS_URL}/preAcceptMultiple",
+    "CallBackURLSubmittedEvent": "${ET_COS_URL}/preAcceptMultiple/submitted",
     "SecurityClassification": "Public",
     "ShowEventNotes": "N",
     "ShowSummary": "N"
@@ -739,7 +740,7 @@
     "PreConditionState(s)": "Open",
     "PostConditionState": "Open",
     "EventEnablingCondition": "multipleSource=\"Manually Created\" OR multipleSource=\"Migrated\" OR preAcceptDone =\"Yes\"",
-    "CallBackURLAboutToSubmitEvent": "${ET_COS_URL}/amendMultiple",
+    "CallBackURLAboutToSubmitEvent": "${ET_COS_URL}/multiples/amendDetails",
     "SecurityClassification": "Public",
     "ShowEventNotes": "N",
     "ShowSummary": "N"

@@ -5494,6 +5494,13 @@
   },
   {
     "CaseTypeID": "ET_EnglandWales_Multiple",
+    "ID": "multipleNote",
+    "Label": "Multiple Note",
+    "FieldType": "TextArea",
+    "SecurityClassification": "Public"
+  },
+  {
+    "CaseTypeID": "ET_EnglandWales_Multiple",
     "ID": "multipleReference",
     "Label": "Multiple reference",
     "HintText": "Assign a multiple reference",
@@ -5763,6 +5770,14 @@
     "Label": "preAccept system field",
     "FieldType": "Text",
     "SecurityClassification": "Public"
+  },
+  {
+    "CaseTypeID": "ET_EnglandWales_Multiple",
+    "ID": "preAcceptEnabled",
+    "Label": "preAcceptEnabled system field",
+    "FieldType": "YesOrNo",
+    "SecurityClassification": "Public",
+    "Searchable": "N"
   },
   {
     "CaseTypeID": "ET_EnglandWales_Multiple",

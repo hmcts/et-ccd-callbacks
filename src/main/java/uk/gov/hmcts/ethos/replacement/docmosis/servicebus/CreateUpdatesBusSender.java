@@ -2,6 +2,7 @@ package uk.gov.hmcts.ethos.replacement.docmosis.servicebus;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import uk.gov.hmcts.ecm.common.helpers.CreateUpdatesHelper;
@@ -15,7 +16,6 @@ import uk.gov.hmcts.ethos.replacement.docmosis.domain.repository.messagequeue.Cr
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Sends create updates messages to database queue (replaces Azure Service Bus).
@@ -36,12 +36,23 @@ public class CreateUpdatesBusSender {
         this.objectMapper = objectMapper;
     }
 
+    /**
+     * Enqueues a single pre-built {@link CreateUpdatesMsg} directly, bypassing the batch-splitting
+     * logic in {@link #sendUpdatesToQueue}.  Use this when the caller has already constructed
+     * the message (e.g. for multiple-creation triggers where one message is sent per claimant).
+     *
+     * @param msg    the message to enqueue
+     * @param errors list to which any serialisation or persistence errors are appended
+     */
+    @Transactional
+    public void sendSingleMessage(CreateUpdatesMsg msg, List<String> errors) {
+        saveQueueMessage(msg.getMsgId(), msg, errors, false);
+    }
+
     @Transactional
     public void sendUpdatesToQueue(CreateUpdatesDto createUpdatesDto, DataModelParent dataModelParent,
                                    List<String> errors, String updateSize) {
         log.info("Started sending messages to create-updates queue");
-
-        AtomicInteger successCount = new AtomicInteger(0);
 
         List<CreateUpdatesMsg> createUpdatesMsgList =
                 CreateUpdatesHelper.getCreateUpdatesMessagesCollection(
@@ -50,30 +61,69 @@ public class CreateUpdatesBusSender {
                         500,
                         updateSize);
 
-        createUpdatesMsgList.forEach(msg -> {
-            try {
-                String messageBody = objectMapper.writeValueAsString(msg);
-                CreateUpdatesQueueMessage queueMessage = CreateUpdatesQueueMessage.builder()
-                    .messageId(UUID.randomUUID().toString())
+        int successCount = 0;
+        for (CreateUpdatesMsg msg : createUpdatesMsgList) {
+            if (saveQueueMessage(UUID.randomUUID().toString(), msg, errors, false)) {
+                successCount++;
+            }
+        }
+
+        log.info(
+                "Finished sending messages to create-updates queue. Successful: {}. Failures {}.",
+                successCount,
+                createUpdatesMsgList.size() - successCount
+        );
+    }
+
+    public void sendUpdatesToQueueIdempotently(CreateUpdatesDto createUpdatesDto,
+                                               DataModelParent dataModelParent,
+                                               String idempotencyKeyPrefix,
+                                               List<String> errors,
+                                               String updateSize) {
+        List<CreateUpdatesMsg> createUpdatesMsgList =
+                CreateUpdatesHelper.getCreateUpdatesMessagesCollection(
+                        createUpdatesDto,
+                        dataModelParent,
+                        500,
+                        updateSize);
+
+        for (int idx = 0; idx < createUpdatesMsgList.size(); idx++) {
+            String messageId = idempotencyKeyPrefix + ":" + idx;
+            if (createUpdatesQueueRepository.existsByMessageId(messageId)) {
+                log.info("Queue message {} already exists; skipping duplicate enqueue", messageId);
+                continue;
+            }
+            saveQueueMessage(messageId, createUpdatesMsgList.get(idx), errors, true);
+        }
+    }
+
+    private boolean saveQueueMessage(String messageId, CreateUpdatesMsg msg,
+                                     List<String> errors, boolean ignoreDuplicate) {
+        try {
+            String messageBody = objectMapper.writeValueAsString(msg);
+            CreateUpdatesQueueMessage queueMessage = CreateUpdatesQueueMessage.builder()
+                    .messageId(messageId)
                     .messageBody(messageBody)
                     .status(QueueMessageStatus.PENDING)
                     .createdAt(LocalDateTime.now())
                     .retryCount(0)
                     .build();
-                createUpdatesQueueRepository.save(queueMessage);
-                log.info("SENT to database queue -----> " + msg.toString());
-                successCount.incrementAndGet();
-            } catch (Exception e) {
-                log.error("Error sending messages to create-updates queue", e);
-                errors.add(ERROR_MESSAGE);
+            createUpdatesQueueRepository.save(queueMessage);
+            log.info("SENT message to create-updates queue -----> {}", messageId);
+            return true;
+        } catch (DataIntegrityViolationException ex) {
+            if (ignoreDuplicate) {
+                log.info("Queue message {} was concurrently enqueued; skipping duplicate", messageId);
+                return true;
             }
-        });
-
-        log.info(
-                "Finished sending messages to create-updates queue. Successful: {}. Failures {}.",
-                successCount.get(),
-                createUpdatesMsgList.size() - successCount.get()
-        );
+            log.error("Error sending message {} to create-updates queue", messageId, ex);
+            errors.add(ERROR_MESSAGE);
+            return false;
+        } catch (Exception ex) {
+            log.error("Error sending message {} to create-updates queue", messageId, ex);
+            errors.add(ERROR_MESSAGE);
+            return false;
+        }
     }
 
 }

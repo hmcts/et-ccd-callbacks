@@ -14,6 +14,7 @@ import static uk.gov.hmcts.ecm.common.model.helper.Constants.CLOSED_STATE;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.REJECTED_STATE;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.SUBMITTED_STATE;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.TRANSFERRED_STATE;
+import static uk.gov.hmcts.ecm.common.model.helper.Constants.VETTED_STATE;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 
 class PreAcceptDataTaskTest {
@@ -47,7 +48,8 @@ class PreAcceptDataTaskTest {
     @CsvSource({
         ACCEPTED_STATE + "," + YES,
         REJECTED_STATE + "," + YES,
-        SUBMITTED_STATE + "," + YES
+        SUBMITTED_STATE + "," + YES,
+        VETTED_STATE + "," + YES
     })
     void checkValidCaseStates(String state, String caseAccepted) {
         var updateModel = preAcceptDataModelBuilder.preAcceptDataModelBuilder("2022-02-02").build();

@@ -106,6 +106,7 @@ public class Constants {
     public static final String ONE = "1";
     public static final String ZERO = "0";
 
+    public static final String CASE_TYPE = "caseType";
     public static final String SINGLE_CASE_TYPE = "Single";
     public static final String MULTIPLE_CASE_TYPE = "Multiple";
     public static final String INDIVIDUAL_TYPE_CLAIMANT = "Individual";
@@ -116,6 +117,7 @@ public class Constants {
     public static final String MIGRATION_CASE_SOURCE = "Migration";
 
     public static final String CREATION_EVENT_TRIGGER_ID = "initiateCase";
+    public static final String MULTIPLE_CREATION_EVENT_TRIGGER_ID = "initiateMultipleCase";
     public static final String UPDATE_EVENT_TRIGGER_ID_BULK = "amendCaseDetailsBulk";
     public static final String PRE_ACCEPT_CASE_TRIGGER_ID_BULK = "preAcceptanceCase";
     public static final String UPDATE_BULK_EVENT_TRIGGER_ID = "updateBulkAction";
@@ -343,7 +345,8 @@ public class Constants {
     public static final String INVALID_LISTING_DATE_RANGE_ERROR_MESSAGE = "Please enter a date range that does not "
             + "exceed 31 days.";
 
-    public static final List<String> SINGLE_OPEN_CASE_STATES = List.of(ACCEPTED_STATE, REJECTED_STATE, SUBMITTED_STATE);
+    public static final List<String> SINGLE_OPEN_CASE_STATES = List.of(
+            ACCEPTED_STATE, REJECTED_STATE, SUBMITTED_STATE, VETTED_STATE);
 
     public static final String BOTH_PARTIES = "Both parties";
     public static final String CLAIMANT_ONLY = "Claimant only";
@@ -373,6 +376,7 @@ public class Constants {
     public static final String CASE_MANAGEMENT_ORDER = "Case management order";
     public static final String REQUEST = "Request";
     public static final String NEITHER = "Neither";
+    public static final String GROUP_CLAIMS = "Group claims";
 
     public static final String TRIBUNAL = "Tribunal";
     // Hub link statuses / application states

@@ -17,21 +17,21 @@
   {
     "CaseTypeID": "ET_EnglandWales",
     "ID": "multipleLeadClaim",
-    "Label": "<h1>LEAD CLAIM</h1><p>This case is assigned as the lead case in a group claim<p><h3> View the group claim. Multiple reference : ${multipleReferenceLinkMarkUp} </h3>",
+    "Label": "<p class=\"govuk-!-margin-top-4\"><strong class=\"govuk-tag\">Group Claim - Lead Claim</strong></p><span class=\"govuk-caption-m govuk-!-font-weight-bold govuk-!-margin-bottom-4\">View the group claim. Multiple reference: ${multipleReferenceLinkMarkUp}</span>",
     "FieldType": "Label",
     "SecurityClassification": "Public"
   },
   {
     "CaseTypeID": "ET_EnglandWales",
     "ID": "multipleStayedCase",
-    "Label": "<h1>STAYED CASE</h1><p>This case is stayed and linked to a group claim<p><h3> View the group claim. Multiple reference : ${multipleReferenceLinkMarkUp} </h3>",
+    "Label": "<p class=\"govuk-!-margin-top-4\"><strong class=\"govuk-tag\">Group Claim</strong></p><h1>STAYED CASE</h1><p>This case is stayed and linked to a group claim</p><span class=\"govuk-caption-m govuk-!-font-weight-bold govuk-!-margin-bottom-4\">View the group claim. Multiple reference: ${multipleReferenceLinkMarkUp}</span>",
     "FieldType": "Label",
     "SecurityClassification": "Public"
   },
   {
     "CaseTypeID": "ET_EnglandWales",
     "ID": "multipleNotStayedCase",
-    "Label": "<h1></h1><p>This case is linked to a group claim<p><h3> View the group claim. Multiple reference : ${multipleReferenceLinkMarkUp} </h3>",
+    "Label": "<p class=\"govuk-!-margin-top-4\"><strong class=\"govuk-tag\">Group Claim</strong></p><span class=\"govuk-caption-m govuk-!-font-weight-bold govuk-!-margin-bottom-4\">View the group claim. Multiple reference: ${multipleReferenceLinkMarkUp}</span>",
     "FieldType": "Label",
     "SecurityClassification": "Public"
   }

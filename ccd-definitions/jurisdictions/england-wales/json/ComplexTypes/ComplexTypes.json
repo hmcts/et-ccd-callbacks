@@ -3485,7 +3485,7 @@
     "ListElementCode": "shouldForPublication",
     "FieldType": "YesOrNo",
     "ElementLabel": "Should this judgment be considered for publication on Find Case Law?",
-    "FieldShowCondition": "isJudgement=\"Yes\"",
+    "FieldShowCondition": "isJudgement=\"dummy\"",
     "RetainHiddenValue": "No",
     "SecurityClassification": "Public",
     "HintText": "Judgments may still be published even if you select \"No\".",
@@ -3496,7 +3496,7 @@
     "ListElementCode": "shouldForPublicationReason",
     "FieldType": "TextArea",
     "ElementLabel": "Why should it be considered for publication?",
-    "FieldShowCondition": "shouldForPublication=\"Yes\"",
+    "FieldShowCondition": "isJudgement=\"dummy\"",
     "RetainHiddenValue": "No",
     "SecurityClassification": "Public",
     "Searchable": "N"

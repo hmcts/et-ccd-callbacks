@@ -44,7 +44,8 @@ public class CaseLastActionReportTask implements Runnable {
     static final String REPORT_RUN_MODE = "REPORT";
     static final String REPORT_FILENAME = "case-last-action-report.csv";
     static final String CSV_HEADER = "ccd_case_id,ethos_case_reference,case_type,managing_office,"
-            + "conciliation_track,receipt_date,state,case_notes,last_action_event,last_action_date";
+            + "conciliation_track,receipt_date,state,case_notes,last_action_event,last_action_date,"
+            + "last_action_date_only";
 
     static final String FIND_CASE_LAST_ACTIONS_SQL = """
         SELECT
@@ -208,6 +209,7 @@ public class CaseLastActionReportTask implements Runnable {
 
     private static String toCsvRow(CaseLastActionRow row) {
         String lastActionDate = row.lastActionDate() == null ? "" : row.lastActionDate().toString();
+        String lastActionDateOnly = row.lastActionDate() == null ? "" : row.lastActionDate().toLocalDate().toString();
         return String.join(",",
                 escapeCsv(row.ccdCaseId()),
                 escapeCsv(row.ethosCaseReference()),
@@ -218,7 +220,8 @@ public class CaseLastActionReportTask implements Runnable {
                 escapeCsv(row.state()),
                 escapeCsv(row.caseNotes()),
                 escapeCsv(row.lastActionEvent()),
-                escapeCsv(lastActionDate));
+                escapeCsv(lastActionDate),
+                escapeCsv(lastActionDateOnly));
     }
 
     private void sendReport(List<CaseLastActionRow> rows) {

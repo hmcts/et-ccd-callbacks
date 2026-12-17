@@ -27,6 +27,7 @@ import uk.gov.hmcts.ethos.replacement.docmosis.service.FeatureToggleService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.TornadoService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.UserIdamService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.applications.TseService;
+import uk.gov.hmcts.ethos.replacement.docmosis.utils.NotificationUtils;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -368,8 +369,8 @@ public class TseRespondentReplyService {
         emailService.sendEmail(
             getAckEmailTemplateId(caseDetails, isRespondingToTribunal),
             userIdamService.getUserDetails(userToken).getEmail(),
-            TseHelper.getPersonalisationForAcknowledgement(
-                caseDetails, emailService.getExuiCaseLink(caseDetails.getCaseId()), false));
+                TseHelper.getPersonalisationForAcknowledgement(
+                        caseDetails, emailService.getExuiCaseLink(caseDetails.getCaseId()), false));
     }
 
     private String getAckEmailTemplateId(CaseDetails caseDetails, boolean isRespondingToTribunal) {
@@ -411,9 +412,9 @@ public class TseRespondentReplyService {
                 ? emailService.getExuiCaseLink(caseDetails.getCaseId())
                 : emailService.getCitizenCaseLink(caseDetails.getCaseId());
 
-        Map<String, String> personalisation = Map.of(
+        Map<String, String> personalisation = NotificationUtils.addCaseIdToPersonalisation(Map.of(
                 CASE_NUMBER, caseData.getEthosCaseReference(),
-                LINK_TO_CITIZEN_HUB, linkToCase);
+                LINK_TO_CITIZEN_HUB, linkToCase), caseDetails.getCaseId());
         emailService.sendEmail(replyToTribunalEmailToClaimantTemplateId, claimantEmail, personalisation);
     }
 

@@ -1,6 +1,6 @@
 {
   "name": "@hmcts/et-shared-test-library",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "Employment Tribunal Shared TypeScript Playwright test utilities for cross-repo reuse.",
   "license": "MIT",
   "main": "dist/index.js",
@@ -66,7 +66,7 @@
     "uuid": "^14.0.0"
   },
   "devDependencies": {
-    "@hmcts/playwright-common": "1.1.7",
+    "@hmcts/playwright-common": "1.1.8",
     "@playwright/test": "1.64.0",
     "@types/fs-extra": "^11",
     "@types/lodash": "^4.17.24",
@@ -76,21 +76,25 @@
     "playwright-core": "1.64.0"
   },
   "peerDependencies": {
-    "@hmcts/playwright-common": "1.1.7",
+    "@hmcts/playwright-common": "1.1.8",
     "@playwright/test": "1.64.0",
     "playwright-core": "1.64.0"
   },
   "resolutions": {
     "braces": "^3.0.3",
-    "cross-spawn": "^7.0.5",
+    "cross-spawn": "^7.1.1",
     "express": "^5.0.0",
+    "follow-redirects": "^1.16.2",
     "got": "^11.8.5",
     "log4js": "^6.4.0",
+    "minimatch@npm:^10.0.1": "^11.0.8",
+    "minimatch@npm:^10.2.2": "^11.0.8",
+    "minimatch@npm:^10.2.4": "^11.0.8",
     "semver-regex": "^3.1.4",
     "tough-cookie": "^6.0.0",
-    "ws": "^8.17.1",
+    "ws": "^8.23.0",
     "glob": "11.1.0",
-    "js-yaml": "4.3.1",
+    "js-yaml": "^4.3.2",
     "brace-expansion": "^5.0.5",
     "formdata-node": "6.0.3"
   },

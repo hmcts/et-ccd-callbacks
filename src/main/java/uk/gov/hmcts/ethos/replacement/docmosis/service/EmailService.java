@@ -15,7 +15,8 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServ
 
 /**
  * EmailService is a class that is used for sending email via the GOV.UK Notify service.
- * For more detail, please view the documentation https://docs.notifications.service.gov.uk/java.html#send-an-email
+ * For more detail, please view the documentation
+ * <a href="https://docs.notifications.service.gov.uk/java.html#send-an-email">...</a>
  */
 @Slf4j
 @Service

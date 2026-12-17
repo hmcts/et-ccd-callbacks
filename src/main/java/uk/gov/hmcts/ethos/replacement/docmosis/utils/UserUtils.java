@@ -1,9 +1,15 @@
 package uk.gov.hmcts.ethos.replacement.docmosis.utils;
 
+import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.springframework.http.ResponseEntity;
+import uk.gov.hmcts.et.common.model.ccd.CaseUserAssignment;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.AccountIdByEmailResponse;
 import uk.gov.hmcts.ethos.replacement.docmosis.exceptions.GenericServiceException;
+
+import java.util.List;
+import java.util.Objects;
 
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.ET3ResponseConstants.ERROR_INVALID_USER_TOKEN;
 
@@ -49,5 +55,27 @@ public final class UserUtils {
             return accountIdByEmailResponseEntity.getBody().getUserIdentifier();
         }
         return StringUtils.EMPTY;
+    }
+
+    /**
+     * Checks whether the given user identifier is present in the list of case user assignments.
+     *
+     * <p>Comparison against each assignment's {@code userId} is case-insensitive. Returns
+     * {@code false} if {@code caseAssignments} is {@code null} or empty, or if {@code idamId}
+     * is {@code null} or blank. Any {@code null} elements in the list are safely ignored.</p>
+     *
+     * @param caseAssignments the case user assignments to search, or {@code null}
+     * @param idamId the IDAM user identifier to match, or {@code null}
+     * @return {@code true} if a non-null assignment has a {@code userId} matching {@code idamId}
+     *         (ignoring case); {@code false} otherwise
+     */
+    public static boolean hasCaseAssignment(List<CaseUserAssignment> caseAssignments, String idamId) {
+        if (CollectionUtils.isEmpty(caseAssignments) || StringUtils.isBlank(idamId)) {
+            return false;
+        }
+        return caseAssignments.stream()
+                .filter(Objects::nonNull)
+                .map(CaseUserAssignment::getUserId)
+                .anyMatch(userId -> Strings.CI.equals(userId, idamId));
     }
 }

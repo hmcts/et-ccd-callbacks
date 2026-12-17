@@ -22,6 +22,7 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServ
 @RequiredArgsConstructor
 public class EmailService {
     private final NotificationClient emailClient;
+    private final UserService userService;
 
     @Value("${case-details-url.exui}")
     private String exuiUrl;
@@ -37,6 +38,10 @@ public class EmailService {
      * @param personalisation A map of values that contains the personalised information.
      */
     public void sendEmail(String templateId, String emailAddress, Map<String, ?> personalisation) {
+
+        if (!userService.hasAccessToCase(personalisation, emailAddress)) {
+            return;
+        }
 
         String referenceId = UUID.randomUUID().toString();
         try {

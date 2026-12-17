@@ -10,6 +10,8 @@ import uk.gov.hmcts.et.common.model.ccd.types.RepresentedTypeC;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Stream;
 
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CASE_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CCD_ID;
@@ -103,5 +105,28 @@ public final class NotificationUtils {
         updatedPersonalisation.put(PERSONALISATION_KEY_CCD_ID, caseId);
         updatedPersonalisation.put(PERSONALISATION_KEY_CASE_ID, caseId);
         return updatedPersonalisation;
+    }
+
+    /**
+     * Extracts the CCD case identifier from the given notification personalisation map.
+     *
+     * <p>Looks up {@code caseId} first and falls back to {@code ccdId} if {@code caseId}
+     * is absent, {@code null}, or blank. Returns an empty string if the map is {@code null}
+     * or empty, or if neither key maps to a non-blank value.</p>
+     *
+     * @param personalisation the notification personalisation map to inspect, or {@code null}
+     * @return the extracted case identifier, or an empty string if unavailable
+     */
+    public static String getCaseIdFromPersonalisation(Map<String, ?> personalisation) {
+        if (MapUtils.isEmpty(personalisation)) {
+            return StringUtils.EMPTY;
+        }
+        return Stream.of(PERSONALISATION_KEY_CASE_ID, PERSONALISATION_KEY_CCD_ID)
+                .map(personalisation::get)
+                .filter(Objects::nonNull)
+                .map(Object::toString)
+                .filter(StringUtils::isNotBlank)
+                .findFirst()
+                .orElse(StringUtils.EMPTY);
     }
 }

@@ -5,8 +5,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import uk.gov.hmcts.et.common.model.ccd.CaseData;
+import uk.gov.hmcts.et.common.model.ccd.CaseUserAssignment;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.AccountIdByEmailResponse;
 import uk.gov.hmcts.ethos.replacement.docmosis.exceptions.GenericServiceException;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -51,5 +56,23 @@ final class UserUtilsTest {
         accountIdByEmailResponse.setUserIdentifier(USER_IDENTIFIER);
         accountIdByEmailResponseEntity = new ResponseEntity<>(accountIdByEmailResponse, HttpStatus.OK);
         assertThat(UserUtils.extractUserIdentifier(accountIdByEmailResponseEntity)).isEqualTo(USER_IDENTIFIER);
+    }
+
+    @Test
+    void theHasCaseAssignment() {
+        CaseUserAssignment nullUserAssignment = CaseUserAssignment.builder().userId(null).build();
+        CaseUserAssignment otherAssignment = CaseUserAssignment.builder().userId("other-user-id").build();
+        CaseUserAssignment matchingAssignment = CaseUserAssignment.builder().userId(USER_IDENTIFIER).build();
+
+        assertThat(UserUtils.hasCaseAssignment(null, USER_IDENTIFIER)).isFalse();
+        assertThat(UserUtils.hasCaseAssignment(List.of(), USER_IDENTIFIER)).isFalse();
+        assertThat(UserUtils.hasCaseAssignment(List.of(nullUserAssignment), null)).isFalse();
+        assertThat(UserUtils.hasCaseAssignment(List.of(matchingAssignment), "   ")).isFalse();
+        assertThat(UserUtils.hasCaseAssignment(Arrays.asList(null, nullUserAssignment, otherAssignment),
+                USER_IDENTIFIER)).isFalse();
+        assertThat(UserUtils.hasCaseAssignment(Arrays.asList(null, otherAssignment, matchingAssignment),
+                USER_IDENTIFIER)).isTrue();
+        assertThat(UserUtils.hasCaseAssignment(List.of(matchingAssignment),
+                USER_IDENTIFIER.toUpperCase(Locale.ROOT))).isTrue();
     }
 }

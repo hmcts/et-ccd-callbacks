@@ -121,4 +121,30 @@ final class NotificationUtilsTest {
                 .containsEntry(PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID)
                 .containsEntry(REPRESENTATIVE_ID, REPRESENTATIVE_ID);
     }
+
+    @Test
+    void theGetCaseIdFromPersonalisation() {
+        assertThat(NotificationUtils.getCaseIdFromPersonalisation(null)).isEmpty();
+        assertThat(NotificationUtils.getCaseIdFromPersonalisation(Map.of())).isEmpty();
+        assertThat(NotificationUtils.getCaseIdFromPersonalisation(Map.of(REPRESENTATIVE_ID, REPRESENTATIVE_ID)))
+                .isEmpty();
+
+        assertThat(NotificationUtils.getCaseIdFromPersonalisation(Map.of(PERSONALISATION_KEY_CASE_ID, TEST_CASE_ID)))
+                .isEqualTo(TEST_CASE_ID);
+        assertThat(NotificationUtils.getCaseIdFromPersonalisation(Map.of(PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID)))
+                .isEqualTo(TEST_CASE_ID);
+        assertThat(NotificationUtils.getCaseIdFromPersonalisation(
+                Map.of(PERSONALISATION_KEY_CASE_ID, TEST_CASE_ID, PERSONALISATION_KEY_CCD_ID, "9999999999999999")))
+                .isEqualTo(TEST_CASE_ID);
+
+        Map<String, Object> blankCaseIdWithCcdId = new HashMap<>();
+        blankCaseIdWithCcdId.put(PERSONALISATION_KEY_CASE_ID, "   ");
+        blankCaseIdWithCcdId.put(PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID);
+        assertThat(NotificationUtils.getCaseIdFromPersonalisation(blankCaseIdWithCcdId)).isEqualTo(TEST_CASE_ID);
+
+        Map<String, Object> nullValues = new HashMap<>();
+        nullValues.put(PERSONALISATION_KEY_CASE_ID, null);
+        nullValues.put(PERSONALISATION_KEY_CCD_ID, null);
+        assertThat(NotificationUtils.getCaseIdFromPersonalisation(nullValues)).isEmpty();
+    }
 }

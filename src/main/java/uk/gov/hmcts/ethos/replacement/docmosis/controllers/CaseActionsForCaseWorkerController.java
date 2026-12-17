@@ -183,8 +183,8 @@ public class CaseActionsForCaseWorkerController {
                     ? null
                     : callbackRequest.getCaseDetailsBefore().getCaseData();
             if (RESPONDENT_REVIEW_SUPPORT_TASK_EVENTS.contains(callbackRequest.getEventId())) {
-                supportTaskService.prepareRespondentReviewSupportTasks(caseData);
-                supportTaskService.prepareNewFlagArrangeSupportTask(caseData, caseDataBefore);
+                supportTaskService.prepareRespondentReviewSupportTasks(caseData, caseDataBefore);
+                supportTaskService.prepareArrangeSupportTask(caseData, caseDataBefore);
             } else if (NEW_FLAG_REVIEW_SUPPORT_TASK_EVENTS.contains(callbackRequest.getEventId())) {
                 supportTaskService.prepareNewFlagReviewSupportTasks(caseData, caseDataBefore);
             } else if (EVENT_MANAGE_FLAGS.equals(callbackRequest.getEventId())

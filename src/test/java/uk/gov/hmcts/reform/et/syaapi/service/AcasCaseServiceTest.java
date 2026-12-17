@@ -1,5 +1,7 @@
 package uk.gov.hmcts.reform.et.syaapi.service;
 
+import feign.FeignException;
+import feign.Request;
 import lombok.EqualsAndHashCode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,6 +35,7 @@ import uk.gov.hmcts.reform.et.syaapi.service.utils.data.TestDataProvider;
 import uk.gov.hmcts.reform.idam.client.IdamClient;
 import uk.gov.hmcts.reform.idam.client.models.UserInfo;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -285,25 +288,6 @@ class AcasCaseServiceTest {
     void shouldReturnVisibleAcasDocuments() {
         String caseId = EXAMPLE_CASE_ID;
         CaseDetails caseDetails = caseDetailsWithAcasDocuments();
-        SearchResult englandWalesSearchResult = SearchResult.builder()
-            .total(1)
-            .cases(List.of(caseDetails))
-            .build();
-        SearchResult scotlandSearchResult = SearchResult.builder()
-            .total(0)
-            .cases(null)
-            .build();
-
-        when(ccdApiClient.searchCases(
-            anyString(),
-            anyString(),
-            eq(EtSyaConstants.ENGLAND_CASE_TYPE), anyString()
-        )).thenReturn(englandWalesSearchResult);
-        when(ccdApiClient.searchCases(
-            anyString(),
-            anyString(),
-            eq(EtSyaConstants.SCOTLAND_CASE_TYPE), anyString()
-        )).thenReturn(scotlandSearchResult);
         when(ccdApiClient.getCase(anyString(), anyString(), eq(caseId))).thenReturn(caseDetails);
 
         doCallRealMethod().when(caseDocumentService).getDocumentUuid(isA(String.class));
@@ -315,6 +299,7 @@ class AcasCaseServiceTest {
         assertThat(documents)
             .extracting(CaseDocumentAcasResponse::getDocumentType)
             .containsExactlyInAnyOrder("ET1", "ET3");
+        verify(ccdApiClient, never()).searchCases(any(), any(), any(), any());
     }
 
     @Test
@@ -332,16 +317,6 @@ class AcasCaseServiceTest {
 
         String caseId = EXAMPLE_CASE_ID;
         when(featureToggleService.isAcasDocumentsPhase2Enabled()).thenReturn(true);
-        when(ccdApiClient.searchCases(
-            anyString(),
-            anyString(),
-            eq(EtSyaConstants.ENGLAND_CASE_TYPE), anyString()
-        )).thenReturn(SearchResult.builder().total(1).cases(List.of(caseDetails)).build());
-        when(ccdApiClient.searchCases(
-            anyString(),
-            anyString(),
-            eq(EtSyaConstants.SCOTLAND_CASE_TYPE), anyString()
-        )).thenReturn(SearchResult.builder().total(0).cases(null).build());
         when(ccdApiClient.getCase(anyString(), anyString(), eq(caseId))).thenReturn(caseDetails);
         doCallRealMethod().when(caseDocumentService).getDocumentUuid(isA(String.class));
         when(caseDocumentService.getDocumentDetails(any(), any()))
@@ -363,23 +338,20 @@ class AcasCaseServiceTest {
         ));
         return CaseDetails.builder()
             .id(Long.valueOf(EXAMPLE_CASE_ID))
+            .caseTypeId(EtSyaConstants.ENGLAND_CASE_TYPE)
             .data(EmployeeObjectMapper.mapCaseDataToLinkedHashMap(caseData))
             .build();
     }
 
-    private void mockCaseSearch(String token, List<CaseDetails> englandCases) {
-        lenient().when(ccdApiClient.searchCases(eq(token), anyString(),
-                                                eq(EtSyaConstants.ENGLAND_CASE_TYPE), anyString()))
-            .thenReturn(SearchResult.builder().total(englandCases.size()).cases(englandCases).build());
-        lenient().when(ccdApiClient.searchCases(eq(token), anyString(),
-                                                eq(EtSyaConstants.SCOTLAND_CASE_TYPE), anyString()))
-            .thenReturn(SearchResult.builder().total(0).cases(null).build());
+    private static Request feignRequest() {
+        return Request.create(Request.HttpMethod.GET, "/cases/" + EXAMPLE_CASE_ID, Map.of(), null,
+                              StandardCharsets.UTF_8, null);
     }
 
     private void mockAuthorisedCase() {
         CaseDetails caseDetails = caseWithVisibleAndHiddenDocs();
-        mockCaseSearch(CALLER_TOKEN, List.of(caseDetails));
-        mockCaseSearch(ADMIN_TOKEN, List.of(caseDetails));
+        lenient().when(ccdApiClient.getCase(eq(CALLER_TOKEN), anyString(), eq(EXAMPLE_CASE_ID)))
+            .thenReturn(caseDetails);
         lenient().when(ccdApiClient.getCase(eq(ADMIN_TOKEN), anyString(), eq(EXAMPLE_CASE_ID)))
             .thenReturn(caseDetails);
         lenient().doCallRealMethod().when(caseDocumentService).getDocumentUuid(isA(String.class));
@@ -398,13 +370,49 @@ class AcasCaseServiceTest {
 
     @Test
     void retrieveAcasDocumentsForbiddenWhenCallerCannotSeeCase() {
-        mockCaseSearch(CALLER_TOKEN, List.of());
+        when(ccdApiClient.getCase(eq(CALLER_TOKEN), anyString(), eq(EXAMPLE_CASE_ID)))
+            .thenThrow(new FeignException.Forbidden("Forbidden", feignRequest(), null, null));
+        assertRetrieveForbiddenWithoutAdminAccess();
+    }
+
+    @Test
+    void retrieveAcasDocumentsForbiddenWhenCaseNotFoundForCaller() {
+        when(ccdApiClient.getCase(eq(CALLER_TOKEN), anyString(), eq(EXAMPLE_CASE_ID)))
+            .thenThrow(new FeignException.NotFound("Not found", feignRequest(), null, null));
+        assertRetrieveForbiddenWithoutAdminAccess();
+    }
+
+    @Test
+    void retrieveAcasDocumentsForbiddenWhenCallerGetCaseReturnsNull() {
+        when(ccdApiClient.getCase(eq(CALLER_TOKEN), anyString(), eq(EXAMPLE_CASE_ID))).thenReturn(null);
+        assertRetrieveForbiddenWithoutAdminAccess();
+    }
+
+    @Test
+    void retrieveAcasDocumentsForbiddenWhenCaseIsNotEmploymentTribunalCaseType() {
+        CaseDetails caseDetails = caseWithVisibleAndHiddenDocs();
+        caseDetails.setCaseTypeId("ET_Admin");
+        when(ccdApiClient.getCase(eq(CALLER_TOKEN), anyString(), eq(EXAMPLE_CASE_ID))).thenReturn(caseDetails);
+        assertRetrieveForbiddenWithoutAdminAccess();
+    }
+
+    private void assertRetrieveForbiddenWithoutAdminAccess() {
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
             () -> acasCaseService.retrieveAcasDocuments(CALLER_TOKEN, EXAMPLE_CASE_ID));
         assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         verify(adminUserService, never()).getAdminUserToken();
-        verify(ccdApiClient, never()).searchCases(eq(ADMIN_TOKEN), any(), any(), any());
-        verify(ccdApiClient, never()).getCase(any(), any(), any());
+        verify(ccdApiClient, never()).getCase(eq(ADMIN_TOKEN), any(), any());
+        verify(ccdApiClient, never()).searchCases(any(), any(), any(), any());
+    }
+
+    @Test
+    void retrieveAcasDocumentsReturnsEmptyWhenAdminGetCaseHasNoData() {
+        lenient().when(ccdApiClient.getCase(eq(CALLER_TOKEN), anyString(), eq(EXAMPLE_CASE_ID)))
+            .thenReturn(caseWithVisibleAndHiddenDocs());
+        when(ccdApiClient.getCase(eq(ADMIN_TOKEN), anyString(), eq(EXAMPLE_CASE_ID)))
+            .thenReturn(CaseDetails.builder().id(Long.valueOf(EXAMPLE_CASE_ID)).build());
+
+        assertThat(acasCaseService.retrieveAcasDocuments(CALLER_TOKEN, EXAMPLE_CASE_ID)).isEmpty();
     }
 
     @Test
@@ -416,11 +424,26 @@ class AcasCaseServiceTest {
         assertThat(acasCaseService.retrieveAcasDocuments(CALLER_TOKEN, EXAMPLE_CASE_ID))
             .extracting(CaseDocumentAcasResponse::getDocumentId)
             .containsExactly(VISIBLE_DOC.toString());
+        verify(ccdApiClient, never()).searchCases(any(), any(), any(), any());
     }
 
     @Test
     void downloadAcasDocumentWhenDocumentBelongsToAuthorisedCase() {
         mockAuthorisedCase();
+        ResponseEntity<ByteArrayResource> binary = ResponseEntity.ok(new ByteArrayResource(new byte[]{1}));
+        when(caseDocumentService.downloadDocument(ADMIN_TOKEN, VISIBLE_DOC)).thenReturn(binary);
+
+        assertThat(acasCaseService.downloadAcasDocument(CALLER_TOKEN, VISIBLE_DOC, EXAMPLE_CASE_ID))
+            .isSameAs(binary);
+        verify(ccdApiClient, never()).searchCases(any(), any(), any(), any());
+    }
+
+    @Test
+    void downloadAcasDocumentWhenDocumentBelongsToAuthorisedScotlandCase() {
+        mockAuthorisedCase();
+        CaseDetails scotlandCase = caseWithVisibleAndHiddenDocs();
+        scotlandCase.setCaseTypeId(EtSyaConstants.SCOTLAND_CASE_TYPE);
+        when(ccdApiClient.getCase(eq(CALLER_TOKEN), anyString(), eq(EXAMPLE_CASE_ID))).thenReturn(scotlandCase);
         ResponseEntity<ByteArrayResource> binary = ResponseEntity.ok(new ByteArrayResource(new byte[]{1}));
         when(caseDocumentService.downloadDocument(ADMIN_TOKEN, VISIBLE_DOC)).thenReturn(binary);
 
@@ -450,13 +473,27 @@ class AcasCaseServiceTest {
 
     @Test
     void downloadAcasDocumentForbiddenWhenCallerCannotSeeCase() {
-        mockCaseSearch(CALLER_TOKEN, List.of());
+        when(ccdApiClient.getCase(eq(CALLER_TOKEN), anyString(), eq(EXAMPLE_CASE_ID)))
+            .thenThrow(new FeignException.Forbidden("Forbidden", feignRequest(), null, null));
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
             () -> acasCaseService.downloadAcasDocument(CALLER_TOKEN, VISIBLE_DOC, EXAMPLE_CASE_ID));
         assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         verify(caseDocumentService, never()).downloadDocument(any(), any());
-        verify(ccdApiClient, never()).getCase(any(), any(), any());
+        verify(ccdApiClient, never()).getCase(eq(ADMIN_TOKEN), any(), any());
+        verify(ccdApiClient, never()).searchCases(any(), any(), any(), any());
+    }
+
+    @Test
+    void downloadAcasDocumentForbiddenWhenAdminGetCaseReturnsNull() {
+        lenient().when(ccdApiClient.getCase(eq(CALLER_TOKEN), anyString(), eq(EXAMPLE_CASE_ID)))
+            .thenReturn(caseWithVisibleAndHiddenDocs());
+        when(ccdApiClient.getCase(eq(ADMIN_TOKEN), anyString(), eq(EXAMPLE_CASE_ID))).thenReturn(null);
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+            () -> acasCaseService.downloadAcasDocument(CALLER_TOKEN, VISIBLE_DOC, EXAMPLE_CASE_ID));
+        assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        verify(caseDocumentService, never()).downloadDocument(any(), any());
     }
 
     @Test
@@ -490,6 +527,7 @@ class AcasCaseServiceTest {
         ));
         return CaseDetails.builder()
             .id(Long.valueOf(EXAMPLE_CASE_ID))
+            .caseTypeId(EtSyaConstants.ENGLAND_CASE_TYPE)
             .data(EmployeeObjectMapper.mapCaseDataToLinkedHashMap(caseData))
             .build();
     }

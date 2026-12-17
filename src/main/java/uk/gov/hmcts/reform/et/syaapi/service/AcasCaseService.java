@@ -1,6 +1,7 @@
 package uk.gov.hmcts.reform.et.syaapi.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import feign.FeignException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
@@ -148,7 +149,17 @@ public class AcasCaseService {
      */
     public List<CaseDocumentAcasResponse> retrieveAcasDocuments(String authorisation, String caseId) {
         assertCallerCanAccessCase(authorisation, caseId);
-        return getDocumentUuids(buildCaseReferenceQuery(caseId));
+
+        String adminToken = adminUserService.getAdminUserToken();
+        CaseData caseData = getCaseDataById(adminToken, caseId);
+        if (caseData == null) {
+            return List.of();
+        }
+
+        List<CaseDocumentAcasResponse> documents = new ArrayList<>();
+        List<DocumentTypeItem> documentTypeItemList = getAllCaseDocuments(adminToken, documents, caseData);
+        addDocumentsToMap(adminToken, documents, documentTypeItemList);
+        return documents;
     }
 
     /**
@@ -200,71 +211,50 @@ public class AcasCaseService {
         if (caseId == null || !CCD_CASE_ID_PATTERN.matcher(caseId).matches()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid caseId");
         }
-        boolean visibleToCaller = searchEnglandScotlandCases(authorisation, buildCaseReferenceQuery(caseId))
-            .stream()
-            .anyMatch(caseDetails -> caseDetails.getId() != null && caseId.equals(caseDetails.getId().toString()));
-        if (!visibleToCaller) {
+        CaseDetails caseDetails;
+        try {
+            caseDetails = ccdApiClient.getCase(authorisation, authTokenGenerator.generate(), caseId);
+        } catch (FeignException.Forbidden | FeignException.NotFound ex) {
+            log.warn("ACAS caller is not entitled to case {}", caseId);
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, FORBIDDEN_MESSAGE, ex);
+        }
+        if (caseDetails == null || !isEmploymentTribunalCaseType(caseDetails.getCaseTypeId())) {
             log.warn("ACAS caller is not entitled to case {}", caseId);
             throw forbidden();
         }
     }
 
+    private static boolean isEmploymentTribunalCaseType(String caseTypeId) {
+        return ENGLAND_CASE_TYPE.equals(caseTypeId) || SCOTLAND_CASE_TYPE.equals(caseTypeId);
+    }
+
     private Set<UUID> getAcasVisibleDocumentIds(String adminToken, String caseId) {
+        CaseData caseData = getCaseDataById(adminToken, caseId);
+        if (caseData == null) {
+            return Set.of();
+        }
+
+        List<DocumentTypeItem> items = new ArrayList<>();
+        emptyIfNull(caseData.getRespondentCollection())
+            .forEach(respondent -> items.addAll(getSingleRespondentDocs(respondent)));
+        items.addAll(getDocumentCollectionDocs(caseData));
+        items.addAll(getEt1AttachmentDocs(caseData));
+
         Set<UUID> documentIds = new HashSet<>();
-        searchAndReturnCaseDataList(adminToken, buildCaseReferenceQuery(caseId)).forEach(caseData -> {
-            List<DocumentTypeItem> items = new ArrayList<>();
-            emptyIfNull(caseData.getRespondentCollection())
-                .forEach(respondent -> items.addAll(getSingleRespondentDocs(respondent)));
-            items.addAll(getDocumentCollectionDocs(caseData));
-            items.addAll(getEt1AttachmentDocs(caseData));
-            items.stream()
-                .map(item -> item.getValue() == null || item.getValue().getUploadedDocument() == null
-                    ? null
-                    : item.getValue().getUploadedDocument().getDocumentUrl())
-                .filter(url -> !isNullOrEmpty(url))
-                .map(caseDocumentService::getDocumentUuid)
-                .filter(Objects::nonNull)
-                .forEach(documentIds::add);
-        });
+        items.stream()
+            .filter(Objects::nonNull)
+            .map(item -> item.getValue() == null || item.getValue().getUploadedDocument() == null
+                ? null
+                : item.getValue().getUploadedDocument().getDocumentUrl())
+            .filter(url -> !isNullOrEmpty(url))
+            .map(caseDocumentService::getDocumentUuid)
+            .filter(Objects::nonNull)
+            .forEach(documentIds::add);
         return documentIds;
     }
 
     private static ResponseStatusException forbidden() {
         return new ResponseStatusException(HttpStatus.FORBIDDEN, FORBIDDEN_MESSAGE);
-    }
-
-    private static String buildCaseReferenceQuery(String caseId) {
-        return """
-            {
-              "size": %d,
-              "query": {
-                "bool": {
-                  "filter": [
-                    {
-                      "terms": {
-                        "reference.keyword": [%s],
-                        "boost": 1.0
-                      }
-                    }
-                  ],
-                  "boost": 1.0
-                }
-              }
-            }
-            """.formatted(MAX_ES_SIZE, caseId);
-    }
-
-    private List<CaseDocumentAcasResponse> getDocumentUuids(String query) {
-        String authorisation = adminUserService.getAdminUserToken();
-        List<CaseData> caseDataList = searchAndReturnCaseDataList(authorisation, query);
-
-        List<CaseDocumentAcasResponse> documents = new ArrayList<>();
-
-        caseDataList.stream()
-            .map(caseData -> getAllCaseDocuments(authorisation, documents, caseData))
-            .forEach(documentTypeItemList -> addDocumentsToMap(authorisation, documents, documentTypeItemList));
-
-        return documents;
     }
 
     private void addDocumentsToMap(String authorisation, List<CaseDocumentAcasResponse> documents,
@@ -432,13 +422,12 @@ public class AcasCaseService {
         return searchEnglandScotlandCases(authorisation, query);
     }
 
-    private List<CaseData> searchAndReturnCaseDataList(String authorisation, String query) {
-        List<CaseDetails> searchResults = searchEnglandScotlandCases(authorisation, query);
-        return searchResults.stream()
-            .map(caseDetails -> ccdApiClient.getCase(authorisation, authTokenGenerator.generate(),
-                String.valueOf(caseDetails.getId())))
-            .map(ccdCaseDetails -> convertCaseDataMapToCaseDataObject(ccdCaseDetails.getData()))
-            .toList();
+    private CaseData getCaseDataById(String adminToken, String caseId) {
+        CaseDetails caseDetails = ccdApiClient.getCase(adminToken, authTokenGenerator.generate(), caseId);
+        if (caseDetails == null || caseDetails.getData() == null) {
+            return null;
+        }
+        return convertCaseDataMapToCaseDataObject(caseDetails.getData());
     }
 
     /**

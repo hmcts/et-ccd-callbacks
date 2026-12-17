@@ -37,6 +37,18 @@ public class EmploymentRightsActService {
         this.eraStartDate = eraStartDate;
     }
 
+    public LocalDate getEraStartDate() {
+        return eraStartDate;
+    }
+
+    public boolean isEraOctober2026Enabled() {
+        return featureToggleService.isEraOctober2026Enabled();
+    }
+
+    public boolean isEraJanuary2027Enabled() {
+        return featureToggleService.isEraJanuary2027Enabled();
+    }
+
     /**
      * Checks if the case is submitted on or after the configured ERA start date and ERA feature is enabled.
      *

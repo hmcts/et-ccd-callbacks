@@ -1,9 +1,9 @@
 package uk.gov.hmcts.ethos.replacement.docmosis.service;
 
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.ObjectUtils;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.ecm.common.exceptions.DocumentManagementException;
 import uk.gov.hmcts.ecm.common.model.helper.TribunalOffice;
@@ -23,6 +23,7 @@ import uk.gov.hmcts.et.common.model.ccd.types.JurCodesType;
 import uk.gov.hmcts.et.common.model.ccd.types.RespondentSumType;
 import uk.gov.hmcts.et.common.model.ccd.types.VettingJurisdictionCodesType;
 import uk.gov.hmcts.ethos.replacement.docmosis.helpers.JurisdictionCodeHelper;
+import uk.gov.hmcts.ethos.replacement.docmosis.service.ai.Et1AiVettingService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.referencedata.jpaservice.JpaVenueService;
 import uk.gov.hmcts.ethos.replacement.docmosis.utils.IntWrapper;
 
@@ -83,7 +84,6 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.service.EmploymentRightsAc
 
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class Et1VettingService {
 
     public static final String ADDRESS_NOT_ENTERED = "Address not entered";
@@ -91,12 +91,37 @@ public class Et1VettingService {
     private final TornadoService tornadoService;
     private final JpaVenueService jpaVenueService;
     private final EmploymentRightsActService employmentRightsActService;
+    private final Et1AiVettingService et1AiVettingService;
+
+    public Et1VettingService(TornadoService tornadoService, JpaVenueService jpaVenueService,
+                             EmploymentRightsActService employmentRightsActService) {
+        this(tornadoService, jpaVenueService, employmentRightsActService, null);
+    }
+
+    @Autowired
+    public Et1VettingService(TornadoService tornadoService, JpaVenueService jpaVenueService,
+                             EmploymentRightsActService employmentRightsActService,
+                             @Autowired(required = false) Et1AiVettingService et1AiVettingService) {
+        this.tornadoService = tornadoService;
+        this.jpaVenueService = jpaVenueService;
+        this.employmentRightsActService = employmentRightsActService;
+        this.et1AiVettingService = et1AiVettingService;
+    }
 
     /**
      * Update et1VettingBeforeYouStart.
      * @param caseDetails Get caseId and Update caseData
      */
     public void initialiseEt1Vetting(CaseDetails caseDetails) {
+        initialiseEt1Vetting(caseDetails, null);
+    }
+
+    /**
+     * Update et1VettingBeforeYouStart with document extraction support.
+     * @param caseDetails Get caseId and Update caseData
+     * @param userToken user authorization token
+     */
+    public void initialiseEt1Vetting(CaseDetails caseDetails, String userToken) {
         caseDetails.getCaseData().setEt1VettingBeforeYouStart(initialBeforeYouStart(caseDetails));
         caseDetails.getCaseData().setEt1VettingClaimantDetailsMarkUp(
             getInitialClaimantDetailsMarkUp(caseDetails.getCaseData()));
@@ -105,6 +130,21 @@ public class Et1VettingService {
         populateRespondentAcasDetailsMarkUp(caseDetails.getCaseData());
         populateEraAssessmentMarkUp(caseDetails.getCaseData());
         initialEt1ReasonableAdjustments(caseDetails);
+        if (et1AiVettingService != null) {
+            et1AiVettingService.vetClaimAndPrepopulate(caseDetails, userToken);
+        }
+    }
+
+    /**
+     * Triggers background AI vetting on case submission so suggestions are cached before vetting starts.
+     *
+     * @param caseDetails submitted case details
+     * @param userToken user authorization token
+     */
+    public void triggerBackgroundAiVetting(CaseDetails caseDetails, String userToken) {
+        if (et1AiVettingService != null) {
+            et1AiVettingService.vetClaimInBackground(caseDetails, userToken);
+        }
     }
 
     private static void initialEt1ReasonableAdjustments(CaseDetails caseDetails) {
@@ -352,7 +392,7 @@ public class Et1VettingService {
             effectiveElapsedTime != null ? effectiveElapsedTime : "Not calculated");
     }
 
-    private String getDateOfLastEvent(CaseData caseData) {
+    private static String getDateOfLastEvent(CaseData caseData) {
         if (caseData == null) {
             return null;
         }
@@ -387,33 +427,54 @@ public class Et1VettingService {
      * @param caseData the case data containing claim and respondent details
      */
     private void populateEraAssessmentMarkUp(CaseData caseData) {
-        if (!employmentRightsActService.isEraOctober2026(caseData)) {
-            caseData.setEt1VettingEra(NOT_APPLICABLE);
-            caseData.setEt1VettingEraAssessmentMarkUp(null);
+        if (caseData == null) {
             return;
+        }
+        String markUp = computeEraAssessmentMarkUp(caseData, employmentRightsActService.isEraOctober2026(caseData));
+        if (!isNullOrEmpty(markUp)) {
+            caseData.setEt1VettingEraAssessmentMarkUp(markUp);
+            if (isNullOrEmpty(caseData.getEt1VettingEra()) || NOT_APPLICABLE.equals(caseData.getEt1VettingEra())) {
+                caseData.setEt1VettingEra(null);
+            }
+        } else {
+            caseData.setEt1VettingEraAssessmentMarkUp(null);
+            caseData.setEt1VettingEra(NOT_APPLICABLE);
+        }
+    }
+
+    /**
+     * Computes the ERA Limitation Assessment Markdown panel when ERA time-limit rules are active for the case
+     * and at least one respondent falls outside the pre-ERA 3-month limitation period.
+     *
+     * @param caseData the case data containing claim and respondent details
+     * @param isEraActive whether ERA time-limit rules apply to this case
+     * @return the ERA assessment markdown panel, or {@code null} if not triggered
+     */
+    public static String computeEraAssessmentMarkUp(CaseData caseData, boolean isEraActive) {
+        if (!isEraActive || caseData == null) {
+            return null;
         }
 
         List<RespondentSumTypeItem> respondentList = caseData.getRespondentCollection();
         if (CollectionUtils.isEmpty(respondentList)) {
-            caseData.setEt1VettingEra(NOT_APPLICABLE);
-            caseData.setEt1VettingEraAssessmentMarkUp(null);
-            return;
+            return null;
         }
 
         String dateOfLastEvent = getDateOfLastEvent(caseData);
         String receiptDate = caseData.getReceiptDate();
         if (isNullOrEmpty(dateOfLastEvent) || isNullOrEmpty(receiptDate)) {
-            caseData.setEt1VettingEra(NOT_APPLICABLE);
-            caseData.setEt1VettingEraAssessmentMarkUp(null);
-            return;
+            return null;
         }
 
         int count = Math.min(respondentList.size(), 6);
         StringBuilder triggeringRespondents = new StringBuilder();
 
-        for (int i = 0; i < count; i++) {
-            RespondentSumType respondent = respondentList.get(i).getValue();
-            int respondentNumber = i + 1;
+        for (int idx = 0; idx < count; idx++) {
+            RespondentSumType respondent = respondentList.get(idx).getValue();
+            if (respondent == null) {
+                continue;
+            }
+            int respondentNumber = idx + 1;
             String acasReceiptDate = respondent.getAcasCertificateReceiptDate();
             String acasIssueDate = respondent.getAcasCertificateIssueDate();
 
@@ -428,16 +489,7 @@ public class Et1VettingService {
             }
         }
 
-        if (!triggeringRespondents.isEmpty()) {
-            String markUp = ERA_ASSESSMENT_HEADER + triggeringRespondents;
-            caseData.setEt1VettingEraAssessmentMarkUp(markUp);
-            if (isNullOrEmpty(caseData.getEt1VettingEra()) || NOT_APPLICABLE.equals(caseData.getEt1VettingEra())) {
-                caseData.setEt1VettingEra(null);
-            }
-        } else {
-            caseData.setEt1VettingEraAssessmentMarkUp(null);
-            caseData.setEt1VettingEra(NOT_APPLICABLE);
-        }
+        return triggeringRespondents.isEmpty() ? null : ERA_ASSESSMENT_HEADER + triggeringRespondents;
     }
 
     private static boolean isMoreThan3Months(Period period) {
@@ -468,8 +520,8 @@ public class Et1VettingService {
         }
     }
 
-    private static String calculateLimitationDate(String dateOfLastEventStr, String acasReceiptDateStr,
-                                                   String acasIssueDateStr) {
+    public static String calculateLimitationDate(String dateOfLastEventStr, String acasReceiptDateStr,
+                                                 String acasIssueDateStr) {
         if (isNullOrEmpty(dateOfLastEventStr)) {
             return null;
         }

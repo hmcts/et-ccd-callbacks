@@ -56,6 +56,7 @@ There are two options for achieving this:
 - [Work Allocation with CFTLib](docs/work-allocation-cftlib.md)
 - [CCD Decentralisation](docs/decentralisation.md)
 - [How to Decentralise an Event or Field](docs/how-to-decentralise.md)
+- [HMCTS AI Gateway Integration](docs/ai-gateway.md)
 - [Subagent Orchestration Guide](docs/subagents.md)
 
 ### Postgres Database

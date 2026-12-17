@@ -12,6 +12,7 @@ import uk.gov.hmcts.et.common.model.ccd.types.ClaimantIndType;
 import uk.gov.hmcts.et.common.model.ccd.types.DocumentType;
 import uk.gov.hmcts.et.common.model.ccd.types.UploadedDocumentType;
 import uk.gov.hmcts.et.common.model.generic.BaseCaseData;
+import uk.gov.hmcts.ethos.replacement.docmosis.utils.NotificationUtils;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -47,6 +48,7 @@ import static uk.gov.hmcts.ecm.common.model.helper.DocumentConstants.TRIBUNAL_CO
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.InitialConsiderationConstants.RULE_29_NOTICE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_NUMBER;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_CITIZEN_HUB;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.MIGRATED_FROM_ECM;
 
 /**
  * Helper methods for the Upload Documents event.
@@ -90,6 +92,7 @@ public final class UploadDocumentHelper {
         personalisation.put("initialTitle", getClaimantTitleOrInitial(caseData));
         personalisation.put("lastName", getLastName(caseData.getClaimant()));
         personalisation.put(LINK_TO_CITIZEN_HUB, citizenHubLink);
+        personalisation.put(MIGRATED_FROM_ECM, NotificationUtils.getMigratedFromEcmOrEmpty(caseData));
         return personalisation;
     }
 

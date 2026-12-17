@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import uk.gov.hmcts.ethos.replacement.docmosis.utils.NotificationUtils;
 import uk.gov.service.notify.NotificationClient;
 import uk.gov.service.notify.NotificationClientException;
 
@@ -15,7 +16,8 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServ
 
 /**
  * EmailService is a class that is used for sending email via the GOV.UK Notify service.
- * For more detail, please view the documentation https://docs.notifications.service.gov.uk/java.html#send-an-email
+ * For more detail, please view the documentation
+ * <a href="https://docs.notifications.service.gov.uk/java.html#send-an-email">...</a>
  */
 @Slf4j
 @Service
@@ -31,13 +33,21 @@ public class EmailService {
     private String syrUrl;
 
     /**
-     * Sends email to an email address using a specified email template.
-     * @param templateId The template that of the email being sent.
-     * @param emailAddress The email address of the recipient.
-     * @param personalisation A map of values that contains the personalised information.
+     * Sends an email notification using the specified template and personalisation fields.
+     *
+     * <p>If the case has been migrated from ECM (as determined by
+     * {@link NotificationUtils#isCaseMigratedFromEcm(Map)}), the email is not sent and the method
+     * returns immediately. Otherwise, a unique reference ID is generated for tracking, and any
+     * {@link NotificationClientException} thrown by the email client is caught and logged.
+     *
+     * @param templateId      the identifier of the email template to use
+     * @param emailAddress    the recipient's email address
+     * @param personalisation a map of key-value pairs used to populate template placeholders
      */
     public void sendEmail(String templateId, String emailAddress, Map<String, ?> personalisation) {
-
+        if (NotificationUtils.isCaseMigratedFromEcm(personalisation)) {
+            return;
+        }
         String referenceId = UUID.randomUUID().toString();
         try {
             emailClient.sendEmail(

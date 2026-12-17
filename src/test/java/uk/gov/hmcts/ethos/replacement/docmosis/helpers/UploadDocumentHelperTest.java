@@ -26,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.ACCEPTED_STATE;
+import static uk.gov.hmcts.ecm.common.model.helper.Constants.NO;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 import static uk.gov.hmcts.ecm.common.model.helper.DocumentConstants.ACAS_CERTIFICATE;
 import static uk.gov.hmcts.ecm.common.model.helper.DocumentConstants.CLAIM_ACCEPTED;
@@ -51,6 +52,7 @@ import static uk.gov.hmcts.ecm.common.model.helper.DocumentConstants.TRIBUNAL_CA
 import static uk.gov.hmcts.ecm.common.model.helper.DocumentConstants.TRIBUNAL_CORRESPONDENCE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.InitialConsiderationConstants.RULE_29_NOTICE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_NUMBER;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.MIGRATED_FROM_ECM;
 
 public class UploadDocumentHelperTest {
     CCDRequest ccdRequest;
@@ -144,6 +146,39 @@ public class UploadDocumentHelperTest {
     }
 
     @ParameterizedTest
+    @MethodSource("migratedFromEcmArguments")
+    void buildPersonalisationForCaseRejection_withMigratedFromEcm(String migratedFromEcm,
+                                                                  String expectedMigratedFromEcm) {
+        caseData.setMigratedFromEcm(migratedFromEcm);
+        Map<String, String> expected = buildPersonalisation("F");
+        expected.put(MIGRATED_FROM_ECM, expectedMigratedFromEcm);
+
+        Map<String, String> actual = UploadDocumentHelper.buildPersonalisationForCaseRejection(
+                caseDetails.getCaseData(),
+                "link"
+        );
+
+        assertThat(actual, is(expected));
+    }
+
+    private static Stream<Arguments> migratedFromEcmArguments() {
+        return Stream.of(
+                Arguments.of(null, ""),
+                Arguments.of("   ", ""),
+                Arguments.of(YES, YES),
+                Arguments.of(NO, NO)
+        );
+    }
+
+    @Test
+    void convertLegacyDocsToNewDocNaming_whenCollectionIsNull_initialisesEmptyList() {
+        caseData.setDocumentCollection(null);
+        UploadDocumentHelper.convertLegacyDocsToNewDocNaming(caseData);
+        assertNotNull(caseData.getDocumentCollection());
+        assertTrue(caseData.getDocumentCollection().isEmpty());
+    }
+
+    @ParameterizedTest
     @MethodSource("convertLegacyDocsToNewDocNaming")
     void convertLegacyDocsToNewDocNaming(String docType, String topLevel) {
         caseData = new CaseDataBuilder()
@@ -221,6 +256,7 @@ public class UploadDocumentHelperTest {
         personalisation.put("initialTitle", initialTitle);
         personalisation.put("lastName", "Last");
         personalisation.put("linkToCitizenHub", "link");
+        personalisation.put(MIGRATED_FROM_ECM, "");
         return personalisation;
     }
 

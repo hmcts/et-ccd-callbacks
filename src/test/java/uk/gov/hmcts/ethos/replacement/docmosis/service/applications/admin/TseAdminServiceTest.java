@@ -466,6 +466,7 @@ class TseAdminServiceTest {
         personalisation.put("name", expectedName);
         personalisation.put("linkToExUI", XUI_URL + CASE_ID);
         personalisation.put("linkToCitizenHub", CITIZEN_URL + CASE_ID);
+        personalisation.put("migratedFromEcm", "");
         return personalisation;
     }
 

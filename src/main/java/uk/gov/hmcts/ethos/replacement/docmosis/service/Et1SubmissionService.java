@@ -20,6 +20,7 @@ import uk.gov.hmcts.et.common.model.ccd.types.AdditionalCaseInfoType;
 import uk.gov.hmcts.et.common.model.ccd.types.UploadedDocumentType;
 import uk.gov.hmcts.ethos.replacement.docmosis.helpers.DocumentHelper;
 import uk.gov.hmcts.ethos.replacement.docmosis.helpers.FlagsImageHelper;
+import uk.gov.hmcts.ethos.replacement.docmosis.utils.NotificationUtils;
 
 import java.io.IOException;
 import java.time.LocalDate;
@@ -49,6 +50,7 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServ
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CLAIMANT;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.ENGLISH_LANGUAGE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_CITIZEN_HUB;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.MIGRATED_FROM_ECM;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.DocumentHelper.createDocumentTypeItem;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Helper.getFirstListItem;
@@ -238,19 +240,20 @@ public class Et1SubmissionService {
     }
 
     public void sendEt1ConfirmationMyHmcts(CaseDetails caseDetails, String userToken) {
-        log.info("Sending ET1 confirmation email for case {}", caseDetails.getCaseId());
+        log.info("Sending ET1 confirmation email for case (my hmcts) {}", caseDetails.getCaseId());
         UserDetails userDetails = userIdamService.getUserDetails(userToken);
         emailService.sendEmail(et1ProfessionalSubmissionTemplateId,
                 userDetails.getEmail(),
                 Map.of(CASE_NUMBER, caseDetails.getCaseId(),
                         "firstName", userDetails.getFirstName(),
                         "lastName", userDetails.getLastName(),
-                        CLAIMANT, caseDetails.getCaseData().getClaimant()));
+                        CLAIMANT, caseDetails.getCaseData().getClaimant(), MIGRATED_FROM_ECM,
+                        NotificationUtils.getMigratedFromEcmOrEmpty(caseDetails.getCaseData())));
     }
 
     public void sendEt1ConfirmationClaimant(CaseDetails caseDetails, String userToken) {
         try {
-            log.info("Sending ET1 confirmation email for case {}", caseDetails.getCaseId());
+            log.info("Sending ET1 confirmation email for case (claimant) {}", caseDetails.getCaseId());
             UserDetails userDetails = userIdamService.getUserDetails(userToken);
             String templateId = WELSH_LANGUAGE.equals(findLanguagePreference(caseDetails.getCaseData()))
                     ? claimantSubmissionTemplateIdWelsh
@@ -262,7 +265,8 @@ public class Et1SubmissionService {
                                     : caseDetails.getCaseData().getEthosCaseReference(),
                             "firstName", userDetails.getFirstName(),
                             "lastName", userDetails.getLastName(),
-                            LINK_TO_CITIZEN_HUB, emailService.getCitizenCaseLink(caseDetails.getCaseId())
+                            LINK_TO_CITIZEN_HUB, emailService.getCitizenCaseLink(caseDetails.getCaseId()),
+                            MIGRATED_FROM_ECM, NotificationUtils.getMigratedFromEcmOrEmpty(caseDetails.getCaseData())
                     ));
 
         } catch (Exception e) {

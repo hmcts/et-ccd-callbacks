@@ -12,6 +12,7 @@ import uk.gov.hmcts.et.common.model.ccd.items.RepresentedTypeRItem;
 import uk.gov.hmcts.et.common.model.ccd.items.RespondentSumTypeItem;
 import uk.gov.hmcts.et.common.model.ccd.types.Organisation;
 import uk.gov.hmcts.et.common.model.ccd.types.RepresentedTypeR;
+import uk.gov.hmcts.ethos.replacement.docmosis.service.UserService;
 import uk.gov.hmcts.reform.et.syaapi.model.CaseTestData;
 import uk.gov.hmcts.reform.et.syaapi.notification.NotificationsProperties;
 import uk.gov.hmcts.reform.et.syaapi.service.NotificationService.CoreEmailDetails;
@@ -43,6 +44,9 @@ class NotificationPseServiceTest {
     private FeatureToggleService featureToggleService;
     @Mock
     private CoreEmailDetails details;
+    @Mock
+    private UserService userService;
+
     private NotificationPseService notificationPseService;
 
     private CaseTestData caseTestData;
@@ -56,7 +60,8 @@ class NotificationPseServiceTest {
         NotificationService notificationService = new NotificationService(
             notificationClient,
             notificationsProperties,
-            featureToggleService
+            featureToggleService,
+            userService
         );
         notificationPseService = new NotificationPseService(
             notificationClient,
@@ -64,6 +69,7 @@ class NotificationPseServiceTest {
             notificationService
         );
 
+        given(userService.hasAccessToCase(any(), any())).willReturn(true);
         given(notificationsProperties.getPseRespondentResponseTemplateId())
             .willReturn("respondentResponseTemplateId");
         given(notificationsProperties.getPseClaimantResponseYesTemplateId())

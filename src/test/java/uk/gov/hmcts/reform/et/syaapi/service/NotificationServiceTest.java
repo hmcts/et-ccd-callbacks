@@ -36,6 +36,7 @@ import uk.gov.hmcts.et.common.model.ccd.types.SendNotificationType;
 import uk.gov.hmcts.et.common.model.ccd.types.SendNotificationTypeItem;
 import uk.gov.hmcts.et.common.model.ccd.types.UploadedDocumentType;
 import uk.gov.hmcts.et.common.model.ccd.types.citizenhub.ClaimantTse;
+import uk.gov.hmcts.ethos.replacement.docmosis.service.UserService;
 import uk.gov.hmcts.reform.et.syaapi.exception.NotificationException;
 import uk.gov.hmcts.reform.et.syaapi.model.CaseTestData;
 import uk.gov.hmcts.reform.et.syaapi.models.CaseRequest;
@@ -117,6 +118,8 @@ class NotificationServiceTest {
     private CoreEmailDetails details;
     @Mock
     private FeatureToggleService featureToggleService;
+    @Mock
+    private UserService userService;
     private ClaimantHearingPreference claimantHearingPreference;
     @Captor
     ArgumentCaptor<Map<String, Object>> respondentParametersCaptor;
@@ -131,8 +134,9 @@ class NotificationServiceTest {
         notificationClient = mock(NotificationClient.class);
         notificationsProperties = mock(NotificationsProperties.class);
         notificationService = new NotificationService(
-            notificationClient, notificationsProperties, featureToggleService);
+            notificationClient, notificationsProperties, featureToggleService, userService);
 
+        given(userService.hasAccessToCase(any(), any())).willReturn(true);
         given(notificationClient.sendEmail(anyString(), anyString(), any(), anyString()))
             .willReturn(TestConstants.INPUT_SEND_EMAIL_RESPONSE);
         given(notificationsProperties.getCySubmitCaseEmailTemplateId())
@@ -288,7 +292,7 @@ class NotificationServiceTest {
     private SendEmailResponse mockSendEmailResponse() {
         notificationClient = mock(NotificationClient.class);
         notificationService = new NotificationService(
-            notificationClient, notificationsProperties, featureToggleService);
+            notificationClient, notificationsProperties, featureToggleService, userService);
         doReturn(TestConstants.INPUT_SEND_EMAIL_RESPONSE).when(notificationClient)
             .sendEmail(TestConstants.TEST_TEMPLATE_API_KEY,
                        TestConstants.TEST_EMAIL, parameters, TestConstants.REFERENCE_STRING);

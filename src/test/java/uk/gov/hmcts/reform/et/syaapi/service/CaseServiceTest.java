@@ -86,6 +86,7 @@ import static uk.gov.hmcts.ecm.common.model.helper.Constants.RESPONDENT_TITLE;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.SUBMITTED;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.SUBMITTED_STATE;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.TSE_APP_STRIKE_OUT_ALL_OR_PART_OF_A_CLAIM;
+import static uk.gov.hmcts.ecm.common.model.helper.Constants.TSE_APP_VARY_OR_REVOKE_AN_ORDER;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 import static uk.gov.hmcts.ecm.common.model.helper.DocumentConstants.APP_TO_AMEND_RESPONSE;
 import static uk.gov.hmcts.ecm.common.model.helper.DocumentConstants.APP_TO_STRIKE_OUT_ALL_OR_PART_OF_THE_CLAIM;
@@ -967,7 +968,7 @@ class CaseServiceTest {
     void shouldUseVaryOrRevokeLabelInRespondentTsePdfName() throws Exception {
         when(pdfUploadService.convertRespondentTseIntoMultipartFile(any(), any(), anyString()))
             .thenReturn(tsePdfMultipartFileMock);
-        caseTestData.getRespondentTse().setContactApplicationClaimantType("Vary/revoke an order");
+        caseTestData.getRespondentTse().setContactApplicationType(TSE_APP_VARY_OR_REVOKE_AN_ORDER);
 
         caseService.uploadRespondentTseAsPdf(
             TEST_SERVICE_AUTH_TOKEN,

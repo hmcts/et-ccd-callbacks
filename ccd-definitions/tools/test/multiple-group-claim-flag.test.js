@@ -24,6 +24,21 @@ const loadRows = (jurisdiction, sheet, production) => {
     .flatMap(file => JSON.parse(fs.readFileSync(path.join(directory, file), 'utf8')));
 };
 
+const expandAccessControl = rows =>
+  rows.flatMap(row => {
+    if (Array.isArray(row.AccessControl)) {
+      const { AccessControl, ...rest } = row;
+      return AccessControl.flatMap(entry =>
+        entry.UserRoles.map(UserRole => ({ ...rest, UserRole, CRUD: entry.CRUD }))
+      );
+    }
+    if (Array.isArray(row.UserRoles)) {
+      const { UserRoles, ...rest } = row;
+      return UserRoles.map(UserRole => ({ ...rest, UserRole }));
+    }
+    return [row];
+  });
+
 const filterByCaseType = (rows, caseType) =>
   rows.filter(row => (row.CaseTypeID || row.CaseTypeId) === caseType);
 
@@ -101,9 +116,12 @@ for (const [jurisdiction, singleCaseType, multipleCaseType, roleSuffix] of juris
       'caseworker-employment-legalrep-solicitor',
     ].sort();
     for (const id of bannerIds) {
-      const auths = filterByCaseType(fieldAuths, singleCaseType).filter(
+      const rawAuths = filterByCaseType(fieldAuths, singleCaseType).filter(
         row => row.CaseFieldID === id
       );
+      assert.equal(rawAuths.length, 1);
+      assert.ok(Array.isArray(rawAuths[0].AccessControl));
+      const auths = expandAccessControl(rawAuths);
       assert.deepEqual(
         auths.map(row => row.UserRole).sort(),
         expectedRoles

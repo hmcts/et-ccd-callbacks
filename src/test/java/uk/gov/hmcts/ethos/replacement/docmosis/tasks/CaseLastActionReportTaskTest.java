@@ -116,11 +116,11 @@ class CaseLastActionReportTaskTest {
         assertThat(decodedCsv).isEqualTo(
                 CaseLastActionReportTask.CSV_HEADER + "\n"
                         + CASE_REF_2 + ",6000002/2025,Multiple,London Central,Standard Track,"
-                        + "2025-01-02,Submitted,Plain note,ACCEPT_CASE,2025-01-10T09:30\n"
+                        + "2025-01-02,Submitted,Plain note,ACCEPT_CASE,2025-01-10T09:30,2025-01-10\n"
                         + CASE_REF_1 + ",6000001/2025,Single,Manchester,Short Track,"
                         + "2025-01-01,Accepted,\"Note with, comma and \"\"quotes\"\"\nline2\","
-                        + "LIST_HEARING,2025-02-15T14:00\n"
-                        + "1780061249000627,6000003/2025,Single,Leeds,,,Submitted,,,");
+                        + "LIST_HEARING,2025-02-15T14:00,2025-02-15\n"
+                        + "1780061249000627,6000003/2025,Single,Leeds,,,Submitted,,,,");
     }
 
     @Test

@@ -103,7 +103,24 @@ public class UserService {
         if (StringUtils.isBlank(idamId)) {
             return false;
         }
+        UserDetails userDetails = getUserDetails(idamId);
+        if (!UserUtils.checkUserRoles(userDetails)) {
+            return false;
+        }
         List<CaseUserAssignment> caseAssignments = caseAccessService.getCaseUserAssignmentsById(caseId);
         return UserUtils.hasCaseAssignment(caseAssignments, idamId);
+    }
+
+    /**
+     * Retrieves the IDAM user details for the given user identifier.
+     *
+     * <p>Obtains an admin user authorisation token via {@link AdminUserService#getAdminUserToken()}
+     * and queries IDAM via {@link UserIdamService#getUserDetailsById(String, String)}.</p>
+     *
+     * @param userId the IDAM user identifier whose details are to be retrieved
+     * @return the {@link UserDetails} returned by IDAM for the specified user
+     */
+    public UserDetails getUserDetails(String userId) {
+        return userIdamService.getUserDetailsById(adminUserService.getAdminUserToken(), userId);
     }
 }

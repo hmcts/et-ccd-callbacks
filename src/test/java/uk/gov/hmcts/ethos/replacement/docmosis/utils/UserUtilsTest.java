@@ -4,6 +4,7 @@ import lombok.SneakyThrows;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import uk.gov.hmcts.ecm.common.idam.models.UserDetails;
 import uk.gov.hmcts.et.common.model.ccd.CaseData;
 import uk.gov.hmcts.et.common.model.ccd.CaseUserAssignment;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.AccountIdByEmailResponse;
@@ -74,5 +75,39 @@ final class UserUtilsTest {
                 USER_IDENTIFIER)).isTrue();
         assertThat(UserUtils.hasCaseAssignment(List.of(matchingAssignment),
                 USER_IDENTIFIER.toUpperCase(Locale.ROOT))).isTrue();
+    }
+
+    @Test
+    void theCheckUserRoles() {
+        // when user details is null should return false
+        assertThat(UserUtils.checkUserRoles(null)).isFalse();
+
+        // when user details has null roles should return false
+        UserDetails userDetails = new UserDetails();
+        assertThat(UserUtils.checkUserRoles(userDetails)).isFalse();
+
+        // when user details has empty roles should return false
+        userDetails.setRoles(List.of());
+        assertThat(UserUtils.checkUserRoles(userDetails)).isFalse();
+
+        // when user details has only null, blank, or non-caseworker roles should return false
+        userDetails.setRoles(Arrays.asList(null, "", "   ", "citizen"));
+        assertThat(UserUtils.checkUserRoles(userDetails)).isFalse();
+
+        // when user details has a matching caseworker role should return true
+        userDetails.setRoles(Arrays.asList(null, "citizen", "caseworker-employment-api"));
+        assertThat(UserUtils.checkUserRoles(userDetails)).isTrue();
+        userDetails.setRoles(List.of("caseworker-employment-englandwales"));
+        assertThat(UserUtils.checkUserRoles(userDetails)).isTrue();
+        userDetails.setRoles(List.of("caseworker-employment-scotland"));
+        assertThat(UserUtils.checkUserRoles(userDetails)).isTrue();
+        userDetails.setRoles(List.of("caseworker-employment"));
+        assertThat(UserUtils.checkUserRoles(userDetails)).isTrue();
+        userDetails.setRoles(List.of("caseworker"));
+        assertThat(UserUtils.checkUserRoles(userDetails)).isTrue();
+
+        // when user details has a matching role with different case and surrounding whitespace should return true
+        userDetails.setRoles(List.of("  CASEWORKER-EMPLOYMENT-SCOTLAND  "));
+        assertThat(UserUtils.checkUserRoles(userDetails)).isTrue();
     }
 }

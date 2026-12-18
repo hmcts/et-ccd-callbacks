@@ -101,21 +101,36 @@ class UserServiceTest {
     void theHasAccessToCase() {
         // when personalisation does not contain case id should return true without calling downstream services
         assertThat(userService.hasAccessToCase(Map.of(), USER_EMAIL)).isTrue();
-        verifyNoInteractions(organisationClient, caseAccessService);
+        verifyNoInteractions(organisationClient, userIdamService, caseAccessService);
 
         // when email is blank should return false without calling downstream services
         assertThat(userService.hasAccessToCase(Map.of(PERSONALISATION_KEY_CASE_ID, CASE_ID), StringUtils.EMPTY))
                 .isFalse();
-        verifyNoInteractions(organisationClient, caseAccessService);
+        verifyNoInteractions(organisationClient, userIdamService, caseAccessService);
 
-        // when account id is not found should return false without calling case access service
+        // when account id is not found should return false without calling user idam or case access service
         stubAccountIdLookup(null, HttpStatus.NOT_FOUND);
+        assertThat(userService.hasAccessToCase(Map.of(PERSONALISATION_KEY_CASE_ID, CASE_ID), USER_EMAIL))
+                .isFalse();
+        verifyNoInteractions(userIdamService, caseAccessService);
+
+        // when user details are not found should return false without calling case access service
+        stubAccountIdLookup(USER_ID, HttpStatus.OK);
+        when(userIdamService.getUserDetailsById(ADMIN_USER_TOKEN, USER_ID)).thenReturn(null);
+        assertThat(userService.hasAccessToCase(Map.of(PERSONALISATION_KEY_CASE_ID, CASE_ID), USER_EMAIL))
+                .isFalse();
+        verifyNoInteractions(caseAccessService);
+
+        // when user does not have a recognised caseworker role should return false without calling case access service
+        UserDetails userDetails = new UserDetails();
+        userDetails.setRoles(List.of("citizen"));
+        when(userIdamService.getUserDetailsById(ADMIN_USER_TOKEN, USER_ID)).thenReturn(userDetails);
         assertThat(userService.hasAccessToCase(Map.of(PERSONALISATION_KEY_CASE_ID, CASE_ID), USER_EMAIL))
                 .isFalse();
         verifyNoInteractions(caseAccessService);
 
         // when case assignments list is empty should return false
-        stubAccountIdLookup(USER_ID, HttpStatus.OK);
+        userDetails.setRoles(List.of("caseworker"));
         when(caseAccessService.getCaseUserAssignmentsById(CASE_ID)).thenReturn(List.of());
         assertThat(userService.hasAccessToCase(Map.of(PERSONALISATION_KEY_CASE_ID, CASE_ID), USER_EMAIL))
                 .isFalse();

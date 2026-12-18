@@ -1,15 +1,19 @@
 package uk.gov.hmcts.ethos.replacement.docmosis.service.et3coverage;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.et.common.model.ccd.CaseData;
+import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.Et3ProcessingRun;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.et3coverage.Et3CoverageReport.Item;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.et3coverage.Et3CoverageReport.Summary;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.TableMarkupConstants.TABLE_STRING;
 
@@ -37,6 +41,12 @@ public class Et3CoverageService {
     private final Et3CoverageClient client;
     private final Et3StatementExtractor statementExtractor;
     private final Map<String, List<String>> warningsSeen = new ConcurrentHashMap<>();
+
+    @Autowired(required = false)
+    private Et3ProcessingRunStore processingRuns;
+
+    @Autowired(required = false)
+    private ObjectMapper objectMapper;
 
     /**
      * Removes the coverage table from the display field so a saved case does not keep it.
@@ -73,6 +83,10 @@ public class Et3CoverageService {
                 return seen;
             }
         }
+        Et3CoverageReport stored = storedReport(caseId);
+        if (stored != null) {
+            return warningsFor(stored, statementExtractor.extract(caseData, userToken, caseId));
+        }
         return prepare(caseData, caseId, userToken).warnings();
     }
 
@@ -85,6 +99,10 @@ public class Et3CoverageService {
      * @return markdown for the coverage table
      */
     public String markdown(CaseData caseData, String caseId, String userToken) {
+        Et3CoverageReport stored = storedReport(caseId);
+        if (stored != null) {
+            return markdownFor(stored, statementExtractor.extract(caseData, userToken, caseId));
+        }
         Prepared prepared = prepare(caseData, caseId, userToken);
         if (caseId != null) {
             warningsSeen.put(caseId, prepared.warnings());
@@ -108,6 +126,29 @@ public class Et3CoverageService {
         } catch (Et3CoverageException ex) {
             log.warn("Coverage check failed for case {} ({})", caseId, ex.getClass().getSimpleName());
             return Et3CoverageView.statusOnly(Et3CoverageView.UNAVAILABLE);
+        }
+    }
+
+    private Et3CoverageReport storedReport(String caseId) {
+        if (processingRuns == null || objectMapper == null || caseId == null) {
+            return null;
+        }
+        long caseReference;
+        try {
+            caseReference = Long.parseLong(caseId.trim());
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+        Optional<Et3ProcessingRun> latest = processingRuns.latest(caseReference);
+        if (latest.isEmpty()) {
+            return null;
+        }
+        try {
+            return objectMapper.readValue(latest.get().getReportJson(), Et3CoverageReport.class);
+        } catch (Exception ex) {
+            log.warn("Stored ET3 processing run for case {} could not be read ({})",
+                    caseId, ex.getClass().getSimpleName());
+            return null;
         }
     }
 

@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -25,6 +26,8 @@ import uk.gov.hmcts.ethos.replacement.docmosis.helpers.FlagsImageHelper;
 import uk.gov.hmcts.ethos.replacement.docmosis.helpers.PhoneNumberValidator;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.CaseManagementForCaseWorkerService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.Et3ResponseService;
+import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.AiJobType;
+import uk.gov.hmcts.ethos.replacement.docmosis.service.ai.AiJobQueueService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.et3coverage.Et3CoverageService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.noc.AmendRepresentativeContactService;
 
@@ -51,18 +54,22 @@ public class Et3ResponseController {
     private final AmendRepresentativeContactService amendRepresentativeContactService;
     private final Et3CoverageService et3CoverageService;
     private final boolean et3CoverageEnabled;
+    private final AiJobQueueService jobQueueService;
 
+    @Autowired
     public Et3ResponseController(
             Et3ResponseService et3ResponseService,
             CaseManagementForCaseWorkerService caseManagementForCaseWorkerService,
             AmendRepresentativeContactService amendRepresentativeContactService,
             Et3CoverageService et3CoverageService,
-            @Value("${et3-coverage.enabled:false}") boolean et3CoverageEnabled) {
+            @Value("${et3-coverage.enabled:false}") boolean et3CoverageEnabled,
+            @Autowired(required = false) AiJobQueueService jobQueueService) {
         this.et3ResponseService = et3ResponseService;
         this.caseManagementForCaseWorkerService = caseManagementForCaseWorkerService;
         this.amendRepresentativeContactService = amendRepresentativeContactService;
         this.et3CoverageService = et3CoverageService;
         this.et3CoverageEnabled = et3CoverageEnabled;
+        this.jobQueueService = jobQueueService;
     }
 
     /**
@@ -362,8 +369,19 @@ public class Et3ResponseController {
         Et3ResponseHelper.resetEt3FormFields(caseData);
         caseManagementForCaseWorkerService.setNextListedDate(caseData);
         caseManagementForCaseWorkerService.updateWorkAllocationField(new ArrayList<>(), caseData);
+        enqueueProcessing(ccdRequest);
 
         return getCallbackRespEntityNoErrors(caseData);
+    }
+
+    private void enqueueProcessing(CCDRequest ccdRequest) {
+        if (!et3CoverageEnabled || jobQueueService == null || ccdRequest.getCaseDetails() == null) {
+            return;
+        }
+        jobQueueService.enqueueOrRequeueTerminal(
+                ccdRequest.getCaseDetails().getCaseId(),
+                ccdRequest.getCaseDetails().getCaseTypeId(),
+                AiJobType.ET3_PROCESSING);
     }
 
     /**

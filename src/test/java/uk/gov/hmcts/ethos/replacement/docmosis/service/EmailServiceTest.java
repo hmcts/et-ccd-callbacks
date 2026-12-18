@@ -35,6 +35,9 @@ class EmailServiceTest {
     @Mock
     private transient NotificationClient emailClient;
 
+    @Mock
+    private transient UserService userService;
+
     private SendEmailResponse sendEmailResponse;
 
     @BeforeEach
@@ -64,8 +67,9 @@ class EmailServiceTest {
     void sendEmail_success() throws NotificationClientException {
         when(emailClient.sendEmail(anyString(), anyString(), anyMap(), anyString()))
             .thenReturn(sendEmailResponse);
-
-        emailService.sendEmail("templateId", "emailAddress", createPersonalisation());
+        Map<String, String> personalisation = createPersonalisation();
+        when(userService.hasAccessToCase(personalisation, "emailAddress")).thenReturn(true);
+        emailService.sendEmail("templateId", "emailAddress", personalisation);
 
         verify(emailClient, times(1)).sendEmail(anyString(), anyString(), anyMap(), anyString());
     }
@@ -100,6 +104,7 @@ class EmailServiceTest {
 
     @Test
     void sendEmail_fail() throws NotificationClientException {
+        when(userService.hasAccessToCase(createPersonalisation(), "emailAddress")).thenReturn(true);
         when(emailClient.sendEmail(anyString(), anyString(), anyMap(), anyString()))
             .thenThrow(new NotificationClientException("FailedToSendEmail"));
         assertDoesNotThrow(() -> emailService.sendEmail("templateId", "emailAddress", createPersonalisation()));

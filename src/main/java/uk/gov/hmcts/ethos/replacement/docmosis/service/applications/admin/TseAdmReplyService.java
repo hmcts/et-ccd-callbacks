@@ -28,6 +28,7 @@ import uk.gov.hmcts.ethos.replacement.docmosis.service.EmailService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.FeatureToggleService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.TornadoService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.applications.TseService;
+import uk.gov.hmcts.ethos.replacement.docmosis.utils.NotificationUtils;
 import uk.gov.hmcts.ethos.replacement.docmosis.utils.TSEAdminEmailRecipientsData;
 import uk.gov.service.notify.NotificationClientException;
 
@@ -274,7 +275,7 @@ public class TseAdmReplyService {
             }
         } catch (IOException ioException) {
             log.error("Source: TseAdmReplyService, method - getUploadedDocumentContent. "
-                    + "Error downloading uploaded document binary content: " + ioException.getMessage());
+                    + "Error downloading uploaded document binary content: {}", ioException.getMessage());
         }
 
         return uploadedDocContent;
@@ -366,9 +367,9 @@ public class TseAdmReplyService {
             personalisation.put("customisedText", customText);
             personalisation.put("linkToUploadedPdfDocumentBinary", prepareUpload(adminReplyPdfDocContent));
         } catch (NotificationClientException notificationClientEx) {
-            log.error("Attaching pdf content to email failed: " + notificationClientEx.getMessage());
+            log.error("Attaching pdf content to email failed: {}", notificationClientEx.getMessage());
         }
-        return personalisation;
+        return NotificationUtils.addCaseIdToPersonalisation(personalisation, caseId);
     }
 
     /**
@@ -376,7 +377,7 @@ public class TseAdmReplyService {
      * adds it to the case doc collection.
      *
      * @param caseDetails details of the case from which required fields are extracted
-     * @param userToken autherisation token to use for generating an event document
+     * @param userToken authorisation token to use for generating an event document
      */
     public void addTseAdmReplyPdfToDocCollection(CaseDetails caseDetails, String userToken) {
         CaseData caseData = caseDetails.getCaseData();

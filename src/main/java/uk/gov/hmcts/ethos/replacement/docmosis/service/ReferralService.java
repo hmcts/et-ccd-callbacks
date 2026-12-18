@@ -88,7 +88,8 @@ public class ReferralService {
         }
 
         String caseLink = emailService.getExuiCaseLink(details.getCaseId());
-        var personalisation = ReferralHelper.buildPersonalisation(caseData, leadCase, refNumber, isNew, name, caseLink);
+        var personalisation = ReferralHelper.buildPersonalisation(caseData, leadCase, refNumber, isNew, name, caseLink,
+                details.getCaseId());
         emailService.sendEmail(referralTemplateId, email, personalisation);
     }
 }

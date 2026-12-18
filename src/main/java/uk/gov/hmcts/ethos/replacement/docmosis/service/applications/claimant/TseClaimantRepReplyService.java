@@ -25,6 +25,7 @@ import uk.gov.hmcts.ethos.replacement.docmosis.service.EmailService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.FeatureToggleService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.TornadoService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.applications.TseService;
+import uk.gov.hmcts.ethos.replacement.docmosis.utils.NotificationUtils;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -34,7 +35,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
 
 import static org.apache.commons.collections4.CollectionUtils.isNotEmpty;
@@ -285,9 +285,9 @@ public class TseClaimantRepReplyService {
             return;
         }
 
-        Map<String, String> personalisation = new ConcurrentHashMap<>();
+        Map<String, String> personalisation = NotificationUtils.addCaseIdToPersonalisation(null,
+                caseDetails.getCaseId());
         personalisation.put(CASE_NUMBER, caseData.getEthosCaseReference());
-
         respondentEmailAddressMap.forEach((respondentEmail, respondentId) -> {
             personalisation.put(LINK_TO_CITIZEN_HUB, isNotBlank(respondentId)
                     ? emailService.getSyrCaseLink(caseDetails.getCaseId(), respondentId)

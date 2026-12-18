@@ -1,6 +1,6 @@
 package uk.gov.hmcts.ethos.replacement.docmosis.service.applications.claimant;
 
-import org.assertj.core.api.Assertions;
+import lombok.SneakyThrows;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -40,12 +40,12 @@ import uk.gov.hmcts.ethos.replacement.docmosis.service.EmailNotificationService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.EmailService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.FeatureToggleService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.TornadoService;
+import uk.gov.hmcts.ethos.replacement.docmosis.test.utils.LoggerTestUtils;
 import uk.gov.hmcts.ethos.replacement.docmosis.utils.EmailUtils;
 import uk.gov.hmcts.ethos.replacement.docmosis.utils.TSEApplicationTypeData;
 import uk.gov.hmcts.ethos.utils.CaseDataBuilder;
 import uk.gov.hmcts.ethos.utils.TseApplicationBuilder;
 
-import java.io.IOException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -57,9 +57,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
 import java.util.stream.Stream;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.core.Is.is;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -76,7 +74,6 @@ import static uk.gov.hmcts.ecm.common.model.helper.DocumentConstants.WITHDRAWAL_
 import static uk.gov.hmcts.et.common.model.ccd.types.citizenhub.ClaimantTse.CY_APP_TYPE_MAP;
 import static uk.gov.hmcts.et.common.model.ccd.types.citizenhub.ClaimantTse.CY_MONTHS_MAP;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE;
-import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE_PARAM;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.TSEConstants.APPLICATION_COMPLETE_RULE92_ANSWERED_NO;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.TSEConstants.APPLICATION_COMPLETE_RULE92_ANSWERED_YES_RESP_OFFLINE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.TSEConstants.CLAIMANT_REP_TITLE;
@@ -201,8 +198,8 @@ class ClaimantTellSomethingElseServiceTest {
         CaseData caseData = CaseDataBuilder.builder().build();
         caseData.setClaimantTseSelectApplication(selectedApplication);
         List<String> errors = claimantTellSomethingElseService.validateGiveDetails(caseData);
-        assertThat(errors.size(), is(1));
-        assertThat(errors.getFirst(), is(GIVE_DETAIL_MISSING));
+        assertThat(errors).hasSize(LoggerTestUtils.INTEGER_ONE);
+        assertThat(errors.getFirst()).isEqualTo(GIVE_DETAIL_MISSING);
     }
 
     @ParameterizedTest
@@ -212,7 +209,7 @@ class ClaimantTellSomethingElseServiceTest {
         caseData.setClaimantTseSelectApplication(selectedApplication);
         setDocForSelectedApplication(caseData);
         List<String> errors = claimantTellSomethingElseService.validateGiveDetails(caseData);
-        assertThat(errors.size(), is(0));
+        assertThat(errors).hasSize(LoggerTestUtils.INTEGER_ZERO);
     }
 
     @ParameterizedTest
@@ -222,11 +219,12 @@ class ClaimantTellSomethingElseServiceTest {
         caseData.setClaimantTseSelectApplication(selectedApplication);
         setTextBoxForSelectedApplication(caseData);
         List<String> errors = claimantTellSomethingElseService.validateGiveDetails(caseData);
-        assertThat(errors.size(), is(0));
+        assertThat(errors).hasSize(LoggerTestUtils.INTEGER_ZERO);
     }
 
     @Test
-    void generateAndAddApplicationPdf() throws IOException {
+    @SneakyThrows
+    void generateAndAddApplicationPdf() {
         CaseData caseData = new CaseData();
         caseData.setClaimantTseSelectApplication("Withdraw all or part of claim");
         DocumentInfo documentInfo = new DocumentInfo("document.pdf", "Withdraw Claim",
@@ -247,12 +245,13 @@ class ClaimantTellSomethingElseServiceTest {
                 .docNumber("1")
                 .build();
 
-        Assertions.assertThat(documentCollection).hasSize(1);
-        Assertions.assertThat(actual).isEqualTo(expected);
+        assertThat(documentCollection).hasSize(1);
+        assertThat(actual).isEqualTo(expected);
     }
 
     @Test
-    void generateAndAddApplicationPdf_CollectionNotEmpty() throws IOException {
+    @SneakyThrows
+    void generateAndAddApplicationPdf_CollectionNotEmpty() {
         CaseData caseData = new CaseData();
         caseData.setClaimantTseSelectApplication("Withdraw all or part of claim");
         DocumentInfo documentInfo = new DocumentInfo("document.pdf", "Withdraw Claim",
@@ -274,8 +273,8 @@ class ClaimantTellSomethingElseServiceTest {
                 .docNumber("2")
                 .build();
 
-        Assertions.assertThat(documentCollection).hasSize(2);
-        Assertions.assertThat(actual).isEqualTo(expected);
+        assertThat(documentCollection).hasSize(2);
+        assertThat(actual).isEqualTo(expected);
     }
 
     @Test
@@ -284,8 +283,8 @@ class ClaimantTellSomethingElseServiceTest {
         caseData.setClaimantTseSelectApplication("Withdraw all or part of claim");
         try {
             claimantTellSomethingElseService.generateAndAddApplicationPdf(caseData, "token", "typeId");
-        } catch (Exception e) {
-            assertThat(e.getMessage(), is(String.format(DOCGEN_ERROR, caseData.getEthosCaseReference())));
+        } catch (Exception ex) {
+            assertThat(ex.getMessage()).isEqualTo(String.format(DOCGEN_ERROR, caseData.getEthosCaseReference()));
         }
     }
 
@@ -300,14 +299,14 @@ class ClaimantTellSomethingElseServiceTest {
         claimantTellSomethingElseService.populateClaimantTse(caseData);
 
         ClaimantTse claimantTse = caseData.getClaimantTse();
-        assertThat(claimantTse.getContactApplicationType(), is(caseData.getClaimantTseSelectApplication()));
-        assertThat(claimantTse.getCopyToOtherPartyYesOrNo(), is(caseData.getClaimantTseRule92()));
-        assertThat(claimantTse.getCopyToOtherPartyText(), is(caseData.getClaimantTseRule92AnsNoGiveDetails()));
+        assertThat(claimantTse.getContactApplicationType()).isEqualTo(caseData.getClaimantTseSelectApplication());
+        assertThat(claimantTse.getCopyToOtherPartyYesOrNo()).isEqualTo(caseData.getClaimantTseRule92());
+        assertThat(claimantTse.getCopyToOtherPartyText()).isEqualTo(caseData.getClaimantTseRule92AnsNoGiveDetails());
 
         TSEApplicationTypeData selectedAppData =
                 ClaimantTellSomethingElseHelper.getSelectedApplicationType(caseData);
-        assertThat(claimantTse.getContactApplicationText(), is(selectedAppData.getSelectedTextBox()));
-        assertThat(claimantTse.getContactApplicationFile(), is(selectedAppData.getUploadedTseDocument()));
+        assertThat(claimantTse.getContactApplicationText()).isEqualTo(selectedAppData.getSelectedTextBox());
+        assertThat(claimantTse.getContactApplicationFile()).isEqualTo(selectedAppData.getUploadedTseDocument());
     }
 
     @Test
@@ -328,8 +327,8 @@ class ClaimantTellSomethingElseServiceTest {
         caseData.setGenericTseApplicationCollection(List.of(latestTSEApplication));
 
         String response = claimantTellSomethingElseService.buildApplicationCompleteResponse(caseData);
-        assertThat(response, is(String.format(APPLICATION_COMPLETE_RULE92_ANSWERED_YES_RESP_OFFLINE,
-                caseData.getDocMarkUp())));
+        assertThat(response).isEqualTo(String.format(APPLICATION_COMPLETE_RULE92_ANSWERED_YES_RESP_OFFLINE,
+                caseData.getDocMarkUp()));
     }
 
     @Test
@@ -350,8 +349,8 @@ class ClaimantTellSomethingElseServiceTest {
         caseData.setGenericTseApplicationCollection(List.of(latestTSEApplication));
 
         String response = claimantTellSomethingElseService.buildApplicationCompleteResponse(caseData);
-        assertThat(response, is(String.format(TSEConstants.APPLICATION_COMPLETE_RULE92_ANSWERED_YES_RESP_ONLINE,
-                UtilHelper.formatCurrentDatePlusDays(LocalDate.now(), 7), caseData.getDocMarkUp())));
+        assertThat(response).isEqualTo(String.format(TSEConstants.APPLICATION_COMPLETE_RULE92_ANSWERED_YES_RESP_ONLINE,
+                UtilHelper.formatCurrentDatePlusDays(LocalDate.now(), 7), caseData.getDocMarkUp()));
     }
 
     @Test
@@ -372,7 +371,8 @@ class ClaimantTellSomethingElseServiceTest {
         caseData.setGenericTseApplicationCollection(List.of(latestTSEApplication));
 
         String response = claimantTellSomethingElseService.buildApplicationCompleteResponse(caseData);
-        assertThat(response, is(String.format(APPLICATION_COMPLETE_RULE92_ANSWERED_NO, caseData.getDocMarkUp())));
+        assertThat(response).isEqualTo(String.format(APPLICATION_COMPLETE_RULE92_ANSWERED_NO,
+                caseData.getDocMarkUp()));
     }
 
     private static Stream<Arguments> selectedApplicationList() {
@@ -444,7 +444,8 @@ class ClaimantTellSomethingElseServiceTest {
         claimantTellSomethingElseService.sendAcknowledgementEmail(caseDetails, List.of(mockAssignment));
 
         Map<String, String> expectedPersonalisation = createEmailContent(caseData, selectedApplication);
-        verify(emailService).sendEmail(expectedTemplateId, LEGAL_REP_EMAIL, expectedPersonalisation);
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE))
+                .sendEmail(expectedTemplateId, LEGAL_REP_EMAIL, expectedPersonalisation);
     }
 
     private static Stream<Arguments> sendAcknowledgeEmailAndGeneratePdf() {
@@ -505,16 +506,16 @@ class ClaimantTellSomethingElseServiceTest {
         CaseData caseData = createCaseData(TSE_APP_AMEND_RESPONSE, NO);
         caseData.setGenericTseApplicationCollection(generateGenericTseApplicationList());
 
-        assertThat(claimantTellSomethingElseService.generateClaimantApplicationTableMarkdown(caseData),
-                is(EXPECTED_TABLE_MARKDOWN));
+        assertThat(claimantTellSomethingElseService.generateClaimantApplicationTableMarkdown(caseData))
+                .isEqualTo(EXPECTED_TABLE_MARKDOWN);
     }
 
     @Test
     void displayRespondentApplicationsTable_hasNoApplications() {
         CaseData caseData = createCaseData(TSE_APP_AMEND_RESPONSE, NO);
 
-        assertThat(claimantTellSomethingElseService.generateClaimantApplicationTableMarkdown(caseData),
-                is(EXPECTED_EMPTY_TABLE_MESSAGE));
+        assertThat(claimantTellSomethingElseService.generateClaimantApplicationTableMarkdown(caseData))
+                .isEqualTo(EXPECTED_EMPTY_TABLE_MESSAGE);
     }
 
     private List<GenericTseApplicationTypeItem> generateGenericTseApplicationList() {
@@ -571,6 +572,8 @@ class ClaimantTellSomethingElseServiceTest {
         content.put("hearingDate", "Not set");
         content.put("shortText", selectedApplication);
         content.put("exuiCaseDetailsLink", "exuiUrl669718251103419");
+        content.put("caseId", CASE_ID);
+        content.put("ccdId", CASE_ID);
         return content;
     }
 
@@ -580,10 +583,13 @@ class ClaimantTellSomethingElseServiceTest {
         content.put("claimant", caseData.getClaimant());
         content.put("respondentNames", getRespondentNames(caseData));
         content.put("exuiCaseDetailsLink", "exuiUrl669718251103419");
+        content.put("caseId", CASE_ID);
+        content.put("ccdId", CASE_ID);
         return content;
     }
 
     @ParameterizedTest
+    @SneakyThrows
     @ValueSource(strings = {
         CLAIMANT_TSE_STRIKE_OUT_ALL_OR_PART,
         CLAIMANT_TSE_AMEND_CLAIM,
@@ -594,7 +600,7 @@ class ClaimantTellSomethingElseServiceTest {
         CLAIMANT_TSE_ORDER_OTHER_PARTY,
         CLAIMANT_TSE_RESTRICT_PUBLICITY,
     })
-    void sendRespondentEmail_groupA_sendsEmail(String applicationType) throws IOException {
+    void sendRespondentEmail_groupA_sendsEmail(String applicationType) {
         CaseData caseData = createCaseDataWithHearing(applicationType);
         caseData.getRespondentCollection().getFirst().setId("123-456-789");
         CaseDetails caseDetails = new CaseDetails();
@@ -613,19 +619,24 @@ class ClaimantTellSomethingElseServiceTest {
         claimantTellSomethingElseService.sendRespondentsEmail(caseDetails, List.of(mockAssignment));
         verify(emailService).sendEmail(eq(TEMPLATE_ID_A), any(), personalisationCaptor.capture());
         Map<String, Object> personalisation = personalisationCaptor.getValue();
-
-        assertThat(personalisation.get("claimant"), is("claimant"));
-        assertThat(personalisation.get("respondentNames"), is("Respondent"));
-        assertThat(personalisation.get("caseNumber"), is(caseData.getEthosCaseReference()));
-        assertThat(personalisation.get("hearingDate"), is("16 May 2069"));
-        assertThat(personalisation.get("shortText"), is(applicationType));
-        assertThat(personalisation.get("datePlus7"), is(UtilHelper.formatCurrentDatePlusDays(LocalDate.now(), 7)));
-        assertThat(personalisation.get("linkToDocument").toString(), is("{\"file\":\"\",\"filename\":null,"
-                + "\"confirm_email_before_download\":true,\"retention_period\":\"52 weeks\"}"));
+        assertThat(personalisation)
+                .containsEntry("claimant", "claimant")
+                .containsEntry("respondentNames", "Respondent")
+                .containsEntry("caseNumber", caseData.getEthosCaseReference())
+                .containsEntry("hearingDate", "16 May 2069")
+                .containsEntry("shortText", applicationType)
+                .containsEntry("datePlus7", UtilHelper.formatCurrentDatePlusDays(LocalDate.now(), 7))
+                .hasEntrySatisfying("linkToDocument", val -> assertThat(val).hasToString(
+                        "{\"file\":\"\",\"filename\":null,"
+                                + "\"confirm_email_before_download\":true,\"retention_period\":\"52 weeks\"}"))
+                .containsEntry("linkToCitizenHub", "exuiUrl669718251103419")
+                .containsEntry("ccdId", CASE_ID)
+                .containsEntry("caseId", CASE_ID);
     }
 
     @Test
-    void sendRespondentEmail_TypeC() throws IOException {
+    @SneakyThrows
+    void sendRespondentEmail_TypeC() {
         CaseData caseData = createCaseDataWithHearing(CLAIMANT_TSE_ORDER_A_WITNESS_TO_ATTEND);
         CaseDetails caseDetails = new CaseDetails();
         caseDetails.setCaseData(caseData);
@@ -649,10 +660,11 @@ class ClaimantTellSomethingElseServiceTest {
 
         List<CaseUserAssignment> assignments = List.of(assignment1, assignment2, assignment3);
         claimantTellSomethingElseService.sendRespondentsEmail(caseDetails, assignments);
-        assertThat(caseData.getClaimantTseSelectApplication(), is(CLAIMANT_TSE_ORDER_A_WITNESS_TO_ATTEND));
+        assertThat(caseData.getClaimantTseSelectApplication()).isEqualTo(CLAIMANT_TSE_ORDER_A_WITNESS_TO_ATTEND);
     }
 
     @ParameterizedTest
+    @SneakyThrows
     @ValueSource(strings = {
         CLAIMANT_TSE_STRIKE_OUT_ALL_OR_PART,
         CLAIMANT_TSE_AMEND_CLAIM,
@@ -663,7 +675,7 @@ class ClaimantTellSomethingElseServiceTest {
         CLAIMANT_TSE_ORDER_OTHER_PARTY,
         CLAIMANT_TSE_RESTRICT_PUBLICITY,
     })
-    void sendRespondentEmail_groupA_sendsEmail_Welsh(String applicationType) throws IOException {
+    void sendRespondentEmail_groupA_sendsEmail_Welsh(String applicationType) {
         CaseData caseData = createCaseDataWithHearing(applicationType);
         caseData.getRespondentCollection().getFirst().setId("123-456-789");
         caseData.getClaimantHearingPreference().setContactLanguage(WELSH_LANGUAGE);
@@ -698,28 +710,31 @@ class ClaimantTellSomethingElseServiceTest {
                 break;
             }
         }
-
-        assertThat(personalisation.get("claimant"), is("claimant"));
-        assertThat(personalisation.get("respondentNames"), is("Respondent"));
-        assertThat(personalisation.get("caseNumber"), is(caseData.getEthosCaseReference()));
-        assertThat(personalisation.get("hearingDate"), is("16 Mai 2069"));
-        assertThat(personalisation.get("shortText"), is(CY_APP_TYPE_MAP.get(
-                TSEConstants.getApplicationTypeMap().get(applicationType))));
-        assertThat(personalisation.get("datePlus7"), is(expectedDueDate));
-        assertThat(personalisation.get("linkToDocument").toString(), is("{\"file\":\"\",\"filename\":null,"
-                + "\"confirm_email_before_download\":true,\"retention_period\":\"52 weeks\"}"));
-
-        assertTrue(((String) personalisation.get("linkToCitizenHub")).endsWith(WELSH_LANGUAGE_PARAM));
+        assertThat(personalisation)
+                .containsEntry("claimant", "claimant")
+                .containsEntry("respondentNames", "Respondent")
+                .containsEntry("caseNumber", caseData.getEthosCaseReference())
+                .containsEntry("hearingDate", "16 Mai 2069")
+                .containsEntry("shortText", CY_APP_TYPE_MAP.get(TSEConstants.getApplicationTypeMap()
+                        .get(applicationType)))
+                .containsEntry("datePlus7", expectedDueDate)
+                .hasEntrySatisfying("linkToDocument", val -> assertThat(val).hasToString(
+                        "{\"file\":\"\",\"filename\":null,"
+                                + "\"confirm_email_before_download\":true,\"retention_period\":\"52 weeks\"}"))
+                .containsEntry("linkToCitizenHub", "exuiUrl669718251103419?lng=cy")
+                .containsEntry("ccdId", CASE_ID)
+                .containsEntry("caseId", CASE_ID);
     }
 
     @ParameterizedTest
+    @SneakyThrows
     @ValueSource(strings = {
         CLAIMANT_TSE_WITHDRAW_CLAIM,
         CLAIMANT_TSE_CHANGE_PERSONAL_DETAILS,
         CLAIMANT_TSE_CONSIDER_DECISION_AFRESH,
         CLAIMANT_TSE_RECONSIDER_JUDGMENT
     })
-    void sendRespondentEmail_groupB_sendsEmail(String applicationType) throws IOException {
+    void sendRespondentEmail_groupB_sendsEmail(String applicationType) {
         CaseData caseData = createCaseDataWithHearing(applicationType);
         caseData.getRespondentCollection().getFirst().setId("123-456-789");
         caseData.setHearingCollection(null);
@@ -740,24 +755,30 @@ class ClaimantTellSomethingElseServiceTest {
         verify(emailService).sendEmail(eq(TEMPLATE_ID_B), any(), personalisationCaptor.capture());
         Map<String, Object> personalisation = personalisationCaptor.getValue();
 
-        assertThat(personalisation.get("claimant"), is("claimant"));
-        assertThat(personalisation.get("respondentNames"), is("Respondent"));
-        assertThat(personalisation.get("caseNumber"), is(caseData.getEthosCaseReference()));
-        assertThat(personalisation.get("hearingDate"), is("Not set"));
-        assertThat(personalisation.get("shortText"), is(applicationType));
-        assertThat(personalisation.get("datePlus7"), is(UtilHelper.formatCurrentDatePlusDays(LocalDate.now(), 7)));
-        assertThat(personalisation.get("linkToDocument").toString(), is("{\"file\":\"\",\"filename\":null,"
-                + "\"confirm_email_before_download\":true,\"retention_period\":\"52 weeks\"}"));
+        assertThat(personalisation)
+                .containsEntry("claimant", "claimant")
+                .containsEntry("respondentNames", "Respondent")
+                .containsEntry("caseNumber", caseData.getEthosCaseReference())
+                .containsEntry("hearingDate", "Not set")
+                .containsEntry("shortText", applicationType)
+                .containsEntry("datePlus7", UtilHelper.formatCurrentDatePlusDays(LocalDate.now(), 7))
+                .hasEntrySatisfying("linkToDocument", val -> assertThat(val).hasToString(
+                        "{\"file\":\"\",\"filename\":null,"
+                                + "\"confirm_email_before_download\":true,\"retention_period\":\"52 weeks\"}"))
+                .containsEntry("linkToCitizenHub", "exuiUrl669718251103419")
+                .containsEntry("ccdId", CASE_ID)
+                .containsEntry("caseId", CASE_ID);
     }
 
     @ParameterizedTest
+    @SneakyThrows
     @ValueSource(strings = {
         CLAIMANT_TSE_WITHDRAW_CLAIM,
         CLAIMANT_TSE_CHANGE_PERSONAL_DETAILS,
         CLAIMANT_TSE_CONSIDER_DECISION_AFRESH,
         CLAIMANT_TSE_RECONSIDER_JUDGMENT
     })
-    void sendRespondentEmail_groupB_sendsEmail_Welsh(String applicationType) throws IOException {
+    void sendRespondentEmail_groupB_sendsEmail_Welsh(String applicationType) {
         CaseData caseData = createCaseDataWithHearing(applicationType);
         caseData.getRespondentCollection().getFirst().setId("123-456-789");
         caseData.getClaimantHearingPreference().setContactLanguage(WELSH_LANGUAGE);
@@ -787,17 +808,20 @@ class ClaimantTellSomethingElseServiceTest {
                 break;
             }
         }
-
-        assertThat(personalisation.get("claimant"), is("claimant"));
-        assertThat(personalisation.get("respondentNames"), is("Respondent"));
-        assertThat(personalisation.get("caseNumber"), is(caseData.getEthosCaseReference()));
-        assertThat(personalisation.get("hearingDate"), is("Heb ei anfon"));
-        assertThat(personalisation.get("shortText"), is(CY_APP_TYPE_MAP.get(
-                TSEConstants.getApplicationTypeMap().get(applicationType))));
-        assertThat(personalisation.get("datePlus7"), is(expectedDueDate));
-        assertThat(personalisation.get("linkToDocument").toString(), is("{\"file\":\"\",\"filename\":null,"
-                + "\"confirm_email_before_download\":true,\"retention_period\":\"52 weeks\"}"));
-        assertTrue(((String) personalisation.get("linkToCitizenHub")).endsWith(WELSH_LANGUAGE_PARAM));
+        assertThat(personalisation)
+                .containsEntry("claimant", "claimant")
+                .containsEntry("respondentNames", "Respondent")
+                .containsEntry("caseNumber", caseData.getEthosCaseReference())
+                .containsEntry("hearingDate", "Heb ei anfon")
+                .containsEntry("shortText", CY_APP_TYPE_MAP.get(TSEConstants.getApplicationTypeMap()
+                        .get(applicationType)))
+                .containsEntry("datePlus7", expectedDueDate)
+                .hasEntrySatisfying("linkToDocument", val -> assertThat(val).hasToString(
+                        "{\"file\":\"\",\"filename\":null,"
+                                + "\"confirm_email_before_download\":true,\"retention_period\":\"52 weeks\"}"))
+                .containsEntry("linkToCitizenHub", "exuiUrl669718251103419?lng=cy")
+                .containsEntry("ccdId", CASE_ID)
+                .containsEntry("caseId", CASE_ID);
     }
 
     private CaseData createCaseDataWithHearing(String selectedApplication) {

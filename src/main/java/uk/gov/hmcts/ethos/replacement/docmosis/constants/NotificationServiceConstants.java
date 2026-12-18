@@ -4,7 +4,7 @@ public final class NotificationServiceConstants {
 
     public static final String CASE_NUMBER = "caseNumber";
     public static final String APPLICATION_TYPE = "applicationType";
-    public static final String CASE_ID = "caseId";
+    public static final String PERSONALISATION_KEY_CASE_ID = "caseId";
     public static final String CLAIMANT = "claimant";
     public static final String RESPONDENTS = "respondents";
     public static final String RESPONDENT_NAMES = "respondentNames";
@@ -15,7 +15,7 @@ public final class NotificationServiceConstants {
     public static final String NOT_SET = "Not set";
     public static final String NOT_SET_CY = "Heb ei anfon";
     public static final String APPLICATION = "application";
-    public static final String CCD_ID = "ccdId";
+    public static final String PERSONALISATION_KEY_CCD_ID = "ccdId";
     public static final String DATE = "date";
     public static final String EMAIL_FLAG = "emailFlag";
     public static final String LINK_TO_CITIZEN_HUB = "linkToCitizenHub";
@@ -35,6 +35,11 @@ public final class NotificationServiceConstants {
     public static final String SUBMITTED_DATE = "submittedDate";
     public static final String USER_NAME = "userName";
     public static final String NOT_PROVIDED = "Not provided";
+    public static final String PERSONALISATION_KEY_LIST_OF_RESPONDENTS = "list_of_respondents";
+    public static final String PERSONALISATION_KEY_CASE_NUMBER_WITH_UNDERSCORE = "case_number";
+    public static final String PERSONALISATION_KEY_RESPONDENT_NAME_WITH_UNDERSCORE = "respondent_name";
+    public static final String INITIAL_TITLE = "initialTitle";
+    public static final String LAST_NAME = "lastName";
 
     private NotificationServiceConstants() {
         // restrict instantiation

@@ -34,6 +34,7 @@ import static com.google.common.base.Strings.isNullOrEmpty;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.HEARING_STATUS_LISTED;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.NO;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CCD_ID;
 import static uk.gov.hmcts.reform.et.syaapi.constants.EtSyaConstants.SEND_EMAIL_PARAMS_CASE_ID;
 import static uk.gov.hmcts.reform.et.syaapi.constants.EtSyaConstants.SEND_EMAIL_PARAMS_CASE_NUMBER_KEY;
 import static uk.gov.hmcts.reform.et.syaapi.constants.EtSyaConstants.SEND_EMAIL_PARAMS_CLAIMANT_TITLE;
@@ -273,6 +274,7 @@ public final class NotificationsHelper {
         parameters.put(SEND_EMAIL_PARAMS_CLAIMANT_TITLE, claimant);
         parameters.put(SEND_EMAIL_PARAMS_RESPONDENT_NAME, respondentNames);
         parameters.put(SEND_EMAIL_PARAMS_CASE_ID, caseId);
+        parameters.put(PERSONALISATION_KEY_CCD_ID, caseId);
         parameters.put(SEND_EMAIL_PARAMS_CASE_NUMBER_KEY, caseNumber);
     }
 

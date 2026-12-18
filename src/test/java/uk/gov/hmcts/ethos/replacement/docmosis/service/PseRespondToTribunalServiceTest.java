@@ -1,5 +1,6 @@
 package uk.gov.hmcts.ethos.replacement.docmosis.service;
 
+import org.apache.tika.utils.StringUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -30,6 +31,7 @@ import uk.gov.hmcts.et.common.model.ccd.types.SendNotificationTypeItem;
 import uk.gov.hmcts.et.common.model.ccd.types.UploadedDocumentType;
 import uk.gov.hmcts.ethos.replacement.docmosis.helpers.HelperTest;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.hearings.HearingSelectionService;
+import uk.gov.hmcts.ethos.replacement.docmosis.test.utils.LoggerTestUtils;
 import uk.gov.hmcts.ethos.replacement.docmosis.utils.DocumentTypeBuilder;
 import uk.gov.hmcts.ethos.replacement.docmosis.utils.EmailUtils;
 import uk.gov.hmcts.ethos.replacement.docmosis.utils.SendNotificationUtil;
@@ -62,6 +64,8 @@ import static uk.gov.hmcts.ecm.common.model.helper.Constants.NO;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.RESPONDENT_TITLE;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.ENGLISH_LANGUAGE;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CASE_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CCD_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE_PARAM;
 
@@ -90,6 +94,10 @@ class PseRespondToTribunalServiceTest {
     private static final String CITIZEN_HUB_URL = "citizenUrl";
     private static final String EXUI_URL = "exuiUrl";
     private static final String AUTHOR = "Barry White";
+    private static final String TEST_EMAIL = "mail@mail.com";
+    private static final String TRIBUNAL_EMAIL = "manchesteret@justice.gov.uk";
+    private static final String RESPONDENT_REP_EMAIL = "respondentrep@test.com";
+    private static final String ETHOS_CASE_REFERENCE = "6000001/2024";
 
     @MockitoBean
     private UserIdamService userIdamService;
@@ -111,6 +119,8 @@ class PseRespondToTribunalServiceTest {
         ReflectionTestUtils.setField(pseRespondToTribService, "cyNotificationToClaimantTemplateId", WELSH_TEMPLATE_ID);
         ReflectionTestUtils.setField(pseRespondToTribService, "notificationToAdminTemplateId", TEMPLATE_ID);
         ReflectionTestUtils.setField(pseRespondToTribService, "notificationToAdminTemplateId", TEMPLATE_ID);
+        ReflectionTestUtils.setField(pseRespondToTribService, "respondentRepResponseConfirmationTemplateId",
+                TEMPLATE_ID);
 
     }
 
@@ -539,18 +549,20 @@ class PseRespondToTribunalServiceTest {
         CaseDetails caseDetails = CaseDataBuilder.builder()
             .withEthosCaseReference("6000001/2023")
             .buildAsCaseDetails(ENGLANDWALES_CASE_TYPE_ID);
-        caseDetails.setCaseId("1677174791076683");
+        caseDetails.setCaseId(TEST_CASE_ID);
         caseDetails.getCaseData().setPseRespondentOrdReqCopyToOtherParty(YES);
 
         when(userIdamService.getUserDetails(any())).thenReturn(HelperTest.getUserDetails());
 
         Map<String, String> expectedMap = Map.of(
             "caseNumber", "6000001/2023",
-                LINK_TO_EXUI, EXUI_URL + "1677174791076683"
+                LINK_TO_EXUI, EXUI_URL + TEST_CASE_ID,
+                PERSONALISATION_KEY_CASE_ID,  TEST_CASE_ID,
+                PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID
         );
 
         pseRespondToTribService.sendAcknowledgeEmail(caseDetails, AUTH_TOKEN);
-        verify(emailService).sendEmail(TEMPLATE_ID, "mail@mail.com", expectedMap);
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(TEMPLATE_ID, TEST_EMAIL, expectedMap);
     }
 
     @Test
@@ -561,7 +573,7 @@ class PseRespondToTribunalServiceTest {
                 .withRespondent("Respondent One", YES, "01-Jan-2023", false)
                 .withRespondent("Respondent Two", YES, "02-Jan-2023", false)
                 .buildAsCaseDetails(ENGLANDWALES_CASE_TYPE_ID);
-        caseDetails.setCaseId("1677174791076683");
+        caseDetails.setCaseId(TEST_CASE_ID);
 
         caseDetails.getCaseData().setSendNotificationCollection(List.of(
                 SendNotificationTypeItem.builder()
@@ -593,11 +605,13 @@ class PseRespondToTribunalServiceTest {
                 "claimant", "Claimant Name",
                 "respondents", "Respondent One, Respondent Two",
                 "hearingDate", "25 December 2023 12:00",
-                LINK_TO_EXUI, EXUI_URL + "1677174791076683"
+                LINK_TO_EXUI, EXUI_URL + TEST_CASE_ID,
+                PERSONALISATION_KEY_CASE_ID, TEST_CASE_ID,
+                PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID
         );
 
         pseRespondToTribService.sendAcknowledgeEmail(caseDetails, AUTH_TOKEN);
-        verify(emailService).sendEmail(TEMPLATE_ID, "mail@mail.com", expectedMap);
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(TEMPLATE_ID, TEST_EMAIL, expectedMap);
     }
 
     @Test
@@ -610,19 +624,22 @@ class PseRespondToTribunalServiceTest {
             .withRespondent("Respondent Two", YES, "02-Jan-2023", false)
                 .withClaimantHearingPreference(ENGLISH_LANGUAGE)
             .buildAsCaseDetails(ENGLANDWALES_CASE_TYPE_ID);
-        caseDetails.setCaseId("1677174791076683");
+        caseDetails.setCaseId(TEST_CASE_ID);
         caseDetails.getCaseData().setPseRespondentOrdReqCopyToOtherParty(YES);
         caseDetails.getCaseData().setEt1OnlineSubmission(YES);
 
         Map<String, String> expectedMap = Map.of(
-            "caseNumber", "6000001/2023",
-            "claimant", "Claimant Name",
-            "respondents", "Respondent One, Respondent Two",
-            LINK_TO_CITIZEN_HUB, CITIZEN_HUB_URL + "1677174791076683"
+                "caseNumber", "6000001/2023",
+                "claimant", "Claimant Name",
+                "respondents", "Respondent One, Respondent Two",
+                LINK_TO_CITIZEN_HUB, CITIZEN_HUB_URL + TEST_CASE_ID,
+                PERSONALISATION_KEY_CASE_ID, TEST_CASE_ID,
+                PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID
         );
 
         pseRespondToTribService.sendClaimantEmail(caseDetails);
-        verify(emailService).sendEmail(TEMPLATE_ID, "claimant@email.com", expectedMap);
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(TEMPLATE_ID,
+                "claimant@email.com", expectedMap);
     }
 
     @Test
@@ -645,11 +662,14 @@ class PseRespondToTribunalServiceTest {
                 "caseNumber", "6000001/2023",
                 "claimant", "Claimant Name",
                 "respondents", "Respondent One, Respondent Two",
-                LINK_TO_CITIZEN_HUB, CITIZEN_HUB_URL + TEST_CASE_ID + WELSH_LANGUAGE_PARAM
+                LINK_TO_CITIZEN_HUB, CITIZEN_HUB_URL + TEST_CASE_ID + WELSH_LANGUAGE_PARAM,
+                PERSONALISATION_KEY_CASE_ID, TEST_CASE_ID,
+                PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID
         );
 
         pseRespondToTribService.sendClaimantEmail(caseDetails);
-        verify(emailService).sendEmail(WELSH_TEMPLATE_ID, "claimant@email.com", expectedMap);
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(WELSH_TEMPLATE_ID,
+                "claimant@email.com", expectedMap);
     }
 
     @Test
@@ -672,7 +692,7 @@ class PseRespondToTribunalServiceTest {
             .withRespondent("Respondent Two", YES, "02-Jan-2023", false)
             .withManagingOffice("Manchester")
             .buildAsCaseDetails(ENGLANDWALES_CASE_TYPE_ID);
-        caseDetails.setCaseId("1677174791076683");
+        caseDetails.setCaseId(TEST_CASE_ID);
 
         caseDetails.getCaseData().setSendNotificationCollection(List.of(
             SendNotificationTypeItem.builder()
@@ -704,11 +724,14 @@ class PseRespondToTribunalServiceTest {
             "claimant", "Claimant Name",
             "respondents", "Respondent One, Respondent Two",
             "hearingDate", "25 December 2023 12:00",
-                LINK_TO_EXUI, EXUI_URL + "1677174791076683"
+                LINK_TO_EXUI, EXUI_URL + TEST_CASE_ID,
+                PERSONALISATION_KEY_CASE_ID, TEST_CASE_ID,
+                PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID
         );
 
         pseRespondToTribService.sendTribunalEmail(caseDetails, RESPONDENT_TITLE);
-        verify(emailService).sendEmail(TEMPLATE_ID, "manchesteret@justice.gov.uk", expectedMap);
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(TEMPLATE_ID,
+                TRIBUNAL_EMAIL, expectedMap);
     }
 
     @Test
@@ -719,7 +742,7 @@ class PseRespondToTribunalServiceTest {
             .withRespondent("Respondent One", YES, "01-Jan-2023", false)
             .withManagingOffice("Manchester")
             .buildAsCaseDetails(ENGLANDWALES_CASE_TYPE_ID);
-        caseDetails.setCaseId("1677174791076683");
+        caseDetails.setCaseId(TEST_CASE_ID);
 
         caseDetails.getCaseData().setSendNotificationCollection(List.of(
             SendNotificationTypeItem.builder()
@@ -744,11 +767,14 @@ class PseRespondToTribunalServiceTest {
             "claimant", "Claimant Name",
             "respondents", "Respondent One",
             "hearingDate", "",
-                LINK_TO_EXUI, EXUI_URL + "1677174791076683"
+                LINK_TO_EXUI, EXUI_URL + TEST_CASE_ID,
+                PERSONALISATION_KEY_CASE_ID, TEST_CASE_ID,
+                PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID
         );
 
         pseRespondToTribService.sendTribunalEmail(caseDetails, RESPONDENT_TITLE);
-        verify(emailService).sendEmail(TEMPLATE_ID, "manchesteret@justice.gov.uk", expectedMap);
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(TEMPLATE_ID,
+                TRIBUNAL_EMAIL, expectedMap);
     }
 
     @Test
@@ -812,13 +838,13 @@ class PseRespondToTribunalServiceTest {
     @Test
     void sendEmailsForClaimantResponseR92No() {
         caseData = CaseDataBuilder.builder()
-                .withEthosCaseReference("6000001/2024")
+                .withEthosCaseReference(ETHOS_CASE_REFERENCE)
                 .withManagingOffice("Manchester")
                 .withClaimant("John Doe")
                 .withRespondent(RespondentSumType.builder().respondentName("Jane Doe").build())
                 .withClaimantRepresentedQuestion(YES)
-                .withRepresentativeClaimantType("Mark Doe", "mail@mail.com")
-                .withRespondentRepresentative("Jane Doe", "James Doe", "respondentrep@test.com")
+                .withRepresentativeClaimantType("Mark Doe", TEST_EMAIL)
+                .withRespondentRepresentative("Jane Doe", "James Doe", RESPONDENT_REP_EMAIL)
                 .withNotification("Notification One", "Hearing")
                 .build();
         caseData.setClaimantSelectNotification(DynamicFixedListType.from("1", "1 - Notification One", true));
@@ -826,24 +852,47 @@ class PseRespondToTribunalServiceTest {
 
         CaseDetails caseDetails = new CaseDetails();
         caseDetails.setCaseData(caseData);
-        caseDetails.setCaseId("1677174791076683");
-
-        when(userIdamService.getUserDetails(any())).thenReturn(HelperTest.getUserDetails());
+        caseDetails.setCaseId(TEST_CASE_ID);
+        UserDetails userDetails = HelperTest.getUserDetails();
+        when(userIdamService.getUserDetails(any())).thenReturn(userDetails);
         when(tribunalOfficesService.getTribunalOffice(any())).thenReturn(TribunalOffice.MANCHESTER);
+        when(emailService.getExuiCaseLink(TEST_CASE_ID)).thenReturn(EXUI_URL + TEST_CASE_ID);
         pseRespondToTribService.sendEmailsForClaimantResponse(caseDetails, AUTH_TOKEN);
-        verify(emailService, times(2)).sendEmail(any(), any(), any());
+        Map<String, String> expectedClaimantResponseConfirmationMap = Map.of(
+                "caseNumber", "6000001/2024",
+                "claimant", "John Doe",
+                "respondents", "Jane Doe",
+                "hearingDate", StringUtils.EMPTY,
+                LINK_TO_EXUI, EXUI_URL + TEST_CASE_ID,
+                PERSONALISATION_KEY_CASE_ID, TEST_CASE_ID,
+                PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID
+        );
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(TEMPLATE_ID, TEST_EMAIL,
+                expectedClaimantResponseConfirmationMap);
+        Map<String, String> expectedTribunalEmailMap = Map.of(
+                "caseNumber", "6000001/2024",
+                "application", "Notification One",
+                "claimant", "John Doe",
+                "respondents", "Jane Doe",
+                "hearingDate", StringUtils.EMPTY,
+                LINK_TO_EXUI, EXUI_URL + TEST_CASE_ID,
+                PERSONALISATION_KEY_CASE_ID, TEST_CASE_ID,
+                PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID
+        );
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(TEMPLATE_ID, TRIBUNAL_EMAIL,
+                expectedTribunalEmailMap);
     }
 
     @Test
     void sendEmailsForClaimantResponseR92Yes() {
         caseData = CaseDataBuilder.builder()
-                .withEthosCaseReference("6000001/2024")
+                .withEthosCaseReference(ETHOS_CASE_REFERENCE)
                 .withManagingOffice("Manchester")
                 .withClaimant("John Doe")
                 .withRespondent(RespondentSumType.builder().respondentName("Jane Doe").build())
                 .withClaimantRepresentedQuestion(YES)
-                .withRepresentativeClaimantType("Mark Doe", "mail@mail.com")
-                .withRespondentRepresentative("Jane Doe", "James Doe", "respondentrep@test.com")
+                .withRepresentativeClaimantType("Mark Doe", TEST_EMAIL)
+                .withRespondentRepresentative("Jane Doe", "James Doe", RESPONDENT_REP_EMAIL)
                 .withNotification("Notification One", "Hearing")
                 .build();
         caseData.setClaimantSelectNotification(DynamicFixedListType.from("1", "1 - Notification One", true));
@@ -851,12 +900,44 @@ class PseRespondToTribunalServiceTest {
 
         CaseDetails caseDetails = new CaseDetails();
         caseDetails.setCaseData(caseData);
-        caseDetails.setCaseId("1677174791076683");
+        caseDetails.setCaseId(TEST_CASE_ID);
 
         when(userIdamService.getUserDetails(any())).thenReturn(HelperTest.getUserDetails());
         when(tribunalOfficesService.getTribunalOffice(any())).thenReturn(TribunalOffice.MANCHESTER);
         pseRespondToTribService.sendEmailsForClaimantResponse(caseDetails, AUTH_TOKEN);
-        verify(emailService, times(3)).sendEmail(any(), any(), any());
+        Map<String, String> expectedClaimantResponseConfirmationMap = Map.of(
+                "caseNumber", "6000001/2024",
+                LINK_TO_EXUI, EXUI_URL + TEST_CASE_ID,
+                PERSONALISATION_KEY_CASE_ID, TEST_CASE_ID,
+                PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID
+        );
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(TEMPLATE_ID, TEST_EMAIL,
+                expectedClaimantResponseConfirmationMap);
+        Map<String, String> expectedTribunalEmailMap = Map.of(
+                "caseNumber", "6000001/2024",
+                "application", "Notification One",
+                "claimant", "John Doe",
+                "respondents", "Jane Doe",
+                "hearingDate", StringUtils.EMPTY,
+                LINK_TO_EXUI, EXUI_URL + TEST_CASE_ID,
+                PERSONALISATION_KEY_CASE_ID, TEST_CASE_ID,
+                PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID
+        );
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(TEMPLATE_ID, TRIBUNAL_EMAIL,
+                expectedTribunalEmailMap);
+        Map<String, String> expectedRespondentResponseEmailMap = Map.of(
+                "caseNumber", "6000001/2024",
+                "claimant", "John Doe",
+                "respondents", "Jane Doe",
+                "hearingDate", "Not set",
+                "respondentNames", "Jane Doe",
+                "exuiCaseDetailsLink", EXUI_URL + TEST_CASE_ID,
+                LINK_TO_EXUI, EXUI_URL + TEST_CASE_ID,
+                PERSONALISATION_KEY_CASE_ID, TEST_CASE_ID,
+                PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID
+        );
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(TEMPLATE_ID, RESPONDENT_REP_EMAIL,
+                expectedRespondentResponseEmailMap);
     }
 
     @Test

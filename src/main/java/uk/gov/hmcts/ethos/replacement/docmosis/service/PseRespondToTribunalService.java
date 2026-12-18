@@ -20,6 +20,7 @@ import uk.gov.hmcts.et.common.model.ccd.types.PseResponseType;
 import uk.gov.hmcts.et.common.model.ccd.types.SendNotificationType;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.hearings.HearingSelectionService;
 import uk.gov.hmcts.ethos.replacement.docmosis.utils.IntWrapper;
+import uk.gov.hmcts.ethos.replacement.docmosis.utils.NotificationUtils;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -212,10 +213,11 @@ public class PseRespondToTribunalService {
 
     private Map<String, String> buildPersonalisationYes(CaseDetails caseDetails) {
         CaseData caseData = caseDetails.getCaseData();
-        return Map.of(
+        Map<String, String> personalisation = Map.of(
                 CASE_NUMBER, caseData.getEthosCaseReference(),
                 LINK_TO_EXUI,  emailService.getExuiCaseLink(caseDetails.getCaseId())
         );
+        return NotificationUtils.addCaseIdToPersonalisation(personalisation, caseDetails.getCaseId());
     }
 
     private Map<String, String> buildResponsePersonalisationNo(CaseDetails caseDetails, String party) {
@@ -225,13 +227,14 @@ public class PseRespondToTribunalService {
             case RESPONDENT_TITLE -> getSelectedRespondentNotification(caseData).getValue();
             default -> throw new IllegalArgumentException(INVALID_PARTY_SELECTION);
         };
-        return Map.of(
+        Map<String, String> personalisation = Map.of(
                 CASE_NUMBER, caseData.getEthosCaseReference(),
                 CLAIMANT, caseData.getClaimant(),
                 RESPONDENTS, getRespondentNames(caseData),
                 HEARING_DATE, getHearingDate(caseData, sendNotificationType),
                 LINK_TO_EXUI, emailService.getExuiCaseLink(caseDetails.getCaseId())
         );
+        return NotificationUtils.addCaseIdToPersonalisation(personalisation, caseDetails.getCaseId());
     }
 
     private String getHearingDate(CaseData caseData, SendNotificationType sendNotificationType) {
@@ -265,12 +268,12 @@ public class PseRespondToTribunalService {
         String linkToCitizenHub = isWelsh
                 ? emailService.getCitizenCaseLink(caseDetails.getCaseId()) + WELSH_LANGUAGE_PARAM
                 : emailService.getCitizenCaseLink(caseDetails.getCaseId());
-        return Map.of(
+        return NotificationUtils.addCaseIdToPersonalisation(Map.of(
                 CASE_NUMBER, caseData.getEthosCaseReference(),
                 CLAIMANT, caseData.getClaimant(),
                 RESPONDENTS, getRespondentNames(caseData),
-                LINK_TO_CITIZEN_HUB, linkToCitizenHub
-        );
+                LINK_TO_CITIZEN_HUB, linkToCitizenHub),
+                caseDetails.getCaseId());
     }
 
     public boolean isWelsh(CaseData caseData) {
@@ -306,14 +309,14 @@ public class PseRespondToTribunalService {
             case RESPONDENT_TITLE -> getSelectedRespondentNotification(caseData).getValue();
             default -> throw new IllegalArgumentException(INVALID_PARTY_SELECTION);
         };
-        return Map.of(
+        return NotificationUtils.addCaseIdToPersonalisation(Map.of(
                 CASE_NUMBER, caseData.getEthosCaseReference(),
                 APPLICATION, sendNotificationType.getSendNotificationTitle(),
                 CLAIMANT, caseData.getClaimant(),
                 RESPONDENTS, getRespondentNames(caseData),
                 HEARING_DATE, getHearingDate(caseData, sendNotificationType),
                 LINK_TO_EXUI, emailService.getExuiCaseLink(caseDetails.getCaseId())
-        );
+        ), caseDetails.getCaseId());
     }
 
     /**
@@ -378,7 +381,7 @@ public class PseRespondToTribunalService {
     }
 
     private Map<String, ?> buildPersonalisationRespondentRep(CaseDetails caseDetails) {
-        return Map.of(
+        return NotificationUtils.addCaseIdToPersonalisation(Map.of(
                 CLAIMANT, caseDetails.getCaseData().getClaimant(),
                 RESPONDENTS, getRespondentNames(caseDetails.getCaseData()),
                 RESPONDENT_NAMES, getRespondentNames(caseDetails.getCaseData()),
@@ -386,7 +389,7 @@ public class PseRespondToTribunalService {
                 HEARING_DATE, getNearestHearingToReferral(caseDetails.getCaseData(), "Not set"),
                 LINK_TO_EXUI, emailService.getExuiCaseLink(caseDetails.getCaseId()),
                 EXUI_CASE_DETAILS_LINK, emailService.getExuiCaseLink(caseDetails.getCaseId())
-        );
+        ), caseDetails.getCaseId());
     }
 
     private void sendClaimantResponseConfirmationEmail(CaseDetails caseDetails, String userToken) {

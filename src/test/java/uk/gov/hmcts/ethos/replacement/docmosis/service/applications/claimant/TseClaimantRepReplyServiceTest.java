@@ -1,5 +1,6 @@
 package uk.gov.hmcts.ethos.replacement.docmosis.service.applications.claimant;
 
+import lombok.SneakyThrows;
 import org.hamcrest.MatcherAssert;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -41,6 +42,7 @@ import uk.gov.hmcts.ethos.replacement.docmosis.service.FeatureToggleService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.TornadoService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.UserIdamService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.applications.TseService;
+import uk.gov.hmcts.ethos.replacement.docmosis.test.utils.LoggerTestUtils;
 import uk.gov.hmcts.ethos.replacement.docmosis.utils.DocumentFixtures;
 import uk.gov.hmcts.ethos.replacement.docmosis.utils.EmailUtils;
 import uk.gov.hmcts.ethos.utils.CaseDataBuilder;
@@ -58,9 +60,11 @@ import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.core.Is.is;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
@@ -68,6 +72,7 @@ import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.ENGLANDWALES_CASE_TYPE_ID;
@@ -107,7 +112,13 @@ class TseClaimantRepReplyServiceTest {
 
     private static final String REPLY_TO_APP_ACK_TEMPLATE_YES = "replyToAppAckTemplateYes";
     private static final String REPLY_TO_APP_ACK_TEMPLATE_NO = "replyToAppAckTemplateNo";
-    private static final String CASE_NUMBER = "9876";
+    private static final String CASE_NUMBER = "6000001/2026";
+    private static final String CASE_ID = "1234567890123456";
+    private static final String REPLY_TO_TRIBUNAL_EMAIL_TO_CLAIMANT_TEMPLATE_ID_FIELD_NAME =
+            "replyToTribunalEmailToClaimantTemplateId";
+    private static final String REPLY_TO_TRIBUNAL_EMAIL_TO_CLAIMANT_TEMPLATE_ID =
+            "ec815e00-39b0-4711-8b24-614ea1f2de89";
+    private static final String TRIBUNAL_EMAIL = "tribunal@hmcts.net";
 
     private EmailService emailService;
     private UserDetails userDetails;
@@ -116,7 +127,8 @@ class TseClaimantRepReplyServiceTest {
     private GenericTseApplicationType genericTseApplicationType;
 
     @BeforeEach
-    void setUp() throws IOException {
+    @SneakyThrows
+    void setUp() {
         emailService = spy(new EmailUtils());
         tseClaimantRepReplyService = new TseClaimantRepReplyService(tseService, documentManagementService,
                 tornadoService, featureToggleService, emailService, claimantTellSomethingElseService,
@@ -154,6 +166,9 @@ class TseClaimantRepReplyServiceTest {
         caseData.getClaimantRepRespondSelectApplication().setValue(DynamicValueType.create("1", ""));
 
         caseData.setClaimant("Claimant LastName");
+        ReflectionTestUtils.setField(tseClaimantRepReplyService,
+                REPLY_TO_TRIBUNAL_EMAIL_TO_CLAIMANT_TEMPLATE_ID_FIELD_NAME,
+                REPLY_TO_TRIBUNAL_EMAIL_TO_CLAIMANT_TEMPLATE_ID);
     }
 
     @AfterEach
@@ -476,7 +491,32 @@ class TseClaimantRepReplyServiceTest {
         GenericTseApplicationTypeItem genericTseApplicationTypeItem = getGenericTseApplicationTypeItem(NO);
         caseData.setGenericTseApplicationCollection(List.of(genericTseApplicationTypeItem));
 
-        tseClaimantRepReplyService.claimantReplyToTse(caseDetails, caseData);
+        assertDoesNotThrow(() -> tseClaimantRepReplyService.claimantReplyToTse(caseDetails, caseData));
+    }
+
+    @Test
+    void claimantReplyToTseRespondingToTribunal() {
+        CaseDetails caseDetails = new CaseDetails();
+        caseDetails.setCaseId(CASE_ID);
+        caseData.setGenericTseApplicationCollection(List.of(getGenericTseApplicationTypeItem(YES)));
+        caseDetails.setCaseData(caseData);
+        when(featureToggleService.isWorkAllocationEnabled()).thenReturn(true);
+        when(userIdamService.getUserDetails(anyString())).thenReturn(userDetails);
+        when(caseAccessService.getCaseUserAssignmentsById(caseDetails.getCaseId())).thenReturn(List.of());
+        when(emailNotificationService.getRespondentsAndRepsEmailAddresses(any(CaseData.class), anyList()))
+                .thenReturn(Map.of(TRIBUNAL_EMAIL, "1"));
+        caseData.setTseResponseCopyToOtherParty(YES);
+        // linkToCitizenHub -> syrUrlnull/tribunal@hmcts.net
+        assertDoesNotThrow(() -> tseClaimantRepReplyService.claimantReplyToTse(caseDetails, caseData));
+        Map<String, String> personalisation = Map.of(
+                "caseNumber", CASE_NUMBER,
+                "caseId", CASE_ID,
+                "linkToCitizenHub", "syrUrl" + CASE_ID + "/1",
+                "ccdId", CASE_ID
+        );
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE))
+                .sendEmail(REPLY_TO_TRIBUNAL_EMAIL_TO_CLAIMANT_TEMPLATE_ID, TRIBUNAL_EMAIL, personalisation);
+
     }
 
     @Test

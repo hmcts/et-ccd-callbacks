@@ -21,6 +21,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.client.RestTemplate;
 import uk.gov.hmcts.ecm.common.client.CcdClient;
 import uk.gov.hmcts.ecm.common.configuration.PostcodeToOfficeMappings;
+import uk.gov.hmcts.ecm.common.idam.models.UserDetails;
 import uk.gov.hmcts.ecm.common.service.JurisdictionCodesMapperService;
 import uk.gov.hmcts.ecm.common.service.PostcodeToOfficeService;
 import uk.gov.hmcts.ecm.common.service.pdf.ET1PdfMapperService;
@@ -43,8 +44,10 @@ import uk.gov.hmcts.reform.authorisation.generators.AuthTokenGenerator;
 import java.io.IOException;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 
+import static com.google.common.base.Strings.isNullOrEmpty;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -52,6 +55,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
@@ -60,7 +64,12 @@ import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.NO;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.SUBMITTED_STATE;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_NUMBER;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CLAIMANT;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.ENGLISH_LANGUAGE;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_CITIZEN_HUB;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CASE_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CCD_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE;
 import static uk.gov.hmcts.ethos.utils.ResourceUtils.generateCaseDetails;
 
@@ -109,6 +118,9 @@ class Et1SubmissionServiceTest {
     private CaseDetails caseDetails;
     @MockitoBean
     private Et1ReppedService et1ReppedService;
+
+    private static final String PERSONALISATION_KEY_FIRST_NAME = "firstName";
+    private static final String PERSONALISATION_KEY_LAST_NAME = "lastName";
 
     @BeforeEach
     void setUp() {
@@ -203,7 +215,14 @@ class Et1SubmissionServiceTest {
         caseDetails =  generateCaseDetails("et1ReppedDraftStillWorking.json");
         Et1ReppedHelper.setEt1SubmitData(caseDetails.getCaseData());
         et1SubmissionService.sendEt1ConfirmationMyHmcts(caseDetails, "authToken");
-        verify(emailService, times(1)).sendEmail(anyString(), anyString(), any());
+        UserDetails userDetails = HelperTest.getUserDetails();
+        Map<String, Object> personalisation = Map.of(CASE_NUMBER, caseDetails.getCaseData().getEthosCaseReference(),
+                "firstName", userDetails.getFirstName(),
+                "lastName", userDetails.getLastName(),
+                CLAIMANT, caseDetails.getCaseData().getClaimant(),
+                PERSONALISATION_KEY_CASE_ID, caseDetails.getCaseId(),
+                PERSONALISATION_KEY_CCD_ID, caseDetails.getCaseId());
+        verify(emailService, times(1)).sendEmail(anyString(), anyString(), eq(personalisation));
     }
 
     @Test
@@ -239,11 +258,21 @@ class Et1SubmissionServiceTest {
     @SneakyThrows
     @MethodSource("shouldSendEmailClaimantArguments")
     void shouldSendEmailClaimant(String languagePreference) {
-        when(userIdamService.getUserDetails("authToken")).thenReturn(HelperTest.getUserDetails());
         caseDetails =  generateCaseDetails("citizenCaseData.json");
         caseDetails.getCaseData().getClaimantHearingPreference().setContactLanguage(languagePreference);
+        UserDetails userDetails = HelperTest.getUserDetails();
+        when(userIdamService.getUserDetails("authToken")).thenReturn(userDetails);
+        when(emailService.getCitizenCaseLink(caseDetails.getCaseId())).thenReturn(LINK_TO_CITIZEN_HUB);
         et1SubmissionService.sendEt1ConfirmationClaimant(caseDetails, "authToken");
-        verify(emailService, times(1)).sendEmail(anyString(), anyString(), any());
+        Map<String, Object> personalisation = Map.of(
+                CASE_NUMBER, isNullOrEmpty(caseDetails.getCaseData().getEthosCaseReference())
+                        ? caseDetails.getCaseId() : caseDetails.getCaseData().getEthosCaseReference(),
+                PERSONALISATION_KEY_FIRST_NAME, userDetails.getFirstName(),
+                PERSONALISATION_KEY_LAST_NAME, userDetails.getLastName(),
+                LINK_TO_CITIZEN_HUB, LINK_TO_CITIZEN_HUB,
+                PERSONALISATION_KEY_CASE_ID, caseDetails.getCaseId(),
+                PERSONALISATION_KEY_CCD_ID, caseDetails.getCaseId());
+        verify(emailService, times(1)).sendEmail(anyString(), anyString(), eq(personalisation));
     }
 
     private static Stream<Arguments> shouldSendEmailClaimantArguments() {

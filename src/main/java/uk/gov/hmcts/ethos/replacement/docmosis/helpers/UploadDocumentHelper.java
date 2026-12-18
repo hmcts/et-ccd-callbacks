@@ -1,6 +1,5 @@
 package uk.gov.hmcts.ethos.replacement.docmosis.helpers;
 
-import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.ObjectUtils;
 import uk.gov.hmcts.ecm.common.helpers.DocumentHelper;
@@ -12,6 +11,7 @@ import uk.gov.hmcts.et.common.model.ccd.types.ClaimantIndType;
 import uk.gov.hmcts.et.common.model.ccd.types.DocumentType;
 import uk.gov.hmcts.et.common.model.ccd.types.UploadedDocumentType;
 import uk.gov.hmcts.et.common.model.generic.BaseCaseData;
+import uk.gov.hmcts.ethos.replacement.docmosis.utils.NotificationUtils;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -46,12 +46,13 @@ import static uk.gov.hmcts.ecm.common.model.helper.DocumentConstants.TRIBUNAL_CA
 import static uk.gov.hmcts.ecm.common.model.helper.DocumentConstants.TRIBUNAL_CORRESPONDENCE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.InitialConsiderationConstants.RULE_29_NOTICE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_NUMBER;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.INITIAL_TITLE;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LAST_NAME;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_CITIZEN_HUB;
 
 /**
  * Helper methods for the Upload Documents event.
  */
-@Slf4j
 public final class UploadDocumentHelper {
 
     private UploadDocumentHelper() {
@@ -84,13 +85,15 @@ public final class UploadDocumentHelper {
      * @param caseData Contains all the case's data.
      * @param citizenHubLink link to the citizen hub with case id.
      */
-    public static Map<String, String> buildPersonalisationForCaseRejection(CaseData caseData, String citizenHubLink) {
+    public static Map<String, String> buildPersonalisationForCaseRejection(CaseData caseData,
+                                                                           String citizenHubLink,
+                                                                           String caseId) {
         Map<String, String> personalisation = new ConcurrentHashMap<>();
         personalisation.put(CASE_NUMBER, caseData.getEthosCaseReference());
-        personalisation.put("initialTitle", getClaimantTitleOrInitial(caseData));
-        personalisation.put("lastName", getLastName(caseData.getClaimant()));
+        personalisation.put(INITIAL_TITLE, getClaimantTitleOrInitial(caseData));
+        personalisation.put(LAST_NAME, getLastName(caseData.getClaimant()));
         personalisation.put(LINK_TO_CITIZEN_HUB, citizenHubLink);
-        return personalisation;
+        return NotificationUtils.addCaseIdToPersonalisation(personalisation, caseId);
     }
 
     private static String getClaimantTitleOrInitial(CaseData caseData) {

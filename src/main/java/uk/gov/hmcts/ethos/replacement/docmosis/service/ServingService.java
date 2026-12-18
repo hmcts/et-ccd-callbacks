@@ -141,7 +141,7 @@ public class ServingService {
      * URL encoder to ensure that special characters are handled correctly when the mailto is clicked.
      * @param caseData object that holds the case data.
      * @param isET3 boolean value to indicate if the notification is for ET1 Serving or ET3 Notification.
-     * @return markdown email link containing the claimant's name, respondent's names and case number.
+     * @return mark down email link containing the claimant's name, respondent's names and case number.
      */
     public String generateEmailLinkToAcas(CaseData caseData, boolean isET3) {
         StringBuilder respondentList = new StringBuilder();
@@ -188,9 +188,8 @@ public class ServingService {
 
         Map<String, String> personalisation;
         if (isClaimantRepresentedByMyHmctsOrganisation(caseDetails.getCaseData())) {
-            personalisation = NotificationHelper.buildMapForClaimantRepresentative(caseDetails.getCaseData());
+            personalisation = NotificationHelper.buildMapForClaimantRepresentative(caseDetails);
             personalisation.put(LINK_TO_EXUI, emailService.getExuiCaseLink(caseDetails.getCaseId()));
-
             emailNotificationService.getCaseClaimantSolicitorEmails(caseUserAssignments).stream()
                     .filter(email -> email != null && !email.isEmpty())
                     .forEach(email -> emailService.sendEmail(

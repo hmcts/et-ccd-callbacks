@@ -1,14 +1,21 @@
 package uk.gov.hmcts.ethos.replacement.docmosis.utils;
 
-import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
+import org.apache.commons.collections4.MapUtils;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import uk.gov.hmcts.et.common.model.ccd.CaseDetails;
 import uk.gov.hmcts.et.common.model.ccd.items.RepresentedTypeRItem;
 import uk.gov.hmcts.et.common.model.ccd.types.RepresentedTypeC;
 
-@Slf4j
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Stream;
+
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CASE_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CCD_ID;
+
 public final class NotificationUtils {
 
     private NotificationUtils() {
@@ -79,4 +86,47 @@ public final class NotificationUtils {
                 ? StringUtils.EMPTY : claimantRepresentative.getMyHmctsOrganisation().getOrganisationID();
     }
 
+    /**
+     * Populates the {@code ccdId} and {@code caseId} entries in a new mutable map containing
+     * the entries from the given notification personalisation map.
+     *
+     * <p>If {@code personalisation} is {@code null} or empty, a new mutable {@link HashMap}
+     * is created; otherwise a mutable copy of the supplied map is created and populated with
+     * the case ID entries.</p>
+     *
+     * @param <T> the value type of the personalisation map
+     * @param personalisation the notification personalisation map to populate, or {@code null}/empty
+     * @param caseId the CCD case identifier to set for both {@code ccdId} and {@code caseId}
+     * @return a mutable personalisation map containing the {@code ccdId} and {@code caseId} entries
+     */
+    public static <T> Map<String, T> addCaseIdToPersonalisation(Map<String, T> personalisation, T caseId) {
+        Map<String, T> updatedPersonalisation = MapUtils.isEmpty(personalisation)
+                ? new HashMap<>() : new HashMap<>(personalisation);
+        updatedPersonalisation.put(PERSONALISATION_KEY_CCD_ID, caseId);
+        updatedPersonalisation.put(PERSONALISATION_KEY_CASE_ID, caseId);
+        return updatedPersonalisation;
+    }
+
+    /**
+     * Extracts the CCD case identifier from the given notification personalisation map.
+     *
+     * <p>Looks up {@code caseId} first and falls back to {@code ccdId} if {@code caseId}
+     * is absent, {@code null}, or blank. Returns an empty string if the map is {@code null}
+     * or empty, or if neither key maps to a non-blank value.</p>
+     *
+     * @param personalisation the notification personalisation map to inspect, or {@code null}
+     * @return the extracted case identifier, or an empty string if unavailable
+     */
+    public static String getCaseIdFromPersonalisation(Map<String, ?> personalisation) {
+        if (MapUtils.isEmpty(personalisation)) {
+            return StringUtils.EMPTY;
+        }
+        return Stream.of(PERSONALISATION_KEY_CASE_ID, PERSONALISATION_KEY_CCD_ID)
+                .map(personalisation::get)
+                .filter(Objects::nonNull)
+                .map(Object::toString)
+                .filter(StringUtils::isNotBlank)
+                .findFirst()
+                .orElse(StringUtils.EMPTY);
+    }
 }

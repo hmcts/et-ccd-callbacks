@@ -12,6 +12,8 @@ import uk.gov.hmcts.et.common.model.ccd.items.RespondentSumTypeItem;
 import uk.gov.hmcts.et.common.model.ccd.types.RespondentTse;
 import uk.gov.hmcts.et.common.model.ccd.types.UploadedDocumentType;
 import uk.gov.hmcts.et.common.model.ccd.types.citizenhub.ClaimantTse;
+import uk.gov.hmcts.ethos.replacement.docmosis.service.UserService;
+import uk.gov.hmcts.ethos.replacement.docmosis.utils.NotificationUtils;
 import uk.gov.hmcts.reform.et.syaapi.exception.NotificationException;
 import uk.gov.hmcts.reform.et.syaapi.helper.NotificationsHelper;
 import uk.gov.hmcts.reform.et.syaapi.models.CaseRequest;
@@ -54,7 +56,6 @@ import static uk.gov.hmcts.reform.et.syaapi.constants.EtSyaConstants.SEND_EMAIL_
 import static uk.gov.hmcts.reform.et.syaapi.constants.EtSyaConstants.SEND_EMAIL_PARAMS_ACAS_PDF4_LINK_KEY;
 import static uk.gov.hmcts.reform.et.syaapi.constants.EtSyaConstants.SEND_EMAIL_PARAMS_ACAS_PDF5_LINK_KEY;
 import static uk.gov.hmcts.reform.et.syaapi.constants.EtSyaConstants.SEND_EMAIL_PARAMS_APPLICANT_NAME_KEY;
-import static uk.gov.hmcts.reform.et.syaapi.constants.EtSyaConstants.SEND_EMAIL_PARAMS_CASE_ID;
 import static uk.gov.hmcts.reform.et.syaapi.constants.EtSyaConstants.SEND_EMAIL_PARAMS_CASE_NUMBER_KEY;
 import static uk.gov.hmcts.reform.et.syaapi.constants.EtSyaConstants.SEND_EMAIL_PARAMS_CITIZEN_PORTAL_LINK_KEY;
 import static uk.gov.hmcts.reform.et.syaapi.constants.EtSyaConstants.SEND_EMAIL_PARAMS_CLAIMANT_TITLE;
@@ -101,6 +102,7 @@ public class NotificationService {
     private final NotificationClient notificationClient;
     private final NotificationsProperties notificationsProperties;
     private final FeatureToggleService featureToggleService;
+    private final UserService userService;
 
     private final String[] typeA =
         {"strike", "amend", "non-compliance", "other", "postpone", "vary", "respondent", "publicity"};
@@ -143,9 +145,11 @@ public class NotificationService {
      */
     SendEmailResponse sendEmail(
         String templateId, String targetEmail, Map<String, String> parameters, String reference) {
-        SendEmailResponse sendEmailResponse;
+        SendEmailResponse sendEmailResponse = null;
         try {
-            sendEmailResponse = notificationClient.sendEmail(templateId, targetEmail, parameters, reference);
+            if (userService.hasAccessToCase(parameters, targetEmail)) {
+                sendEmailResponse = notificationClient.sendEmail(templateId, targetEmail, parameters, reference);
+            }
         } catch (NotificationClientException ne) {
             GenericServiceUtil.logException("Error while trying to sending notification to client",
                                             GenericServiceUtil.getStringValueFromStringMap(
@@ -188,20 +192,21 @@ public class NotificationService {
 
             byte[] et1Pdf = GenericServiceUtil.findPdfFileBySelectedLanguage(casePdfFiles, selectedLanguage);
             try {
-                Map<String, Object> parameters = new ConcurrentHashMap<>();
+                Map<String, Object> parameters = NotificationUtils.addCaseIdToPersonalisation(null, caseId);
                 parameters.put(SEND_EMAIL_PARAMS_FIRSTNAME_KEY, firstName);
                 parameters.put(SEND_EMAIL_PARAMS_LASTNAME_KEY, lastName);
-                parameters.put(SEND_EMAIL_PARAMS_CASE_ID, caseId);
                 parameters.put(SEND_EMAIL_PARAMS_CITIZEN_PORTAL_LINK_KEY, String.format(citizenPortalLink, caseId));
                 parameters.put(SEND_EMAIL_PARAMS_ET1PDF_LINK_KEY, prepareUpload(et1Pdf));
 
                 String claimantEmailAddress = caseData.getClaimantType().getClaimantEmailAddress();
-                sendEmailResponse = notificationClient.sendEmail(
-                    emailTemplateId,
-                    claimantEmailAddress,
-                    parameters,
-                    caseId
-                );
+                if (userService.hasAccessToCase(parameters, claimantEmailAddress)) {
+                    sendEmailResponse = notificationClient.sendEmail(
+                        emailTemplateId,
+                        claimantEmailAddress,
+                        parameters,
+                        caseId
+                    );
+                }
             } catch (NotificationClientException ne) {
                 GenericServiceUtil.logException("Submit case confirmation email was not sent to client.",
                                                 caseData.getEthosCaseReference(), ne.getMessage(),
@@ -267,22 +272,26 @@ public class NotificationService {
             );
 
             String emailTemplateId = notificationsProperties.getSubmitCaseDocUploadErrorEmailTemplateId();
-
-            // Send an alert email to the service owner
-            sendEmailResponse = notificationClient.sendEmail(
-                emailTemplateId,
-                notificationsProperties.getEt1ServiceOwnerNotificationEmail(),
-                parameters,
-                caseNumber
-            );
-
-            // Send a copy alert email to ECM DTS core team
-            notificationClient.sendEmail(
-                emailTemplateId,
-                notificationsProperties.getEt1EcmDtsCoreTeamSlackNotificationEmail(),
-                parameters,
-                caseNumber
-            );
+            if (userService.hasAccessToCase(parameters,
+                    notificationsProperties.getEt1ServiceOwnerNotificationEmail())) {
+                // Send an alert email to the service owner
+                sendEmailResponse = notificationClient.sendEmail(
+                        emailTemplateId,
+                        notificationsProperties.getEt1ServiceOwnerNotificationEmail(),
+                        parameters,
+                        caseNumber
+                );
+            }
+            if (userService.hasAccessToCase(parameters,
+                    notificationsProperties.getEt1EcmDtsCoreTeamSlackNotificationEmail())) {
+                // Send a copy alert email to ECM DTS core team
+                notificationClient.sendEmail(
+                        emailTemplateId,
+                        notificationsProperties.getEt1EcmDtsCoreTeamSlackNotificationEmail(),
+                        parameters,
+                        caseNumber
+                );
+            }
         } catch (NotificationClientException ne) {
             GenericServiceUtil.logException(
                 "Case Documents Upload error - Failed to send document upload error message",
@@ -394,6 +403,9 @@ public class NotificationService {
 
     void sendEmailToRespondent(String respondentEmailAddress, String emailTemplate,
                                        Map<String, Object> parameters, String caseId) {
+        if (!userService.hasAccessToCase(parameters, respondentEmailAddress)) {
+            return;
+        }
         try {
             notificationClient.sendEmail(emailTemplate, respondentEmailAddress, parameters, caseId);
             log.info("Sent email to respondent");
@@ -403,7 +415,7 @@ public class NotificationService {
     }
 
     private Map<String, Object> prepareEmailParameters(CoreEmailDetails details, String hearingDate, boolean isWelsh) {
-        Map<String, Object> parameters = new ConcurrentHashMap<>();
+        Map<String, Object> parameters = NotificationUtils.addCaseIdToPersonalisation(null, details.caseId());
         parameters.put(SEND_EMAIL_PARAMS_HEARING_DATE_KEY, hearingDate);
         NotificationsHelper.addCommonParameters(parameters, details.claimant(), details.respondentNames(),
                                                 details.caseId(), details.caseNumber());
@@ -459,6 +471,9 @@ public class NotificationService {
 
             if (isBlank(claimantEmail)) {
                 log.info(NO_CLAIMANT_EMAIL_FOUND);
+                return null;
+            }
+            if (!userService.hasAccessToCase(parameters, claimantEmail)) {
                 return null;
             }
             return notificationClient.sendEmail(emailTemplate, claimantEmail, parameters, caseId);
@@ -622,6 +637,10 @@ public class NotificationService {
             emailToClaimantTemplate = NO.equals(copyToOtherParty)
                 ? notificationsProperties.getTseClaimantResponseNoTemplateId()
                 : notificationsProperties.getTseClaimantResponseYesTemplateId();
+        }
+
+        if (!userService.hasAccessToCase(claimantParameters, claimantEmailAddress)) {
+            return;
         }
 
         try {
@@ -828,7 +847,7 @@ public class NotificationService {
             return;
         }
 
-        Map<String, Object> claimantParameters = new ConcurrentHashMap<>();
+        Map<String, Object> claimantParameters = NotificationUtils.addCaseIdToPersonalisation(null, caseId);
         claimantParameters.put(SEND_EMAIL_PARAMS_CASE_NUMBER_KEY, caseNumber);
 
         String caseLink = isClaimantRepresented
@@ -838,9 +857,10 @@ public class NotificationService {
             SEND_EMAIL_PARAMS_LINK_TO_CITIZEN_HUB,
             caseLink
         );
-
+        if (!userService.hasAccessToCase(claimantParameters, claimantEmailAddress)) {
+            return;
+        }
         String emailTemplate = notificationsProperties.getTseReplyToTribunalToRespondentTemplateId();
-
         try {
             notificationClient.sendEmail(
                 emailTemplate,
@@ -892,6 +912,9 @@ public class NotificationService {
             notificationsProperties.getCitizenPortalLink() + details.caseId
         );
 
+        if (!userService.hasAccessToCase(claimantParameters, claimantEmailAddress)) {
+            return;
+        }
         String emailTemplate = notificationsProperties.getTseRespondentResponseTemplateId();
 
         try {
@@ -949,7 +972,9 @@ public class NotificationService {
             log.info("Could not send email. No email found");
             return;
         }
-
+        if (!userService.hasAccessToCase(tribunalParameters, tribunalEmail)) {
+            return;
+        }
         try {
             notificationClient.sendEmail(
                 templateId,
@@ -1008,7 +1033,9 @@ public class NotificationService {
             SEND_EMAIL_PARAMS_CITIZEN_PORTAL_LINK_KEY,
             notificationsProperties.getCitizenPortalLink() + details.caseId
         );
-
+        if (!userService.hasAccessToCase(claimantParameters, claimantEmailAddress)) {
+            return;
+        }
         try {
             notificationClient.sendEmail(
                 emailToClaimantTemplate,
@@ -1206,12 +1233,16 @@ public class NotificationService {
     }
 
     public void sendEt3ConfirmationEmail(String email, CaseData caseData, String caseId) {
-        Map<String, Object> parameters = new ConcurrentHashMap<>();
+        Map<String, Object> parameters = NotificationUtils.addCaseIdToPersonalisation(null, caseId);
         parameters.put(SEND_EMAIL_PARAMS_CASE_NUMBER_KEY, caseData.getEthosCaseReference());
         parameters.put(SEND_EMAIL_PARAMS_CLAIMANT_TITLE, caseData.getClaimant());
         parameters.put(SEND_EMAIL_PARAMS_LIST_OF_RESPONDENTS, getRespondentNames(caseData));
         parameters.put(SEND_EMAIL_PARAMS_LINK_TO_PORTAL,
                        notificationsProperties.getRespondentPortalLink() + "case-details/" + caseId);
+
+        if (!userService.hasAccessToCase(parameters, email)) {
+            return;
+        }
 
         try {
             notificationClient.sendEmail(

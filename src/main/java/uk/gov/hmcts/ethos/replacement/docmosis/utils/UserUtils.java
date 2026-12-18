@@ -100,7 +100,7 @@ public final class UserUtils {
      * @return {@code true} if the user has at least one matching caseworker role;
      *         {@code false} otherwise
      */
-    public static boolean checkUserRoles(UserDetails userDetails) {
+    public static boolean isCaseWorker(UserDetails userDetails) {
         if (userDetails == null || CollectionUtils.isEmpty(userDetails.getRoles())) {
             return false;
         }

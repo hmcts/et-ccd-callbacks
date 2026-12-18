@@ -111,7 +111,7 @@ public class UserService {
             return false;
         }
         UserDetails userDetails = getUserDetails(idamId);
-        if (!UserUtils.checkUserRoles(userDetails)) {
+        if (!UserUtils.isCaseWorker(userDetails)) {
             return false;
         }
         List<CaseUserAssignment> caseAssignments = caseAccessService.getCaseUserAssignmentsById(caseId);

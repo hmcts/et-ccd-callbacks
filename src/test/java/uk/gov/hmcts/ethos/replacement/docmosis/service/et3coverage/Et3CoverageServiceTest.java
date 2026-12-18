@@ -1,0 +1,378 @@
+package uk.gov.hmcts.ethos.replacement.docmosis.service.et3coverage;
+
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import uk.gov.hmcts.et.common.model.ccd.CaseData;
+import uk.gov.hmcts.et.common.model.ccd.items.RespondentSumTypeItem;
+import uk.gov.hmcts.et.common.model.ccd.types.RespondentSumType;
+import uk.gov.hmcts.ethos.replacement.docmosis.service.et3coverage.Et3CoverageReport.Item;
+import uk.gov.hmcts.ethos.replacement.docmosis.service.et3coverage.Et3CoverageReport.Summary;
+import java.util.List;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class Et3CoverageServiceTest {
+
+    @Mock
+    private Et3CoverageClient client;
+    @Mock
+    private Et3StatementExtractor statementExtractor;
+
+    @InjectMocks
+    private Et3CoverageService service;
+
+    @BeforeEach
+    void setUp() {
+        lenient().when(statementExtractor.extract(any(), any(), any())).thenReturn(Et3Statement.none());
+    }
+
+    @Test
+    void doesNotCallTheCheckerWhenTheEt3TextIsEmpty() {
+        CaseData caseData = new CaseData();
+
+        List<String> warnings = service.check(caseData, "1756969501994958", "token");
+
+        assertThat(warnings).containsExactly("The ET3 response text is empty, so the coverage check was not run.");
+        verify(client, never()).check(any());
+    }
+
+    @Test
+    void usesContestTextStoredOnTheRespondent() {
+        CaseData caseData = new CaseData();
+        RespondentSumType respondent = new RespondentSumType();
+        respondent.setEt3ResponseContestClaimDetails("The respondent denies the holiday pay claim.");
+        RespondentSumTypeItem item = new RespondentSumTypeItem();
+        item.setValue(respondent);
+        caseData.setRespondentCollection(List.of(item));
+        when(client.check(any())).thenReturn(new Et3CoverageReport());
+
+        List<String> warnings = service.check(caseData, "1756969501994958", "token");
+
+        assertThat(warnings).isNotEmpty();
+        verify(client).check(any());
+    }
+
+    @Test
+    void returnsAdvisoryWarningsForEachLabel() {
+        CaseData caseData = new CaseData();
+        caseData.setEt3ResponseContestClaimDetails("The respondent denies the holiday pay claim.");
+        Et3CoverageReport report = new Et3CoverageReport();
+        Summary summary = new Summary();
+        summary.setMissing(1);
+        report.setSummary(summary);
+        Item item = new Item();
+        item.setAllegationText("I am owed holiday pay.");
+        item.setLabel("missing");
+        item.setExtraDetail(true);
+        report.setItems(List.of(item));
+        when(client.check(any())).thenReturn(report);
+
+        List<String> warnings = service.check(caseData, "1756969501994958", "token");
+
+        assertThat(warnings).contains(
+                "Advisory coverage check. It does not decide merits or write to the case.",
+                "Addressed 0. Partially addressed 0. Missing 1. Unclear 0. Denied without explanation 0.");
+        assertThat(warnings.get(2)).isEqualTo("Missing: I am owed holiday pay. Extra detail was provided.");
+    }
+
+    @Test
+    void markdownBuildsATableAndSubmitReusesTheCheck() {
+        CaseData caseData = new CaseData();
+        caseData.setEt3ResponseContestClaimDetails("The respondent denies the holiday pay claim.");
+        Et3CoverageReport report = new Et3CoverageReport();
+        Summary summary = new Summary();
+        summary.setMissing(1);
+        report.setSummary(summary);
+        Item item = new Item();
+        item.setAllegationText("I am owed holiday pay.");
+        item.setLabel("missing");
+        item.setExtraDetail(true);
+        report.setItems(List.of(item));
+        when(client.check(any())).thenReturn(report);
+
+        String markdown = service.markdown(caseData, "1756969501994958", "token");
+        List<String> warnings = service.check(caseData, "1756969501994958", "token");
+
+        assertThat(markdown).contains("| <h2>Coverage check</h2>| |");
+        assertThat(markdown).contains("|1. I am owed holiday pay.| Missing. Extra detail was provided.|");
+        assertThat(warnings.get(2)).isEqualTo("Missing: I am owed holiday pay. Extra detail was provided.");
+        verify(client, times(1)).check(any());
+    }
+
+    @Test
+    void numbersEachClaimOnThePage() {
+        CaseData caseData = new CaseData();
+        caseData.setEt3ResponseContestClaimDetails("The respondent denies the claims.");
+        Item first = new Item();
+        first.setAllegationText("I was unfairly dismissed.");
+        first.setLabel("addressed");
+        Item second = new Item();
+        second.setAllegationText("I am owed holiday pay.");
+        second.setLabel("missing");
+        Et3CoverageReport report = new Et3CoverageReport();
+        report.setItems(List.of(first, second));
+        when(client.check(any())).thenReturn(report);
+
+        String markdown = service.markdown(caseData, "1756969501994958", "token");
+
+        assertThat(markdown).contains("|Addressed| 1 (1)|");
+        assertThat(markdown).contains("|Missing| 1 (2)|");
+        assertThat(markdown).contains("|Partially addressed| 0|");
+        assertThat(markdown).contains("|1. I was unfairly dismissed.| Addressed|");
+        assertThat(markdown).contains("|2. I am owed holiday pay.| Missing|");
+    }
+
+    @Test
+    void showsTheStatementExcerptUnderTheClaim() {
+        when(statementExtractor.extract(any(), any(), any())).thenReturn(new Et3Statement(
+                "Notice pay: the claimant worked their notice and was paid in full.\n"
+                        + "Holiday pay: 2 days are accepted.", false, 1, false));
+        Et3CoverageReport report = new Et3CoverageReport();
+        report.setItems(List.of(item("I am owed notice pay.", "addressed",
+                "the claimant worked their notice and was paid in full.")));
+        when(client.check(any())).thenReturn(report);
+        CaseData caseData = new CaseData();
+
+        String markdown = service.markdown(caseData, "1756969501994958", "token");
+
+        assertThat(markdown).contains("|1. I am owed notice pay.| Addressed|\r\n"
+                + "| ET3 (statement of case): \"the claimant worked their notice and was paid in full.\"| |");
+    }
+
+    @Test
+    void showsTheTextBoxExcerptWhenTheQuoteIsNotInTheStatement() {
+        CaseData caseData = new CaseData();
+        caseData.setEt3ResponseContestClaimDetails("The respondent denies the holiday pay claim.");
+        Et3CoverageReport report = new Et3CoverageReport();
+        report.setItems(List.of(item("I am owed holiday pay.", "denied_without_explanation",
+                "The respondent denies | the holiday pay claim.")));
+        when(client.check(any())).thenReturn(report);
+
+        String markdown = service.markdown(caseData, "1756969501994958", "token");
+
+        assertThat(markdown).contains("| ET3 (text box): \"The respondent denies / the holiday pay claim.\"| |");
+    }
+
+    @Test
+    void shortensALongExcerpt() {
+        CaseData caseData = new CaseData();
+        caseData.setEt3ResponseContestClaimDetails("The respondent denies the claims.");
+        Et3CoverageReport report = new Et3CoverageReport();
+        report.setItems(List.of(item("I was unfairly dismissed.", "addressed", "a".repeat(500))));
+        when(client.check(any())).thenReturn(report);
+
+        String markdown = service.markdown(caseData, "1756969501994958", "token");
+
+        assertThat(markdown).contains("\"" + "a".repeat(397) + "...\"| |");
+    }
+
+    @Test
+    void saysSoWhenTheCheckerFoundNoMatchingTextForAMissingClaim() {
+        CaseData caseData = new CaseData();
+        caseData.setEt3ResponseContestClaimDetails("The respondent denies the claims.");
+        Et3CoverageReport report = new Et3CoverageReport();
+        report.setItems(List.of(
+                item("I am owed holiday pay.", "missing", null),
+                item("I was unfairly dismissed.", "addressed", null)));
+        when(client.check(any())).thenReturn(report);
+
+        String markdown = service.markdown(caseData, "1756969501994958", "token");
+
+        assertThat(markdown).contains("|1. I am owed holiday pay.| Missing|\r\n"
+                + "| ET3: the checker found no matching text.| |");
+        assertThat(markdown).contains("|2. I was unfairly dismissed.| Addressed|\r\n");
+        assertThat(markdown).doesNotContain("|2. I was unfairly dismissed.| Addressed|\r\n| ");
+    }
+
+    @Test
+    void showsTheSentenceBehindTheExtraDetailTag() {
+        CaseData caseData = new CaseData();
+        caseData.setEt3ResponseContestClaimDetails("The respondent answers the claims.");
+        Item tagged = item("I was unfairly dismissed.", "addressed", null);
+        tagged.setExtraDetail(true);
+        tagged.setExtraDetailText("The claimant owes | the cost of a laptop under a counterclaim.");
+        Item taggedWithoutText = item("I am owed notice pay.", "addressed", null);
+        taggedWithoutText.setExtraDetail(true);
+        Item textWithoutTag = item("I am owed holiday pay.", "addressed", null);
+        textWithoutTag.setExtraDetailText("Should not be shown.");
+        Et3CoverageReport report = new Et3CoverageReport();
+        report.setItems(List.of(tagged, taggedWithoutText, textWithoutTag));
+        when(client.check(any())).thenReturn(report);
+
+        String markdown = service.markdown(caseData, "1756969501994958", "token");
+
+        assertThat(markdown).contains("|1. I was unfairly dismissed.| Addressed. Extra detail was provided.|\r\n"
+                + "| Extra detail: \"The claimant owes / the cost of a laptop under a counterclaim.\"| |");
+        assertThat(markdown).contains("|2. I am owed notice pay.| Addressed. Extra detail was provided.|\r\n"
+                + "|3. I am owed holiday pay.| Addressed|\r\n");
+        assertThat(markdown).doesNotContain("Should not be shown.");
+    }
+
+    @Test
+    void shortensALongExtraDetailSentence() {
+        CaseData caseData = new CaseData();
+        caseData.setEt3ResponseContestClaimDetails("The respondent answers the claims.");
+        Item tagged = item("I was unfairly dismissed.", "addressed", null);
+        tagged.setExtraDetail(true);
+        tagged.setExtraDetailText("b".repeat(500));
+        Et3CoverageReport report = new Et3CoverageReport();
+        report.setItems(List.of(tagged));
+        when(client.check(any())).thenReturn(report);
+
+        String markdown = service.markdown(caseData, "1756969501994958", "token");
+
+        assertThat(markdown).contains("Extra detail: \"" + "b".repeat(397) + "...\"| |");
+    }
+
+    @Test
+    void doesNotSendTheExcerptToTheCitizenPage() throws Exception {
+        String checkerJson = "{\"degraded\":false,\"summary\":{\"addressed\":1},\"items\":[{\"allegationText\":"
+                + "\"I was unfairly dismissed.\",\"label\":\"addressed\",\"extraDetail\":true,"
+                + "\"extraDetailText\":\"The claimant owes the cost of a laptop.\","
+                + "\"grounding\":{\"quote\":\"The dismissal was fair.\",\"et3ParagraphId\":\"p1\"}}]}";
+        ObjectMapper mapper = new ObjectMapper().configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+
+        Et3CoverageReport report = mapper.readValue(checkerJson, Et3CoverageReport.class);
+        String citizenJson = mapper.writeValueAsString(Et3CoverageView.fromReport(report));
+
+        assertThat(report.getItems().get(0).getGrounding().getQuote()).isEqualTo("The dismissal was fair.");
+        assertThat(report.getItems().get(0).getExtraDetailText()).isEqualTo("The claimant owes the cost of a laptop.");
+        assertThat(citizenJson).contains("I was unfairly dismissed.").contains("\"extraDetail\":true")
+                .doesNotContain("grounding").doesNotContain("The dismissal was fair.")
+                .doesNotContain("extraDetailText").doesNotContain("The claimant owes the cost of a laptop.");
+    }
+
+    private static Item item(String claim, String label, String quote) {
+        Item item = new Item();
+        item.setAllegationText(claim);
+        item.setLabel(label);
+        if (quote != null) {
+            Et3CoverageReport.Grounding grounding = new Et3CoverageReport.Grounding();
+            grounding.setQuote(quote);
+            item.setGrounding(grounding);
+        }
+        return item;
+    }
+
+    @Test
+    void clearCoverageMarkdownRemovesATableThatStartsTheField() {
+        CaseData caseData = new CaseData();
+        caseData.setEt3Date("| <h2>Coverage check</h2>| |\r\n|--|--|\r\n");
+
+        Et3CoverageService.clearCoverageMarkdown(caseData);
+
+        assertThat(caseData.getEt3Date()).isNull();
+    }
+
+    @Test
+    void tellsTheCaseworkerToReviewWhenTheCheckerDoesNotRespond() {
+        CaseData caseData = new CaseData();
+        caseData.setEt3ResponseContestClaimDetails("The respondent denies the claim.");
+        when(client.check(any())).thenThrow(new Et3CoverageException("The coverage checker did not respond."));
+
+        List<String> warnings = service.check(caseData, "1756969501994958", "token");
+
+        assertThat(warnings).containsExactly("The coverage check could not be completed. Review the ET3 yourself.");
+    }
+
+    @Test
+    void viewReturnsLabelsWithoutCachingThemForALaterWarning() {
+        CaseData caseData = new CaseData();
+        caseData.setEt3ResponseContestClaimDetails("The respondent denies the holiday pay claim.");
+        Et3CoverageReport report = new Et3CoverageReport();
+        Item item = new Item();
+        item.setAllegationText("I am owed holiday pay.");
+        item.setLabel("missing");
+        report.setItems(List.of(item));
+        when(client.check(any())).thenReturn(report);
+
+        Et3CoverageView view = service.view(caseData, "1756969501994958");
+        List<String> warnings = service.check(caseData, "1756969501994958", "token");
+
+        assertThat(view.getStatus()).isEqualTo(Et3CoverageView.SHOWN);
+        assertThat(view.getItems()).containsExactly(item);
+        assertThat(warnings.get(2)).isEqualTo("Missing: I am owed holiday pay.");
+        verify(client, times(2)).check(any());
+    }
+
+    @Test
+    void viewDoesNotCallTheCheckerWhenTheEt3TextIsEmpty() {
+        Et3CoverageView view = service.view(new CaseData(), "1756969501994958");
+
+        assertThat(view.getStatus()).isEqualTo(Et3CoverageView.EMPTY);
+        verify(client, never()).check(any());
+    }
+
+    @Test
+    void viewTellsThePageToContinueWhenTheCheckerDoesNotRespond() {
+        CaseData caseData = new CaseData();
+        caseData.setEt3ResponseContestClaimDetails("The respondent denies the claim.");
+        when(client.check(any())).thenThrow(new Et3CoverageException("The coverage checker did not respond."));
+
+        Et3CoverageView view = service.view(caseData, "1756969501994958");
+
+        assertThat(view.getStatus()).isEqualTo(Et3CoverageView.UNAVAILABLE);
+        verify(statementExtractor, never()).extract(any(), any(), any());
+    }
+
+    @Test
+    void sendsTheStatementWhenTheTextBoxIsEmpty() {
+        CaseData caseData = new CaseData();
+        when(statementExtractor.extract(any(), any(), any()))
+                .thenReturn(new Et3Statement("The respondent denies age discrimination.", false, 2, false));
+        when(client.check(any())).thenReturn(new Et3CoverageReport());
+
+        List<String> warnings = service.check(caseData, "1756969501994958", "token");
+
+        ArgumentCaptor<Et3CoverageRequest> captor = ArgumentCaptor.forClass(Et3CoverageRequest.class);
+        verify(client).check(captor.capture());
+        assertThat(captor.getValue().getEt3Text()).isEmpty();
+        assertThat(captor.getValue().getEt3StatementText()).isEqualTo("The respondent denies age discrimination.");
+        assertThat(captor.getValue().getEt3StatementPageCount()).isEqualTo(2);
+        assertThat(captor.getValue().isEt3StatementTruncated()).isFalse();
+        assertThat(warnings).contains("The statement of case was sent (2 pages).");
+    }
+
+    @Test
+    void tellsTheCaseworkerWhenTheStatementCannotBeRead() {
+        CaseData caseData = new CaseData();
+        caseData.setEt3ResponseContestClaimDetails("The respondent denies the claim.");
+        when(statementExtractor.extract(any(), any(), any())).thenReturn(Et3Statement.couldNotRead());
+        when(client.check(any())).thenReturn(new Et3CoverageReport());
+
+        String markdown = service.markdown(caseData, "1756969501994958", "token");
+
+        ArgumentCaptor<Et3CoverageRequest> captor = ArgumentCaptor.forClass(Et3CoverageRequest.class);
+        verify(client).check(captor.capture());
+        assertThat(captor.getValue().isEt3StatementUnreadable()).isTrue();
+        assertThat(captor.getValue().getEt3StatementText()).isEmpty();
+        assertThat(captor.getValue().getEt3Text()).isEqualTo("The respondent denies the claim.");
+        assertThat(markdown).contains("The statement of case could not be read. The check used the text box only.");
+    }
+
+    @Test
+    void doesNotCallTheCheckerWhenTheStatementCannotBeReadAndTheTextBoxIsEmpty() {
+        CaseData caseData = new CaseData();
+        when(statementExtractor.extract(any(), any(), any())).thenReturn(Et3Statement.couldNotRead());
+
+        List<String> warnings = service.check(caseData, "1756969501994958", "token");
+
+        assertThat(warnings).containsExactly(
+                "The statement of case could not be read, and the text box is empty, "
+                        + "so the coverage check was not run.");
+        verify(client, never()).check(any());
+    }
+}

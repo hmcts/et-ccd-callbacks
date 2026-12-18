@@ -166,6 +166,19 @@ class DocumentManagementServiceTest {
     }
 
     @Test
+    void downloadFile_dockerDocumentHost_requestsDocumentPathOnly() {
+        when(documentDownloadClientApi.downloadBinary(anyString(), anyString(), anyString(), anyString(),
+                eq("/documents/566d41b3-843e-4699-9586-8e43f395b630/binary")))
+                .thenReturn(responseEntity);
+
+        UploadedDocument uploadedDocument = documentManagementService.downloadFile(
+                "authString",
+                "http://host.docker.internal:5005/documents/566d41b3-843e-4699-9586-8e43f395b630/binary");
+
+        assertEquals("fileName", uploadedDocument.getName());
+    }
+
+    @Test
     void downloadFileException() {
         when(documentDownloadClientApi.downloadBinary(anyString(), anyString(), anyString(), anyString(), anyString()))
                 .thenReturn(new ResponseEntity<>(HttpStatus.BAD_GATEWAY));
@@ -180,6 +193,10 @@ class DocumentManagementServiceTest {
     void getDocumentUUID() {
         String urlString = "http://dm-store:8080/documents/85d97996-22a5-40d7-882e-3a382c8ae1b4/binary";
         assertEquals("85d97996-22a5-40d7-882e-3a382c8ae1b4", documentManagementService.getDocumentUUID(urlString));
+        String dockerUrl = "http://host.docker.internal:5005/documents/"
+                + "566d41b3-843e-4699-9586-8e43f395b630/binary";
+        assertEquals("566d41b3-843e-4699-9586-8e43f395b630",
+                documentManagementService.getDocumentUUID(dockerUrl));
     }
 
     @Test

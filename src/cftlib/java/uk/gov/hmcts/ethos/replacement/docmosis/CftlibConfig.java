@@ -71,8 +71,11 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.RolesConstants.IDAM_SYSTEM
 import static uk.gov.hmcts.ethos.replacement.docmosis.RolesConstants.JUDGE_EW_EMAIL;
 import static uk.gov.hmcts.ethos.replacement.docmosis.RolesConstants.JUDGE_SC_EMAIL;
 import static uk.gov.hmcts.ethos.replacement.docmosis.RolesConstants.LEGALREP_EMAIL;
+import static uk.gov.hmcts.ethos.replacement.docmosis.RolesConstants.MANAGE_USER;
+import static uk.gov.hmcts.ethos.replacement.docmosis.RolesConstants.MASTER_CAA_EMAIL;
 import static uk.gov.hmcts.ethos.replacement.docmosis.RolesConstants.MCA_NOC_APPROVER_EMAIL;
 import static uk.gov.hmcts.ethos.replacement.docmosis.RolesConstants.MCA_SYSTEM_IDAM_ACC_EMAIL;
+import static uk.gov.hmcts.ethos.replacement.docmosis.RolesConstants.NOC_APPROVER_EMAIL;
 import static uk.gov.hmcts.ethos.replacement.docmosis.RolesConstants.PRD_AAC_SYSTEM;
 import static uk.gov.hmcts.ethos.replacement.docmosis.RolesConstants.PRD_ADMIN;
 import static uk.gov.hmcts.ethos.replacement.docmosis.RolesConstants.PUI_CAA;
@@ -250,7 +253,8 @@ public class CftlibConfig implements CFTLibConfigurer {
         lib.createIdamUser(LEGALREP_EMAIL,
                 CASEWORKER,
                 CASEWORKER_EMPLOYMENT,
-                CASEWORKER_EMPLOYMENT_LEGALREP_SOLICITOR);
+                CASEWORKER_EMPLOYMENT_LEGALREP_SOLICITOR,
+                PUI_CASE_MANAGER);
 
         lib.createIdamUser(ENGLANDWALES_EMAIL,
                 CASEWORKER,
@@ -332,6 +336,14 @@ public class CftlibConfig implements CFTLibConfigurer {
 
         // Required for Share a Case
         lib.createIdamUser(MCA_NOC_APPROVER_EMAIL, CASEWORKER, CASEWORKER_APPROVER, PRD_AAC_SYSTEM, PRD_ADMIN);
+        // Notice of Change loads the case as this user and requires exactly one event.
+        // caseworker-approver also grants applyNocDecision, which AAC rejects as a second event.
+        lib.createIdamUser(MASTER_CAA_EMAIL, CASEWORKER, CASEWORKER_CAA,
+                PRD_AAC_SYSTEM, PRD_ADMIN, MANAGE_USER);
+        // This user applies the decision. caseworker-caa would also show nocRequest,
+        // and approval then cannot tell which event to run.
+        lib.createIdamUser(NOC_APPROVER_EMAIL, CASEWORKER, CASEWORKER_APPROVER,
+                PRD_AAC_SYSTEM, PRD_ADMIN, MANAGE_USER);
         lib.createIdamUser(MCA_SYSTEM_IDAM_ACC_EMAIL, CASEWORKER, CASEWORKER_CAA);
         lib.createIdamUser(ET_SYSTEM_EMAIL, CASEWORKER, CASEWORKER_EMPLOYMENT, CASEWORKER_EMPLOYMENT_API);
         lib.createIdamUser(ACAS_EMAIL, ACAS_API);

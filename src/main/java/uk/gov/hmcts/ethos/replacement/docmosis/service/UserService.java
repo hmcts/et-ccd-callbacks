@@ -1,6 +1,7 @@
 package uk.gov.hmcts.ethos.replacement.docmosis.service;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.http.ResponseEntity;
@@ -21,6 +22,7 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.constants.ET3ResponseConst
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.ET3ResponseConstants.ERROR_USER_NOT_FOUND;
 
 @Service("userService")
+@Slf4j
 @RequiredArgsConstructor
 public class UserService {
 
@@ -71,9 +73,14 @@ public class UserService {
         if (StringUtils.isBlank(email)) {
             return StringUtils.EMPTY;
         }
-        ResponseEntity<AccountIdByEmailResponse> accountIdByEmailResponseEntity =
-                organisationClient.getAccountIdByEmail(adminUserService.getAdminUserToken(),
-                        authTokenGenerator.generate(), email);
+        ResponseEntity<AccountIdByEmailResponse> accountIdByEmailResponseEntity;
+        try {
+            accountIdByEmailResponseEntity = organisationClient.getAccountIdByEmail(
+                    adminUserService.getAdminUserToken(), authTokenGenerator.generate(), email);
+        } catch (Exception e) {
+            log.error("Error retrieving account ID by email: {}", email, e);
+            return StringUtils.EMPTY;
+        }
         return UserUtils.extractUserIdentifier(accountIdByEmailResponseEntity);
     }
 
@@ -121,6 +128,11 @@ public class UserService {
      * @return the {@link UserDetails} returned by IDAM for the specified user
      */
     public UserDetails getUserDetails(String userId) {
-        return userIdamService.getUserDetailsById(adminUserService.getAdminUserToken(), userId);
+        try {
+            return userIdamService.getUserDetailsById(adminUserService.getAdminUserToken(), userId);
+        } catch (Exception ex) {
+            log.warn("Failed to retrieve user details for user ID: {}", userId, ex);
+        }
+        return null;
     }
 }

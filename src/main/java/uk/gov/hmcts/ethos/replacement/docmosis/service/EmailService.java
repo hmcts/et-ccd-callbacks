@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import uk.gov.hmcts.ethos.replacement.docmosis.utils.NotificationUtils;
 import uk.gov.service.notify.NotificationClient;
 import uk.gov.service.notify.NotificationClientException;
 
@@ -41,6 +42,8 @@ public class EmailService {
     public void sendEmail(String templateId, String emailAddress, Map<String, ?> personalisation) {
 
         if (!userService.hasAccessToCase(personalisation, emailAddress)) {
+            log.info("Email not sent, user does not have access to case for email address: {}",
+                    NotificationUtils.getCaseIdFromPersonalisation(personalisation));
             return;
         }
 

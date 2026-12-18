@@ -83,18 +83,23 @@ class UserServiceTest {
 
     @Test
     void theGetAccountIdByEmail() {
-        // when email is empty should return empty string
+        // when email is null or empty should return empty string without calling organisation client
+        assertThat(userService.getAccountIdByEmail(null)).isEmpty();
         assertThat(userService.getAccountIdByEmail(StringUtils.EMPTY)).isEmpty();
+        verifyNoInteractions(organisationClient);
+
+        // when organisation client returns non-2xx response should return empty string
+        stubAccountIdLookup(USER_ID, HttpStatus.NOT_FOUND);
+        assertThat(userService.getAccountIdByEmail(USER_EMAIL)).isEmpty();
+
         // when organisation client returns valid account id should return that id
-        when(adminUserService.getAdminUserToken()).thenReturn(ADMIN_USER_TOKEN);
-        when(authTokenGenerator.generate()).thenReturn(AUTHORISATION_TOKEN);
-        AccountIdByEmailResponse accountIdByEmailResponse = new AccountIdByEmailResponse();
-        accountIdByEmailResponse.setUserIdentifier(USER_ID);
-        ResponseEntity<AccountIdByEmailResponse> accountIdByEmailResponseResponseEntity =
-                new ResponseEntity<>(accountIdByEmailResponse, HttpStatus.OK);
-        when(organisationClient.getAccountIdByEmail(ADMIN_USER_TOKEN, AUTHORISATION_TOKEN, USER_EMAIL))
-                .thenReturn(accountIdByEmailResponseResponseEntity);
+        stubAccountIdLookup(USER_ID, HttpStatus.OK);
         assertThat(userService.getAccountIdByEmail(USER_EMAIL)).isEqualTo(USER_ID);
+
+        // when organisation client throws an exception should return empty string
+        when(organisationClient.getAccountIdByEmail(ADMIN_USER_TOKEN, AUTHORISATION_TOKEN, USER_EMAIL))
+                .thenThrow(new RuntimeException("Service unavailable"));
+        assertThat(userService.getAccountIdByEmail(USER_EMAIL)).isEmpty();
     }
 
     @Test
@@ -154,6 +159,23 @@ class UserServiceTest {
                         .build()));
         assertThat(userService.hasAccessToCase(Map.of(PERSONALISATION_KEY_CCD_ID, CASE_ID), USER_EMAIL))
                 .isTrue();
+    }
+
+    @Test
+    void theGetUserDetails() {
+        when(adminUserService.getAdminUserToken()).thenReturn(ADMIN_USER_TOKEN);
+
+        // when user idam service returns user details should return those user details
+        UserDetails expectedUserDetails = new UserDetails();
+        expectedUserDetails.setUid(USER_ID);
+        expectedUserDetails.setEmail(USER_EMAIL);
+        when(userIdamService.getUserDetailsById(ADMIN_USER_TOKEN, USER_ID)).thenReturn(expectedUserDetails);
+        assertThat(userService.getUserDetails(USER_ID)).isEqualTo(expectedUserDetails);
+
+        // when user idam service throws an exception should return null
+        when(userIdamService.getUserDetailsById(ADMIN_USER_TOKEN, USER_ID))
+                .thenThrow(new RuntimeException("IDAM error"));
+        assertThat(userService.getUserDetails(USER_ID)).isNull();
     }
 
     private void stubAccountIdLookup(String userIdentifier, HttpStatus status) {

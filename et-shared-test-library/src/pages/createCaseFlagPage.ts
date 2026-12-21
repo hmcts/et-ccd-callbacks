@@ -37,8 +37,9 @@ export class CreateCaseFlagPage extends BasePage {
         await this.rroCheckbox.check();
         await this.urgentCaseCheckbox.check();
         await this.clickContinue();
-        await this.addCommentsLabel.click();
+        //await this.addCommentsLabel.click();
         await this.addCommentsField.fill('This is an urgent case.');
+        await this.clickContinue();
         await this.clickContinue();
         await this.clickSubmitButton();
         await expect(this.importantLabel.getByRole('paragraph')).toContainText(' There is 1 active flag on this case. View case flags');

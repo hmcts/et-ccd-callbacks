@@ -33,7 +33,7 @@ export class CaseLinkPage extends BasePage {
     this.linkedForHearingOption = page.locator('#CLRC017');
     this.progressedAsPartofLeadCase = page.locator('#CLRC016');
     this.removeLinkedCase = page.locator('//a[.="Remove"]');
-    this.submitButtonLink = page.locator('//button[@class="button"]');
+    this.submitButtonLink = page.locator('//button[@class="govuk-button"]');
     this.checkedLinkedCases = page.locator('[name="linkedCases"]');
     this.cyaBody = page.locator('#fieldset-case-data');
     this.unlinkCasesSuccessMessageAlert = page.locator('//div[@class="alert-message"]');
@@ -61,15 +61,15 @@ export class CaseLinkPage extends BasePage {
     await this.progressedAsPartofLeadCase.check();
     await this.delay(3000);
     await this.caseLinkProposeButton.click();
-    await this.submitButtonLink.click();
-    await this.submitButtonLink.waitFor();
+    await this.createCaseLinkButton.click();
+    await this.createCaseLinkButton.waitFor();
     await expect(this.page.getByText('Check your answers')).toBeVisible();
-    await this.submitButtonLink.click();
+    await this.createCaseLinkButton.click();
   }
 
   async enterCaseLinkReferenceWithoutHearing(submissionReference: string) {
     await this.caseLinkProposeButton.waitFor({ timeout: 20000 });
-    await expect(this.page.getByText('Enter case reference')).toBeVisible();
+    await expect(this.page.getByRole('heading', { name: 'Enter case reference' })).toBeVisible();
     await expect(this.page.getByText('Why should these cases be linked?')).toBeVisible();
     await this.caseReferenceField.fill(submissionReference);
     await this.bailOption.check();
@@ -88,10 +88,10 @@ export class CaseLinkPage extends BasePage {
     await this.progressedAsPartofLeadCase.check();
     await this.caseLinkProposeButton.click();
     await this.page.waitForTimeout(2000);
-    await this.submitButtonLink.click();
-    await this.submitButtonLink.waitFor();
+    await this.createCaseLinkButton.click();
+    await this.createCaseLinkButton.waitFor();
     await expect(this.page.getByText('Check your answers')).toBeVisible();
-    await this.submitButtonLink.click();
+    await this.createCaseLinkButton.click();
   }
 
   async unlinkedCase() {

@@ -7,6 +7,7 @@ import { axiosRequest } from './ApiHelper.js';
 import engCase from '../../../resources/payload/citizen/et-england-case-data.json' with { type: 'json' };
 import scotCase from '../../../resources/payload/citizen/et-scotland-case-data.json' with { type: 'json' };
 import eng2RespondentCase from '../../../resources/payload/citizen/et-england-case-data-2-repondent.json' with { type: 'json' };
+import scot2RespondentCase from '../../../resources/payload/citizen/et-scotland-case-data-2-respondent.json' with { type: 'json' };
 import et3 from '../../../resources/payload/citizen/et3.json' with { type: 'json' };
 import { CaseTypeLocation, staticConfig } from '../../config/index.js';
 import { getUserAuthToken, getUserId } from './TokenHelperApi.js';
@@ -18,6 +19,11 @@ const payloadMap: Record<CaseTypeLocation, any> = {
   [CaseTypeLocation.EnglandAndWales]: engCase.data,
   [CaseTypeLocation.Scotland]: scotCase.data,
 };
+const payloadMapMultiples: Record<CaseTypeLocation, any> = {
+  [CaseTypeLocation.EnglandAndWales]: eng2RespondentCase.data,
+  [CaseTypeLocation.Scotland]: scot2RespondentCase.data,
+};
+
 export class CuiApi {
   /**
    * Initiates a new CUI case for the given user and jurisdiction.
@@ -76,7 +82,7 @@ export class CuiApi {
     let updateCaseBody = {
       case_id: case_id.toString(),
       case_type_id: caseTypeLocation.toString(),
-      case_data: multipleRespondent ? eng2RespondentCase.data : payloadMap[caseTypeLocation],
+      case_data: multipleRespondent ? payloadMapMultiples[caseTypeLocation] : payloadMap[caseTypeLocation],
     };
     let apiConfig = {
       method: 'put',
@@ -113,7 +119,7 @@ export class CuiApi {
     let updateCaseBody = {
       case_id: case_id.toString(),
       case_type_id: caseTypeLocation.toString(),
-      case_data: multipleRespondent ? eng2RespondentCase.data : payloadMap[caseTypeLocation],
+      case_data: multipleRespondent ? payloadMapMultiples[caseTypeLocation] : payloadMap[caseTypeLocation],
     };
 
     let apiConfig = {

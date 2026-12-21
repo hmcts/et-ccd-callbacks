@@ -17,7 +17,7 @@ export class CitizenClaimantFactory {
       user.email,
       user.password,
       case_id,
-      CaseTypeLocation.EnglandAndWales, multipleRespondent
+      caseTypeLocation, multipleRespondent
     );
     console.log('CUI case updated successfully:' + updateResponse.id);
     return case_id;

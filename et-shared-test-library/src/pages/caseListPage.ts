@@ -16,7 +16,7 @@ export class CaseListPage extends BasePage {
   private readonly venueDropdown: Locator;
   private readonly causeListText: Locator;
   private readonly expandImgIcon: Locator;
-  private readonly stateDropdown: Locator;
+  private readonly stateDropdownbutton: Locator;
   private readonly managingOfficeDropdown: Locator;
   private readonly caseNumberField: Locator;
   private readonly submissionReferenceField: Locator;
@@ -26,7 +26,7 @@ export class CaseListPage extends BasePage {
     this.caseListLink = page.locator('[href="/cases"]');
     this.caseTypeDropdown = page.locator('#wb-case-type');
     this.submissionReferenceLocator = page.locator('#feeGroupReference');
-    this.applyButton = page.locator('//button[@class="button workbasket-filters-apply"]');
+    this.applyButton = page.locator('//button[@class="govuk-button workbasket-filters-apply"]');
     this.jurisdictionDropdownLR = page.locator('#cc-jurisdiction');
     this.casetypeDropdownLR = page.locator('#cc-case-type');
     this.createDraftClaimButton = this.page.getByRole('button', { name: 'Create draft claim' });
@@ -34,7 +34,7 @@ export class CaseListPage extends BasePage {
     this.venueDropdown = page.locator('#listingVenue');
     this.causeListText = page.locator('//div[@class="alert-message"]');
     this.expandImgIcon = page.locator('div a img');
-    this.stateDropdown = page.getByLabel('State');
+    this.stateDropdownbutton = page.getByLabel('State');
     this.managingOfficeDropdown = page.getByLabel('Managing Office');
     this.caseNumberField = page.getByLabel('Case Number');
     this.submissionReferenceField = page.getByLabel('Submission Reference');
@@ -52,9 +52,14 @@ export class CaseListPage extends BasePage {
     await caseTypeDropdown.selectOption(caseType);
   }
 
-  async selectState(state: string) {
-    await expect(this.stateDropdown).toBeVisible();
-    await this.stateDropdown.selectOption(state);
+  async selectState(state: string[]) {
+    await expect(this.stateDropdownbutton).toBeVisible();
+    await this.stateDropdownbutton.click();
+    for (const stateOption of state) {
+      const stateLocator = this.page.getByLabel(stateOption);
+      await expect(stateLocator).toBeVisible();
+      await stateLocator.check();
+    }
   }
 
   async selectTribunalOffice(office: string) {
@@ -153,7 +158,7 @@ export class CaseListPage extends BasePage {
       throw error;
     }
     //await this.webActions.selectByLabelFromDropDown(this.elements.state, state);
-    await this.selectState(state);
+    await this.selectState([state]);
     //await this.webActions.selectByLabelFromDropDown(this.elements.managingOffice, officeLocation);
     await this.selectManagingOffice(officeLocation);
     await this.applyButton.click();

@@ -35,7 +35,7 @@ export class DepositOrderPage extends BasePage {
         this.depositReceivedNo = page.locator('#depositType_0_depositReceived_No');
         this.depositRefundNo = page.locator('#depositType_0_deposit_refund_No');
         this.depositNotes = page.locator('#depositType_0_depositNotes');
-        this.depositAmountLabel = page.locator('[for="depositType_0_Deposit_amount"] span');
+        this.depositAmountLabel = page.locator('[for="depositType_0_Deposit_amount"]');
     }
 
     async submitADepositOrder() {

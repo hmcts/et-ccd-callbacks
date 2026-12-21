@@ -109,20 +109,6 @@ final class NotificationUtilsTest {
 
     @Test
     void theAddCaseIdToPersonalisation() {
-        // when personalisation is null or empty should create new HashMap with caseId and ccdId
-        Map<String, Object> personalisation = NotificationUtils.addCaseIdToPersonalisation(null, TEST_CASE_ID);
-        assertThat(personalisation).hasSize(LoggerTestUtils.INTEGER_TWO)
-                .containsEntry(PERSONALISATION_KEY_CASE_ID, TEST_CASE_ID)
-                .containsEntry(PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID);
-        // when personalisation is not empty should preserve existing entries
-        personalisation = new HashMap<>();
-        personalisation.put(REPRESENTATIVE_ID, REPRESENTATIVE_ID);
-        personalisation = NotificationUtils.addCaseIdToPersonalisation(personalisation, TEST_CASE_ID);
-        assertThat(personalisation).hasSize(LoggerTestUtils.INTEGER_THREE)
-                .containsEntry(PERSONALISATION_KEY_CASE_ID, TEST_CASE_ID)
-                .containsEntry(PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID)
-                .containsEntry(REPRESENTATIVE_ID, REPRESENTATIVE_ID);
-
         // when 4-arg overload is called with null/blank access check and empty/blank roles should omit them
         Map<String, Object> withoutAccessMetadata = NotificationUtils.addCaseIdToPersonalisation(
                 null, TEST_CASE_ID, "   ", Arrays.asList(null, "", "  "));

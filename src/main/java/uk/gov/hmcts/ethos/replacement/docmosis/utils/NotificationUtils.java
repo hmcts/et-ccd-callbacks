@@ -8,7 +8,10 @@ import uk.gov.hmcts.et.common.model.ccd.CaseDetails;
 import uk.gov.hmcts.et.common.model.ccd.items.RepresentedTypeRItem;
 import uk.gov.hmcts.et.common.model.ccd.types.RepresentedTypeC;
 
+import java.util.Arrays;
+import java.util.Collection;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Stream;
@@ -140,18 +143,36 @@ public final class NotificationUtils {
     }
 
     /**
-     * Extracts the expected case role ({@code expectedRole}) from the given notification
+     * Extracts the expected case roles ({@code expectedRole}) from the given notification
      * personalisation map.
      *
-     * <p>Returns an empty string if {@code personalisation} is {@code null} or empty, or if the
-     * {@code expectedRole} entry is absent, {@code null}, or blank.</p>
+     * <p>Supports values stored either as a {@link Collection} of role entries or as a single or
+     * comma-separated string. Each role entry is trimmed and any {@code null} or blank entries
+     * are ignored. Returns an empty list if {@code personalisation} is {@code null} or empty, or
+     * if the {@code expectedRole} entry is absent, {@code null}, or yields no non-blank roles.</p>
      *
      * @param personalisation the notification personalisation map to inspect, or {@code null}
-     * @return the extracted {@code expectedRole} value as a string, or an empty string if
+     * @return an unmodifiable list of non-blank expected role values, or an empty list if
      *     unavailable
      */
-    public static String getExpectedRoleFromPersonalisation(Map<String, ?> personalisation) {
-        return getFirstNonBlankValue(personalisation, PERSONALISATION_KEY_EXPECTED_ROLE);
+    public static List<String> getExpectedRolesFromPersonalisation(Map<String, ?> personalisation) {
+        if (MapUtils.isEmpty(personalisation)) {
+            return List.of();
+        }
+        Object rawRoles = personalisation.get(PERSONALISATION_KEY_EXPECTED_ROLE);
+        if (rawRoles == null) {
+            return List.of();
+        }
+        Stream<?> roleStream = rawRoles instanceof Collection<?> collection
+                ? collection.stream()
+                : Stream.of(rawRoles);
+        return roleStream
+                .filter(Objects::nonNull)
+                .map(Object::toString)
+                .flatMap(value -> Arrays.stream(value.split(",")))
+                .map(StringUtils::trimToNull)
+                .filter(Objects::nonNull)
+                .toList();
     }
 
     private static String getFirstNonBlankValue(Map<String, ?> personalisation, String... keys) {

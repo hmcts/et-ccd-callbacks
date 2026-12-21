@@ -170,11 +170,11 @@ class UserServiceTest {
                 Map.of(PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, YES, PERSONALISATION_KEY_CCD_ID, CASE_ID), USER_EMAIL))
                 .isTrue();
 
-        // when expectedRole is specified and user's assignment does not match that role should return false
+        // when expectedRole is specified and user's assignment does not match any role should return false
         Map<String, Object> checkAccessWithExpectedRole = Map.of(
                 PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, YES,
                 PERSONALISATION_KEY_CASE_ID, CASE_ID,
-                PERSONALISATION_KEY_EXPECTED_ROLE, "SOLICITOR"
+                PERSONALISATION_KEY_EXPECTED_ROLE, "SOLICITOR,DEFENDANT"
         );
         when(caseAccessService.getCaseUserAssignmentsById(CASE_ID))
                 .thenReturn(List.of(CaseUserAssignment.builder()
@@ -183,13 +183,21 @@ class UserServiceTest {
                         .build()));
         assertThat(userService.hasAccessToCase(checkAccessWithExpectedRole, USER_EMAIL)).isFalse();
 
-        // when expectedRole is specified and user's assignment matches that role should return true
+        // when expectedRole is specified as comma-separated roles and user's assignment matches one should return true
         when(caseAccessService.getCaseUserAssignmentsById(CASE_ID))
                 .thenReturn(List.of(CaseUserAssignment.builder()
                         .userId(USER_ID)
                         .caseRole("[CLAIMANTSOLICITOR]")
                         .build()));
         assertThat(userService.hasAccessToCase(checkAccessWithExpectedRole, USER_EMAIL)).isTrue();
+
+        // when expectedRole is specified as a list of roles and user's assignment matches one should return true
+        Map<String, Object> checkAccessWithExpectedRoleList = Map.of(
+                PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, YES,
+                PERSONALISATION_KEY_CASE_ID, CASE_ID,
+                PERSONALISATION_KEY_EXPECTED_ROLE, List.of("DEFENDANT", "SOLICITOR")
+        );
+        assertThat(userService.hasAccessToCase(checkAccessWithExpectedRoleList, USER_EMAIL)).isTrue();
     }
 
     @Test

@@ -99,9 +99,9 @@ public class UserService {
      * recognised caseworker role via {@link #getUserDetails(String)} and
      * {@link UserUtils#isCaseWorker(UserDetails)}, fetches the case's user assignments via
      * {@link CaseAccessService#getCaseUserAssignmentsById(String)}, and checks for a matching
-     * assignment (optionally filtered by {@code expectedRole} from
-     * {@link NotificationUtils#getExpectedRoleFromPersonalisation(Map)}) via
-     * {@link UserUtils#hasCaseAssignment(List, String, String)}.</p>
+     * assignment (optionally filtered by {@code expectedRole} values from
+     * {@link NotificationUtils#getExpectedRolesFromPersonalisation(Map)}) via
+     * {@link UserUtils#hasCaseAssignment(List, String, List)}.</p>
      *
      * @param personalisation the notification personalisation map containing access-check settings
      *     ({@code shouldCheckAccess}, {@code expectedRole}) and a case identifier ({@code caseId}
@@ -130,8 +130,8 @@ public class UserService {
             return false;
         }
         List<CaseUserAssignment> caseAssignments = caseAccessService.getCaseUserAssignmentsById(caseId);
-        String expectedRole = NotificationUtils.getExpectedRoleFromPersonalisation(personalisation);
-        return UserUtils.hasCaseAssignment(caseAssignments, idamId, expectedRole);
+        List<String> expectedRoles = NotificationUtils.getExpectedRolesFromPersonalisation(personalisation);
+        return UserUtils.hasCaseAssignment(caseAssignments, idamId, expectedRoles);
     }
 
     /**

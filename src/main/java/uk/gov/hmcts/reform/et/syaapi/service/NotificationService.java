@@ -221,8 +221,8 @@ public class NotificationService {
      * Prepared doc upload error alert email content from user and case data then sends email to the service.
      *
      * @param caseRequest      top level non-modifiable case details
-     * @param casePdfFiles     pdf copy of ET1 form content
-     * @param acasCertificates pdf copy of Acas Certificates
+     * @param casePdfFiles     PDF copy of ET1 form content
+     * @param acasCertificates PDF copy of Acas Certificates
      * @return Gov notify email format
      */
     SendEmailResponse sendDocUploadErrorEmail(CaseRequest caseRequest,

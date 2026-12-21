@@ -12,6 +12,7 @@ import uk.gov.hmcts.et.common.model.ccd.types.RepresentedTypeR;
 import uk.gov.hmcts.et.common.model.ccd.types.RespondentSumType;
 import uk.gov.hmcts.ethos.replacement.docmosis.test.utils.LoggerTestUtils;
 
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -173,22 +174,38 @@ final class NotificationUtilsTest {
     }
 
     @Test
-    void theGetExpectedRoleFromPersonalisation() {
-        // when personalisation is null, empty, or does not contain expectedRole should return empty string
-        assertThat(NotificationUtils.getExpectedRoleFromPersonalisation(null)).isEmpty();
-        assertThat(NotificationUtils.getExpectedRoleFromPersonalisation(Map.of())).isEmpty();
-        assertThat(NotificationUtils.getExpectedRoleFromPersonalisation(
+    void theGetExpectedRolesFromPersonalisation() {
+        // when personalisation is null, empty, or does not contain expectedRole should return empty list
+        assertThat(NotificationUtils.getExpectedRolesFromPersonalisation(null)).isEmpty();
+        assertThat(NotificationUtils.getExpectedRolesFromPersonalisation(Map.of())).isEmpty();
+        assertThat(NotificationUtils.getExpectedRolesFromPersonalisation(
                 Map.of(REPRESENTATIVE_ID, REPRESENTATIVE_ID))).isEmpty();
 
-        // when expectedRole value is null or blank should return empty string
+        // when expectedRole value is null, blank, or only commas/blank collection entries should return empty list
         Map<String, Object> nullValue = new HashMap<>();
         nullValue.put(PERSONALISATION_KEY_EXPECTED_ROLE, null);
-        assertThat(NotificationUtils.getExpectedRoleFromPersonalisation(nullValue)).isEmpty();
-        assertThat(NotificationUtils.getExpectedRoleFromPersonalisation(
+        assertThat(NotificationUtils.getExpectedRolesFromPersonalisation(nullValue)).isEmpty();
+        assertThat(NotificationUtils.getExpectedRolesFromPersonalisation(
                 Map.of(PERSONALISATION_KEY_EXPECTED_ROLE, "   "))).isEmpty();
+        assertThat(NotificationUtils.getExpectedRolesFromPersonalisation(
+                Map.of(PERSONALISATION_KEY_EXPECTED_ROLE, " , , "))).isEmpty();
+        assertThat(NotificationUtils.getExpectedRolesFromPersonalisation(
+                Map.of(PERSONALISATION_KEY_EXPECTED_ROLE, List.of()))).isEmpty();
+        assertThat(NotificationUtils.getExpectedRolesFromPersonalisation(
+                Map.of(PERSONALISATION_KEY_EXPECTED_ROLE, Arrays.asList(null, "", "   ")))).isEmpty();
 
-        // when expectedRole value is present should return its string value
-        assertThat(NotificationUtils.getExpectedRoleFromPersonalisation(
-                Map.of(PERSONALISATION_KEY_EXPECTED_ROLE, "[CLAIMANTSOLICITOR]"))).isEqualTo("[CLAIMANTSOLICITOR]");
+        // when expectedRole is a single or comma-separated string should return trimmed non-blank roles
+        assertThat(NotificationUtils.getExpectedRolesFromPersonalisation(
+                Map.of(PERSONALISATION_KEY_EXPECTED_ROLE, "[CLAIMANTSOLICITOR]")))
+                .containsExactly("[CLAIMANTSOLICITOR]");
+        assertThat(NotificationUtils.getExpectedRolesFromPersonalisation(
+                Map.of(PERSONALISATION_KEY_EXPECTED_ROLE, " [CLAIMANTSOLICITOR] , , [SOLICITORA] ")))
+                .containsExactly("[CLAIMANTSOLICITOR]", "[SOLICITORA]");
+
+        // when expectedRole is a collection should return trimmed non-blank roles ignoring null/blank entries
+        assertThat(NotificationUtils.getExpectedRolesFromPersonalisation(
+                Map.of(PERSONALISATION_KEY_EXPECTED_ROLE,
+                        Arrays.asList(null, "  ", "[CLAIMANTSOLICITOR]", " [SOLICITORA] "))))
+                .containsExactly("[CLAIMANTSOLICITOR]", "[SOLICITORA]");
     }
 }

@@ -68,25 +68,36 @@ public final class UserUtils {
     }
 
     /**
-     * Checks whether the given user identifier is present in the list of case user assignments.
+     * Checks whether the given user identifier has a matching assignment in the list of case user
+     * assignments, optionally filtered by an expected case role.
      *
-     * <p>Comparison against each assignment's {@code userId} is case-insensitive. Returns
-     * {@code false} if {@code caseAssignments} is {@code null} or empty, or if {@code idamId}
-     * is {@code null} or blank. Any {@code null} elements in the list are safely ignored.</p>
+     * <p>Comparison against each assignment's {@code userId} is case-insensitive. When
+     * {@code expectedRole} is non-blank, the assignment's {@code caseRole} must also contain
+     * {@code expectedRole} (ignoring leading/trailing whitespace and case). When
+     * {@code expectedRole} is {@code null} or blank, any role (including {@code null}) matches.
+     * Returns {@code false} if {@code caseAssignments} is {@code null} or empty, or if
+     * {@code idamId} is {@code null} or blank. Any {@code null} elements in the list are safely
+     * ignored.</p>
      *
      * @param caseAssignments the case user assignments to search, or {@code null}
      * @param idamId the IDAM user identifier to match, or {@code null}
-     * @return {@code true} if a non-null assignment has a {@code userId} matching {@code idamId}
-     *         (ignoring case); {@code false} otherwise
+     * @param expectedRole the expected case role substring to match (ignoring case and
+     *     surrounding whitespace), or {@code null}/blank to match any role
+     * @return {@code true} if a non-null assignment matches {@code idamId} and (when provided)
+     *     {@code expectedRole}; {@code false} otherwise
      */
-    public static boolean hasCaseAssignment(List<CaseUserAssignment> caseAssignments, String idamId) {
+    public static boolean hasCaseAssignment(List<CaseUserAssignment> caseAssignments,
+                                            String idamId,
+                                            String expectedRole) {
         if (CollectionUtils.isEmpty(caseAssignments) || StringUtils.isBlank(idamId)) {
             return false;
         }
+        String normalizedRole = StringUtils.trimToNull(expectedRole);
         return caseAssignments.stream()
                 .filter(Objects::nonNull)
-                .map(CaseUserAssignment::getUserId)
-                .anyMatch(userId -> Strings.CI.equals(userId, idamId));
+                .filter(assignment -> Strings.CI.equals(assignment.getUserId(), idamId))
+                .anyMatch(assignment -> normalizedRole == null
+                        || Strings.CI.contains(assignment.getCaseRole(), normalizedRole));
     }
 
     /**

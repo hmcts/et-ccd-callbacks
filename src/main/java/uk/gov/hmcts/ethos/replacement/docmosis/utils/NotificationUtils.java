@@ -13,8 +13,10 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Stream;
 
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.EXPECTED_ROLE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CASE_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CCD_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.SHOULD_CHECK_ACCESS;
 
 public final class NotificationUtils {
 
@@ -118,10 +120,44 @@ public final class NotificationUtils {
      * @return the extracted case identifier, or an empty string if unavailable
      */
     public static String getCaseIdFromPersonalisation(Map<String, ?> personalisation) {
+        return getFirstNonBlankValue(personalisation, PERSONALISATION_KEY_CASE_ID, PERSONALISATION_KEY_CCD_ID);
+    }
+
+    /**
+     * Extracts the access-check flag ({@code shouldCheckAccess}) from the given notification
+     * personalisation map.
+     *
+     * <p>Returns an empty string if {@code personalisation} is {@code null} or empty, or if the
+     * {@code shouldCheckAccess} entry is absent, {@code null}, or blank.</p>
+     *
+     * @param personalisation the notification personalisation map to inspect, or {@code null}
+     * @return the extracted {@code shouldCheckAccess} value as a string, or an empty string if
+     *     unavailable
+     */
+    public static String getShouldCheckAccessFromPersonalisation(Map<String, ?> personalisation) {
+        return getFirstNonBlankValue(personalisation, SHOULD_CHECK_ACCESS);
+    }
+
+    /**
+     * Extracts the expected case role ({@code expectedRole}) from the given notification
+     * personalisation map.
+     *
+     * <p>Returns an empty string if {@code personalisation} is {@code null} or empty, or if the
+     * {@code expectedRole} entry is absent, {@code null}, or blank.</p>
+     *
+     * @param personalisation the notification personalisation map to inspect, or {@code null}
+     * @return the extracted {@code expectedRole} value as a string, or an empty string if
+     *     unavailable
+     */
+    public static String getExpectedRoleFromPersonalisation(Map<String, ?> personalisation) {
+        return getFirstNonBlankValue(personalisation, EXPECTED_ROLE);
+    }
+
+    private static String getFirstNonBlankValue(Map<String, ?> personalisation, String... keys) {
         if (MapUtils.isEmpty(personalisation)) {
             return StringUtils.EMPTY;
         }
-        return Stream.of(PERSONALISATION_KEY_CASE_ID, PERSONALISATION_KEY_CCD_ID)
+        return Stream.of(keys)
                 .map(personalisation::get)
                 .filter(Objects::nonNull)
                 .map(Object::toString)

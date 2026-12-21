@@ -20,6 +20,7 @@ import java.util.Map;
 
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.ET3ResponseConstants.ERROR_USER_ID_NOT_FOUND;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.ET3ResponseConstants.ERROR_USER_NOT_FOUND;
+import static uk.gov.hmcts.reform.et.syaapi.constants.EtSyaConstants.NO;
 
 @Service("userService")
 @Slf4j
@@ -88,20 +89,34 @@ public class UserService {
      * Checks whether the user identified by the given email address has an assignment on the case
      * referenced in the notification personalisation map.
      *
-     * <p>Extracts the CCD case identifier via {@link NotificationUtils#getCaseIdFromPersonalisation(Map)}.
-     * If no case identifier is present, access is allowed and {@code true} is returned without
-     * querying downstream services. Otherwise, resolves the user's IDAM identifier via
-     * {@link #getAccountIdByEmail(String)}; if unavailable, {@code false} is returned immediately
-     * without querying case assignments. Finally, fetches the case's user assignments via
-     * {@link CaseAccessService#getCaseUserAssignmentsById(String)} and checks for a matching
-     * assignment via {@link UserUtils#hasCaseAssignment(List, String)}.</p>
+     * <p>First inspects {@code shouldCheckAccess} via
+     * {@link NotificationUtils#getShouldCheckAccessFromPersonalisation(Map)}; if blank or
+     * {@code "No"}, access is allowed and {@code true} is returned without querying downstream
+     * services. Next extracts the CCD case identifier via
+     * {@link NotificationUtils#getCaseIdFromPersonalisation(Map)}; if blank, {@code true} is
+     * returned without querying downstream services. Otherwise, resolves the user's IDAM
+     * identifier via {@link #getAccountIdByEmail(String)}, verifies that the user holds a
+     * recognised caseworker role via {@link #getUserDetails(String)} and
+     * {@link UserUtils#isCaseWorker(UserDetails)}, fetches the case's user assignments via
+     * {@link CaseAccessService#getCaseUserAssignmentsById(String)}, and checks for a matching
+     * assignment (optionally filtered by {@code expectedRole} from
+     * {@link NotificationUtils#getExpectedRoleFromPersonalisation(Map)}) via
+     * {@link UserUtils#hasCaseAssignment(List, String, String)}.</p>
      *
-     * @param personalisation the notification personalisation map containing {@code caseId} or {@code ccdId}
+     * @param personalisation the notification personalisation map containing access-check settings
+     *     ({@code shouldCheckAccess}, {@code expectedRole}) and a case identifier ({@code caseId}
+     *     or {@code ccdId})
      * @param emailAddress the email address of the user whose case access is being checked
-     * @return {@code true} if no case identifier is present or the user has a case assignment for
-     *     the resolved case; {@code false} otherwise
+     * @return {@code true} if access checks are disabled, no case identifier is present, or the
+     *     user is a caseworker with a matching case assignment for the resolved case;
+     *     {@code false} otherwise
      */
-    public boolean hasAccessToCase(Map<String, ?> personalisation, String emailAddress) {
+    public boolean hasAccessToCase(Map<String, ?> personalisation,
+                                   String emailAddress) {
+        String shouldCheckAccess = NotificationUtils.getShouldCheckAccessFromPersonalisation(personalisation);
+        if (StringUtils.isBlank(shouldCheckAccess) || NO.equals(shouldCheckAccess)) {
+            return true;
+        }
         String caseId = NotificationUtils.getCaseIdFromPersonalisation(personalisation);
         if (StringUtils.isBlank(caseId)) {
             return true;
@@ -115,7 +130,8 @@ public class UserService {
             return false;
         }
         List<CaseUserAssignment> caseAssignments = caseAccessService.getCaseUserAssignmentsById(caseId);
-        return UserUtils.hasCaseAssignment(caseAssignments, idamId);
+        String expectedRole = NotificationUtils.getExpectedRoleFromPersonalisation(personalisation);
+        return UserUtils.hasCaseAssignment(caseAssignments, idamId, expectedRole);
     }
 
     /**

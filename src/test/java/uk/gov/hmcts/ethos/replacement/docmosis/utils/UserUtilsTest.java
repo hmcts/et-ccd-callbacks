@@ -62,19 +62,53 @@ final class UserUtilsTest {
     @Test
     void theHasCaseAssignment() {
         CaseUserAssignment nullUserAssignment = CaseUserAssignment.builder().userId(null).build();
-        CaseUserAssignment otherAssignment = CaseUserAssignment.builder().userId("other-user-id").build();
-        CaseUserAssignment matchingAssignment = CaseUserAssignment.builder().userId(USER_IDENTIFIER).build();
+        CaseUserAssignment otherAssignment = CaseUserAssignment.builder()
+                .userId("other-user-id")
+                .caseRole("[CLAIMANTSOLICITOR]")
+                .build();
+        CaseUserAssignment matchingWithoutRole = CaseUserAssignment.builder()
+                .userId(USER_IDENTIFIER)
+                .caseRole(null)
+                .build();
+        CaseUserAssignment matchingCreatorRole = CaseUserAssignment.builder()
+                .userId(USER_IDENTIFIER)
+                .caseRole("[CREATOR]")
+                .build();
+        CaseUserAssignment matchingSolicitorRole = CaseUserAssignment.builder()
+                .userId(USER_IDENTIFIER)
+                .caseRole("[CLAIMANTSOLICITOR]")
+                .build();
 
-        assertThat(UserUtils.hasCaseAssignment(null, USER_IDENTIFIER)).isFalse();
-        assertThat(UserUtils.hasCaseAssignment(List.of(), USER_IDENTIFIER)).isFalse();
-        assertThat(UserUtils.hasCaseAssignment(List.of(nullUserAssignment), null)).isFalse();
-        assertThat(UserUtils.hasCaseAssignment(List.of(matchingAssignment), "   ")).isFalse();
+        // when case assignments is null or empty should return false
+        assertThat(UserUtils.hasCaseAssignment(null, USER_IDENTIFIER, null)).isFalse();
+        assertThat(UserUtils.hasCaseAssignment(List.of(), USER_IDENTIFIER, "")).isFalse();
+
+        // when idam id is null or blank should return false
+        assertThat(UserUtils.hasCaseAssignment(List.of(nullUserAssignment), null, null)).isFalse();
+        assertThat(UserUtils.hasCaseAssignment(List.of(matchingSolicitorRole), "   ", "SOLICITOR")).isFalse();
+
+        // when no assignment matches idam id should return false
         assertThat(UserUtils.hasCaseAssignment(Arrays.asList(null, nullUserAssignment, otherAssignment),
-                USER_IDENTIFIER)).isFalse();
-        assertThat(UserUtils.hasCaseAssignment(Arrays.asList(null, otherAssignment, matchingAssignment),
-                USER_IDENTIFIER)).isTrue();
-        assertThat(UserUtils.hasCaseAssignment(List.of(matchingAssignment),
-                USER_IDENTIFIER.toUpperCase(Locale.ROOT))).isTrue();
+                USER_IDENTIFIER, null)).isFalse();
+
+        // when expected role is null or blank should match on user id regardless of role and case
+        assertThat(UserUtils.hasCaseAssignment(Arrays.asList(null, otherAssignment, matchingWithoutRole),
+                USER_IDENTIFIER, null)).isTrue();
+        assertThat(UserUtils.hasCaseAssignment(List.of(matchingWithoutRole),
+                USER_IDENTIFIER.toUpperCase(Locale.ROOT), "")).isTrue();
+        assertThat(UserUtils.hasCaseAssignment(List.of(matchingCreatorRole),
+                USER_IDENTIFIER, "   ")).isTrue();
+
+        // when expected role is provided and user's assignment has null or non-matching role should return false
+        assertThat(UserUtils.hasCaseAssignment(List.of(matchingWithoutRole), USER_IDENTIFIER, "SOLICITOR")).isFalse();
+        assertThat(UserUtils.hasCaseAssignment(Arrays.asList(otherAssignment, matchingCreatorRole),
+                USER_IDENTIFIER, "SOLICITOR")).isFalse();
+
+        // when expected role is provided and matches user's assignment role (substring, case, whitespace) return true
+        assertThat(UserUtils.hasCaseAssignment(Arrays.asList(null, matchingCreatorRole, matchingSolicitorRole),
+                USER_IDENTIFIER, "SOLICITOR")).isTrue();
+        assertThat(UserUtils.hasCaseAssignment(List.of(matchingSolicitorRole),
+                USER_IDENTIFIER.toUpperCase(Locale.ROOT), "  claimantsolicitor  ")).isTrue();
     }
 
     @Test

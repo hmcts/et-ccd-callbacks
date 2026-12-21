@@ -17,8 +17,10 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.EXPECTED_ROLE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CASE_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CCD_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.SHOULD_CHECK_ACCESS;
 
 final class NotificationUtilsTest {
 
@@ -146,5 +148,47 @@ final class NotificationUtilsTest {
         nullValues.put(PERSONALISATION_KEY_CASE_ID, null);
         nullValues.put(PERSONALISATION_KEY_CCD_ID, null);
         assertThat(NotificationUtils.getCaseIdFromPersonalisation(nullValues)).isEmpty();
+    }
+
+    @Test
+    void theGetShouldCheckAccessFromPersonalisation() {
+        // when personalisation is null, empty, or does not contain shouldCheckAccess should return empty string
+        assertThat(NotificationUtils.getShouldCheckAccessFromPersonalisation(null)).isEmpty();
+        assertThat(NotificationUtils.getShouldCheckAccessFromPersonalisation(Map.of())).isEmpty();
+        assertThat(NotificationUtils.getShouldCheckAccessFromPersonalisation(
+                Map.of(REPRESENTATIVE_ID, REPRESENTATIVE_ID))).isEmpty();
+
+        // when shouldCheckAccess value is null or blank should return empty string
+        Map<String, Object> nullValue = new HashMap<>();
+        nullValue.put(SHOULD_CHECK_ACCESS, null);
+        assertThat(NotificationUtils.getShouldCheckAccessFromPersonalisation(nullValue)).isEmpty();
+        assertThat(NotificationUtils.getShouldCheckAccessFromPersonalisation(
+                Map.of(SHOULD_CHECK_ACCESS, "   "))).isEmpty();
+
+        // when shouldCheckAccess value is present should return its string value
+        assertThat(NotificationUtils.getShouldCheckAccessFromPersonalisation(
+                Map.of(SHOULD_CHECK_ACCESS, "Yes"))).isEqualTo("Yes");
+        assertThat(NotificationUtils.getShouldCheckAccessFromPersonalisation(
+                Map.of(SHOULD_CHECK_ACCESS, "No"))).isEqualTo("No");
+    }
+
+    @Test
+    void theGetExpectedRoleFromPersonalisation() {
+        // when personalisation is null, empty, or does not contain expectedRole should return empty string
+        assertThat(NotificationUtils.getExpectedRoleFromPersonalisation(null)).isEmpty();
+        assertThat(NotificationUtils.getExpectedRoleFromPersonalisation(Map.of())).isEmpty();
+        assertThat(NotificationUtils.getExpectedRoleFromPersonalisation(
+                Map.of(REPRESENTATIVE_ID, REPRESENTATIVE_ID))).isEmpty();
+
+        // when expectedRole value is null or blank should return empty string
+        Map<String, Object> nullValue = new HashMap<>();
+        nullValue.put(EXPECTED_ROLE, null);
+        assertThat(NotificationUtils.getExpectedRoleFromPersonalisation(nullValue)).isEmpty();
+        assertThat(NotificationUtils.getExpectedRoleFromPersonalisation(
+                Map.of(EXPECTED_ROLE, "   "))).isEmpty();
+
+        // when expectedRole value is present should return its string value
+        assertThat(NotificationUtils.getExpectedRoleFromPersonalisation(
+                Map.of(EXPECTED_ROLE, "[CLAIMANTSOLICITOR]"))).isEqualTo("[CLAIMANTSOLICITOR]");
     }
 }

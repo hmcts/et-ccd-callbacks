@@ -13,10 +13,10 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Stream;
 
-import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.EXPECTED_ROLE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CASE_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CCD_ID;
-import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.SHOULD_CHECK_ACCESS;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_EXPECTED_ROLE;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_SHOULD_CHECK_ACCESS;
 
 public final class NotificationUtils {
 
@@ -101,7 +101,8 @@ public final class NotificationUtils {
      * @param caseId the CCD case identifier to set for both {@code ccdId} and {@code caseId}
      * @return a mutable personalisation map containing the {@code ccdId} and {@code caseId} entries
      */
-    public static <T> Map<String, T> addCaseIdToPersonalisation(Map<String, T> personalisation, T caseId) {
+    public static <T> Map<String, T> addCaseIdToPersonalisation(Map<String, T> personalisation,
+                                                                T caseId) {
         Map<String, T> updatedPersonalisation = MapUtils.isEmpty(personalisation)
                 ? new HashMap<>() : new HashMap<>(personalisation);
         updatedPersonalisation.put(PERSONALISATION_KEY_CCD_ID, caseId);
@@ -135,7 +136,7 @@ public final class NotificationUtils {
      *     unavailable
      */
     public static String getShouldCheckAccessFromPersonalisation(Map<String, ?> personalisation) {
-        return getFirstNonBlankValue(personalisation, SHOULD_CHECK_ACCESS);
+        return getFirstNonBlankValue(personalisation, PERSONALISATION_KEY_SHOULD_CHECK_ACCESS);
     }
 
     /**
@@ -150,7 +151,7 @@ public final class NotificationUtils {
      *     unavailable
      */
     public static String getExpectedRoleFromPersonalisation(Map<String, ?> personalisation) {
-        return getFirstNonBlankValue(personalisation, EXPECTED_ROLE);
+        return getFirstNonBlankValue(personalisation, PERSONALISATION_KEY_EXPECTED_ROLE);
     }
 
     private static String getFirstNonBlankValue(Map<String, ?> personalisation, String... keys) {

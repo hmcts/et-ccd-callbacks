@@ -5,8 +5,8 @@ public final class NotificationServiceConstants {
     public static final String CASE_NUMBER = "caseNumber";
     public static final String APPLICATION_TYPE = "applicationType";
     public static final String PERSONALISATION_KEY_CASE_ID = "caseId";
-    public static final String SHOULD_CHECK_ACCESS = "shouldCheckAccess";
-    public static final String EXPECTED_ROLE = "expectedRole";
+    public static final String PERSONALISATION_KEY_SHOULD_CHECK_ACCESS = "shouldCheckAccess";
+    public static final String PERSONALISATION_KEY_EXPECTED_ROLE = "expectedRole";
     public static final String CLAIMANT = "claimant";
     public static final String RESPONDENTS = "respondents";
     public static final String RESPONDENT_NAMES = "respondentNames";

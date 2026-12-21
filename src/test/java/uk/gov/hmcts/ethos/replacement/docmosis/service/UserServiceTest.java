@@ -24,10 +24,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
-import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.EXPECTED_ROLE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CASE_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CCD_ID;
-import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.SHOULD_CHECK_ACCESS;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_EXPECTED_ROLE;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_SHOULD_CHECK_ACCESS;
 import static uk.gov.hmcts.reform.et.syaapi.constants.EtSyaConstants.NO;
 import static uk.gov.hmcts.reform.et.syaapi.constants.EtSyaConstants.YES;
 
@@ -111,16 +111,18 @@ class UserServiceTest {
         // when shouldCheckAccess is absent or No should return true without calling downstream services
         assertThat(userService.hasAccessToCase(Map.of(PERSONALISATION_KEY_CASE_ID, CASE_ID), USER_EMAIL)).isTrue();
         assertThat(userService.hasAccessToCase(
-                Map.of(SHOULD_CHECK_ACCESS, NO, PERSONALISATION_KEY_CASE_ID, CASE_ID), USER_EMAIL)).isTrue();
+                Map.of(PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, NO, PERSONALISATION_KEY_CASE_ID, CASE_ID), USER_EMAIL))
+                .isTrue();
         verifyNoInteractions(organisationClient, userIdamService, caseAccessService);
 
         // when shouldCheckAccess is Yes but personalisation has no case id should return true without downstream calls
-        assertThat(userService.hasAccessToCase(Map.of(SHOULD_CHECK_ACCESS, YES), USER_EMAIL)).isTrue();
+        assertThat(userService.hasAccessToCase(Map.of(PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, YES), USER_EMAIL))
+                .isTrue();
         verifyNoInteractions(organisationClient, userIdamService, caseAccessService);
 
         // when email is blank should return false without calling downstream services
         Map<String, Object> checkAccessWithCaseId = Map.of(
-                SHOULD_CHECK_ACCESS, YES,
+                PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, YES,
                 PERSONALISATION_KEY_CASE_ID, CASE_ID
         );
         assertThat(userService.hasAccessToCase(checkAccessWithCaseId, StringUtils.EMPTY)).isFalse();
@@ -165,13 +167,14 @@ class UserServiceTest {
                         .userId(USER_ID.toUpperCase(Locale.ROOT))
                         .build()));
         assertThat(userService.hasAccessToCase(
-                Map.of(SHOULD_CHECK_ACCESS, YES, PERSONALISATION_KEY_CCD_ID, CASE_ID), USER_EMAIL)).isTrue();
+                Map.of(PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, YES, PERSONALISATION_KEY_CCD_ID, CASE_ID), USER_EMAIL))
+                .isTrue();
 
         // when expectedRole is specified and user's assignment does not match that role should return false
         Map<String, Object> checkAccessWithExpectedRole = Map.of(
-                SHOULD_CHECK_ACCESS, YES,
+                PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, YES,
                 PERSONALISATION_KEY_CASE_ID, CASE_ID,
-                EXPECTED_ROLE, "SOLICITOR"
+                PERSONALISATION_KEY_EXPECTED_ROLE, "SOLICITOR"
         );
         when(caseAccessService.getCaseUserAssignmentsById(CASE_ID))
                 .thenReturn(List.of(CaseUserAssignment.builder()

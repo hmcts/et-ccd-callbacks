@@ -187,12 +187,14 @@ class Et3ResponseControllerTest extends BaseControllerTest {
         ccdRequest.getCaseDetails().getCaseData().setEt3ResponseRespondentContestClaim(YES);
         ccdRequest.getCaseDetails().getCaseData()
                 .setEt3ResponseContestClaimDetails("The respondent denies the claim.");
+        ccdRequest.getCaseDetails().getCaseData().setEt3Date("ET1 served 1 January 2022");
 
         mvc.perform(post(MID_CONTEST_CLAIM_REASON_URL)
                         .content(jsonMapper.toJson(ccdRequest))
                         .header(HttpHeaders.AUTHORIZATION, AUTH_TOKEN)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.et3Date", containsString("ET1 served 1 January 2022")))
                 .andExpect(jsonPath("$.data.et3Date", containsString("Coverage check")));
     }
 

@@ -3,11 +3,14 @@ package uk.gov.hmcts.ethos.replacement.docmosis.service.et3coverage;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ecm.common.client.CcdClient;
 import uk.gov.hmcts.et.common.model.ccd.CaseData;
 import uk.gov.hmcts.et.common.model.ccd.SubmitEvent;
+import uk.gov.hmcts.et.common.model.ccd.items.RespondentSumTypeItem;
+import uk.gov.hmcts.et.common.model.ccd.types.RespondentSumType;
 import uk.gov.hmcts.ethos.replacement.docmosis.config.ai.AiGatewayProperties;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.AiJobType;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.Et3ProcessingRun;
@@ -15,14 +18,19 @@ import uk.gov.hmcts.ethos.replacement.docmosis.domain.repository.ai.Et3Processin
 import uk.gov.hmcts.ethos.replacement.docmosis.service.AdminUserService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.ai.AiGatewayClient;
 
+import java.io.IOException;
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 
 @ExtendWith(MockitoExtension.class)
 class Et3ProcessingHandlerTest {
@@ -44,11 +52,9 @@ class Et3ProcessingHandlerTest {
     void recordsALocalCheckerRunWithoutSubmittingACaseEvent() throws Exception {
         AiGatewayProperties gateway = new AiGatewayProperties();
         gateway.setEnabled(false);
-        Et3ProcessingHandler handler = handler(gateway);
-        SubmitEvent submitEvent = new SubmitEvent();
-        submitEvent.setCaseData(new CaseData());
+        final Et3ProcessingHandler handler = handler(gateway);
         when(adminUserService.getAdminUserToken()).thenReturn("token");
-        when(ccdClient.retrieveCase(anyString(), anyString(), anyString(), eq("42"))).thenReturn(submitEvent);
+        when(ccdClient.retrieveCase(anyString(), anyString(), anyString(), eq("42"))).thenReturn(submittedCase());
         when(statementExtractor.extract(any(), anyString(), eq("42"))).thenReturn(Et3Statement.none());
         when(coverageClient.check(any())).thenReturn(new Et3CoverageReport());
         when(runStore.append(any())).thenReturn(true);
@@ -57,8 +63,33 @@ class Et3ProcessingHandlerTest {
 
         assertThat(completed).isTrue();
         assertThat(handler.getJobType()).isEqualTo(AiJobType.ET3_PROCESSING);
-        verify(runStore).append(any(Et3ProcessingRun.class));
+        ArgumentCaptor<Et3ProcessingRun> stored = ArgumentCaptor.forClass(Et3ProcessingRun.class);
+        verify(runStore).append(stored.capture());
+        Et3ProcessingAssessment assessment = new ObjectMapper()
+                .readValue(stored.getValue().getReportJson(), Et3ProcessingAssessment.class);
+        assertThat(assessment.getRespondentName()).isEqualTo("Northbridge Stores Ltd");
+        assertThat(assessment.getSuggestions().getEt3IsThereAnEt3Response()).isEqualTo(YES);
+        assertThat(stored.getValue().getRunId()).hasSize(36);
         verify(ccdClient).retrieveCase(anyString(), anyString(), anyString(), eq("42"));
+    }
+
+    @Test
+    void keepsTheSameRunIdWhenTheSameResponseIsProcessedAgain() throws Exception {
+        AiGatewayProperties gateway = new AiGatewayProperties();
+        gateway.setEnabled(false);
+        final Et3ProcessingHandler handler = handler(gateway);
+        when(adminUserService.getAdminUserToken()).thenReturn("token");
+        when(ccdClient.retrieveCase(anyString(), anyString(), anyString(), eq("42"))).thenReturn(submittedCase());
+        when(statementExtractor.extract(any(), anyString(), eq("42"))).thenReturn(Et3Statement.none());
+        when(coverageClient.check(any())).thenReturn(new Et3CoverageReport());
+        when(runStore.append(any())).thenReturn(true);
+
+        handler.process(42L, "ET_EnglandWales");
+        handler.process(42L, "ET_EnglandWales");
+
+        ArgumentCaptor<Et3ProcessingRun> stored = ArgumentCaptor.forClass(Et3ProcessingRun.class);
+        verify(runStore, times(2)).append(stored.capture());
+        assertThat(stored.getAllValues().get(0).getRunId()).isEqualTo(stored.getAllValues().get(1).getRunId());
     }
 
     @Test
@@ -76,7 +107,21 @@ class Et3ProcessingHandlerTest {
         verify(repository, never()).save(any());
     }
 
-    private Et3ProcessingHandler handler(AiGatewayProperties gateway) throws Exception {
+    private static SubmitEvent submittedCase() {
+        RespondentSumType respondent = new RespondentSumType();
+        respondent.setRespondentName("Northbridge Stores Ltd");
+        respondent.setResponseReceived(YES);
+        respondent.setEt3ResponseContestClaimDetails("The claim is denied because the hours were correct.");
+        RespondentSumTypeItem item = new RespondentSumTypeItem();
+        item.setValue(respondent);
+        CaseData caseData = new CaseData();
+        caseData.setRespondentCollection(List.of(item));
+        SubmitEvent submitEvent = new SubmitEvent();
+        submitEvent.setCaseData(caseData);
+        return submitEvent;
+    }
+
+    private Et3ProcessingHandler handler(AiGatewayProperties gateway) throws IOException {
         return new Et3ProcessingHandler(
                 ccdClient,
                 adminUserService,

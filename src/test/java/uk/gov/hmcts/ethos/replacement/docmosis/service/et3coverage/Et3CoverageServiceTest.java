@@ -1,5 +1,6 @@
 package uk.gov.hmcts.ethos.replacement.docmosis.service.et3coverage;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -9,12 +10,19 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
+import uk.gov.hmcts.et.common.model.bulk.types.DynamicFixedListType;
 import uk.gov.hmcts.et.common.model.ccd.CaseData;
 import uk.gov.hmcts.et.common.model.ccd.items.RespondentSumTypeItem;
+import uk.gov.hmcts.et.common.model.ccd.types.Et3VettingType;
 import uk.gov.hmcts.et.common.model.ccd.types.RespondentSumType;
+import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.Et3ProcessingRun;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.et3coverage.Et3CoverageReport.Item;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.et3coverage.Et3CoverageReport.Summary;
+
+import java.time.Instant;
 import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
@@ -22,14 +30,21 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static uk.gov.hmcts.ecm.common.model.helper.Constants.NO;
+import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 
 @ExtendWith(MockitoExtension.class)
 class Et3CoverageServiceTest {
+
+    private static final long CASE_REFERENCE = 1_756_969_501_994_958L;
+    private static final String CASE_ID = "1756969501994958";
 
     @Mock
     private Et3CoverageClient client;
     @Mock
     private Et3StatementExtractor statementExtractor;
+    @Mock
+    private Et3ProcessingRunStore processingRuns;
 
     @InjectMocks
     private Et3CoverageService service;
@@ -286,6 +301,105 @@ class Et3CoverageServiceTest {
         List<String> warnings = service.check(caseData, "1756969501994958", "token");
 
         assertThat(warnings).containsExactly("The coverage check could not be completed. Review the ET3 yourself.");
+    }
+
+    @Test
+    void appliesTheStoredSuggestionAndLeavesAnAnswerAlreadyGiven() throws Exception {
+        wireRuns();
+        CaseData caseData = selectedCase("Northbridge Stores Ltd");
+        caseData.setEt3ContestClaim(NO);
+        Et3ProcessingAssessment assessment = assessment("Northbridge Stores Ltd", YES, "The hours were correct.");
+        when(processingRuns.history(CASE_REFERENCE)).thenReturn(List.of(run("run-1", assessment, null)));
+
+        service.applySuggestions(caseData, CASE_ID);
+
+        assertThat(caseData.getEt3ContestClaim()).isEqualTo(NO);
+        assertThat(caseData.getEt3ContestClaimGiveDetails()).isEqualTo("The hours were correct.");
+    }
+
+    @Test
+    void ignoresADecisionRowAndAnEmptyCoverageReport() throws Exception {
+        wireRuns();
+        CaseData caseData = selectedCase("Northbridge Stores Ltd");
+        caseData.setEt3ResponseContestClaimDetails("The respondent denies the claim.");
+        Et3ProcessingRun decision = run("cw-1", new Et3ProcessingAssessment(), "{\"et3ContestClaim\":\"Yes\"}");
+        Et3ProcessingAssessment older = assessment("Northbridge Stores Ltd", YES, "The hours were correct.");
+        when(processingRuns.history(CASE_REFERENCE)).thenReturn(List.of(decision, run("run-1", older, null)));
+
+        service.applySuggestions(caseData, CASE_ID);
+        String markdown = service.markdown(caseData, CASE_ID, "token");
+
+        assertThat(caseData.getEt3ContestClaimGiveDetails()).isEqualTo("The hours were correct.");
+        assertThat(markdown).contains("Coverage check");
+        verify(client, never()).check(any());
+    }
+
+    @Test
+    void recordsTheCaseworkerAnswersOnceForTheSameDecision() throws Exception {
+        wireRuns();
+        CaseData caseData = selectedCase("Northbridge Stores Ltd");
+        Et3VettingType answers = new Et3VettingType();
+        answers.setEt3ContestClaim(YES);
+        caseData.getRespondentCollection().get(0).getValue().setEt3Vetting(answers);
+        when(processingRuns.history(CASE_REFERENCE)).thenReturn(List.of());
+        when(processingRuns.append(any())).thenReturn(true);
+
+        service.recordCaseworkerDecision(caseData, CASE_ID);
+        service.recordCaseworkerDecision(caseData, CASE_ID);
+
+        ArgumentCaptor<Et3ProcessingRun> stored = ArgumentCaptor.forClass(Et3ProcessingRun.class);
+        verify(processingRuns, times(2)).append(stored.capture());
+        assertThat(stored.getAllValues().get(0).getRunId()).isEqualTo(stored.getAllValues().get(1).getRunId());
+        assertThat(stored.getValue().getDecisionJson()).contains("Yes");
+        assertThat(stored.getValue().getRunId()).hasSizeLessThanOrEqualTo(36);
+    }
+
+    private void wireRuns() {
+        ReflectionTestUtils.setField(service, "processingRuns", processingRuns);
+        ReflectionTestUtils.setField(service, "objectMapper", new ObjectMapper()
+                .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false));
+    }
+
+    private static CaseData selectedCase(String respondentName) {
+        CaseData caseData = new CaseData();
+        caseData.setEt3ChooseRespondent(DynamicFixedListType.from(respondentName, respondentName, true));
+        RespondentSumType respondent = new RespondentSumType();
+        respondent.setRespondentName(respondentName);
+        RespondentSumTypeItem item = new RespondentSumTypeItem();
+        item.setValue(respondent);
+        caseData.setRespondentCollection(List.of(item));
+        return caseData;
+    }
+
+    private static Et3ProcessingAssessment assessment(String name, String contest, String details) {
+        Et3VettingType suggestions = new Et3VettingType();
+        suggestions.setEt3ContestClaim(contest);
+        suggestions.setEt3ContestClaimGiveDetails(details);
+        Et3ProcessingAssessment assessment = new Et3ProcessingAssessment();
+        assessment.setRespondentName(name);
+        assessment.setSuggestions(suggestions);
+        assessment.setCoverage(reportWithItem());
+        return assessment;
+    }
+
+    private static Et3CoverageReport reportWithItem() {
+        Et3CoverageReport report = new Et3CoverageReport();
+        Item item = new Item();
+        item.setAllegationText("I am owed holiday pay.");
+        item.setLabel("addressed");
+        report.setItems(List.of(item));
+        return report;
+    }
+
+    private static Et3ProcessingRun run(String runId, Et3ProcessingAssessment assessment, String decisionJson)
+            throws JsonProcessingException {
+        String reportJson = new ObjectMapper().writeValueAsString(assessment);
+        if (decisionJson == null) {
+            return Et3ProcessingRun.create(runId, CASE_REFERENCE, Instant.parse("2026-12-21T09:00:00Z"),
+                    Et3ProcessingPrompt.VERSION, "local_checker", null, reportJson);
+        }
+        return Et3ProcessingRun.decided(runId, CASE_REFERENCE, Instant.parse("2026-12-21T09:00:00Z"),
+                Et3ProcessingPrompt.VERSION, reportJson, decisionJson);
     }
 
     @Test

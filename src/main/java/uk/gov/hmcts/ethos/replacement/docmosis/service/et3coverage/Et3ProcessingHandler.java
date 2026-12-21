@@ -6,8 +6,11 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.ecm.common.client.CcdClient;
+import uk.gov.hmcts.et.common.model.bulk.types.DynamicFixedListType;
 import uk.gov.hmcts.et.common.model.ccd.CaseData;
 import uk.gov.hmcts.et.common.model.ccd.SubmitEvent;
+import uk.gov.hmcts.et.common.model.ccd.items.RespondentSumTypeItem;
+import uk.gov.hmcts.et.common.model.ccd.types.RespondentSumType;
 import uk.gov.hmcts.ethos.replacement.docmosis.config.ai.AiGatewayProperties;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.AiJobType;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.Et3ProcessingRun;
@@ -15,11 +18,15 @@ import uk.gov.hmcts.ethos.replacement.docmosis.service.AdminUserService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.ai.AiGatewayClient;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.ai.AiJobHandler;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
+import java.util.HexFormat;
 import java.util.List;
-import java.util.UUID;
 
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.EMPLOYMENT;
+import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 
 /**
  * Records an ET3 coverage run through the shared AI job queue. It does not submit a case event.
@@ -81,34 +88,71 @@ public class Et3ProcessingHandler implements AiJobHandler {
                 log.warn("CCD returned no case data for ET3 processing on case {}", caseId);
                 return false;
             }
-            return recordRun(caseReference, submitEvent.getCaseData(), adminToken);
+            return recordRuns(caseReference, submitEvent.getCaseData(), adminToken);
         } catch (Exception ex) {
             log.error("ET3 processing failed for case {}: {}", caseId, ex.getClass().getSimpleName());
             return false;
         }
     }
 
-    private boolean recordRun(long caseReference, CaseData caseData, String userToken) {
+    private boolean recordRuns(long caseReference, CaseData caseData, String userToken) {
         String caseId = String.valueOf(caseReference);
+        List<RespondentSumTypeItem> respondents = caseData.getRespondentCollection();
+        if (respondents == null || respondents.isEmpty()) {
+            log.info("ET3 processing skipped for case {}: no respondent has submitted", caseId);
+            return true;
+        }
+        boolean anySubmitted = false;
+        for (RespondentSumTypeItem item : respondents) {
+            if (item == null || item.getValue() == null || !YES.equals(item.getValue().getResponseReceived())) {
+                continue;
+            }
+            anySubmitted = true;
+            if (!recordRun(caseReference, caseData, item.getValue(), userToken)) {
+                return false;
+            }
+        }
+        if (!anySubmitted) {
+            log.info("ET3 processing skipped for case {}: no respondent has submitted", caseId);
+        }
+        return true;
+    }
+
+    private boolean recordRun(long caseReference, CaseData caseData, RespondentSumType respondent, String userToken) {
+        String caseId = String.valueOf(caseReference);
+        String name = respondent.getRespondentName() == null ? "" : respondent.getRespondentName().trim();
+        if (!name.isEmpty()) {
+            caseData.setEt3ChooseRespondent(DynamicFixedListType.from(name, name, true));
+        }
         Et3Statement statement = statementExtractor.extract(caseData, userToken, caseId);
         Et3CoverageRequest request = Et3CoverageCaseMapper.toRequest(caseData);
+        Et3CoverageCaseMapper.useThisContestText(request, respondent.getEt3ResponseContestClaimDetails());
         request.setEt3StatementText(statement.text() == null ? "" : statement.text());
         request.setEt3StatementTruncated(statement.truncated());
         request.setEt3StatementPageCount(statement.pageCount());
         request.setEt3StatementUnreadable(statement.unreadable());
-        CoverageCall call = coverage(request);
-        if (call.report() == null) {
-            return false;
+        Et3CoverageReport report = null;
+        String provider = PROVIDER_LOCAL;
+        String model = null;
+        if (!request.getEt3Text().isBlank() || statement.hasText()) {
+            CoverageCall call = coverage(request);
+            if (call.report() == null) {
+                return false;
+            }
+            report = call.report();
+            provider = call.provider();
+            model = call.model();
         }
         try {
+            Et3ProcessingAssessment assessment = Et3ProcessingSuggestions.assess(caseData, respondent, report);
             Et3ProcessingRun run = Et3ProcessingRun.create(
-                    UUID.randomUUID().toString(),
+                    runId(caseReference, respondent),
                     caseReference,
                     Instant.now(),
                     Et3ProcessingPrompt.VERSION,
-                    call.provider(),
-                    call.model(),
-                    objectMapper.writeValueAsString(call.report()));
+                    provider,
+                    model,
+                    objectMapper.writeValueAsString(assessment));
             runStore.append(run);
             log.info("Recorded ET3 processing run for case {}", caseId);
             return true;
@@ -116,6 +160,24 @@ public class Et3ProcessingHandler implements AiJobHandler {
             log.error("ET3 processing run was not stored for case {}: {}", caseId, ex.getClass().getSimpleName());
             return false;
         }
+    }
+
+    /**
+     * Same respondent and the same submitted response keep one run id, so a retry does not add a second row.
+     * The id fits the 36-character run id column.
+     */
+    private static String runId(long caseReference, RespondentSumType respondent) throws NoSuchAlgorithmException {
+        String name = respondent.getRespondentName() == null ? "" : respondent.getRespondentName().trim();
+        String material = caseReference + "|" + name + "|"
+                + nullToEmpty(respondent.getResponseReceivedCount()) + "|"
+                + nullToEmpty(respondent.getResponseReceivedDate()) + "|"
+                + nullToEmpty(respondent.getEt3ResponseContestClaimDetails());
+        byte[] hash = MessageDigest.getInstance("SHA-256").digest(material.getBytes(StandardCharsets.UTF_8));
+        return "et3-" + HexFormat.of().formatHex(hash).substring(0, 32);
+    }
+
+    private static String nullToEmpty(String value) {
+        return value == null ? "" : value;
     }
 
     private CoverageCall coverage(Et3CoverageRequest request) {

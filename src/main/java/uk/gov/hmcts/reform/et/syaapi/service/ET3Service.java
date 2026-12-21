@@ -1,10 +1,10 @@
 package uk.gov.hmcts.reform.et.syaapi.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.ObjectUtils;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.retry.annotation.Retryable;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.et.common.model.ccd.CaseData;
@@ -12,6 +12,8 @@ import uk.gov.hmcts.et.common.model.ccd.Et1CaseData;
 import uk.gov.hmcts.et.common.model.ccd.Et3Request;
 import uk.gov.hmcts.et.common.model.ccd.items.RespondentSumTypeItem;
 import uk.gov.hmcts.et.common.model.ccd.types.RespondentSumType;
+import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.AiJobType;
+import uk.gov.hmcts.ethos.replacement.docmosis.service.ai.AiJobQueueService;
 import uk.gov.hmcts.reform.authorisation.generators.AuthTokenGenerator;
 import uk.gov.hmcts.reform.ccd.client.CoreCaseDataApi;
 import uk.gov.hmcts.reform.ccd.client.model.CaseDetails;
@@ -48,7 +50,6 @@ import static uk.gov.hmcts.reform.et.syaapi.service.utils.ResponseUtil.findSelec
  */
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class ET3Service {
 
     private final AdminUserService adminUserService;
@@ -58,9 +59,31 @@ public class ET3Service {
     private final CaseService caseService;
     private final ET3FormService et3FormService;
     private final NotificationService notificationService;
+    private final AiJobQueueService jobQueueService;
+    private final boolean et3CoverageEnabled;
     private static final String FIELD_NAME_SUBMISSION_REFERENCE = "reference.keyword";
     private static final String FIELD_NAME_STATE = "state.keyword";
     private static final String STATE_VALUE_ACCEPTED = "Accepted";
+
+    public ET3Service(AdminUserService adminUserService,
+                      AuthTokenGenerator authTokenGenerator,
+                      CoreCaseDataApi ccdApi,
+                      IdamClient idamClient,
+                      CaseService caseService,
+                      ET3FormService et3FormService,
+                      NotificationService notificationService,
+                      AiJobQueueService jobQueueService,
+                      @Value("${et3-coverage.enabled:false}") boolean et3CoverageEnabled) {
+        this.adminUserService = adminUserService;
+        this.authTokenGenerator = authTokenGenerator;
+        this.ccdApi = ccdApi;
+        this.idamClient = idamClient;
+        this.caseService = caseService;
+        this.et3FormService = et3FormService;
+        this.notificationService = notificationService;
+        this.jobQueueService = jobQueueService;
+        this.et3CoverageEnabled = et3CoverageEnabled;
+    }
 
     /**
      * Finds case by its submission reference.
@@ -264,9 +287,26 @@ public class ET3Service {
         CaseDetails updatedCaseDetails = updateSubmittedCaseWithCaseDetailsForET3FormUpdates(authorisation,
                                                                                                startEventResponse);
         if (MODIFICATION_TYPE_SUBMIT.equals(et3Request.getRequestType())) {
+            enqueueProcessing(et3Request);
             sendUserInsightsEmail(selectedRespondent.getValue());
         }
         return updatedCaseDetails;
+    }
+
+    /**
+     * Queues the same background ET3 processing job that a representative submit queues.
+     * A draft save does not call this.
+     *
+     * @param et3Request the citizen submit, already written to the case
+     */
+    private void enqueueProcessing(Et3Request et3Request) {
+        if (!et3CoverageEnabled || jobQueueService == null) {
+            return;
+        }
+        jobQueueService.enqueueOrRequeueTerminal(
+                et3Request.getCaseSubmissionReference(),
+                et3Request.getCaseTypeId(),
+                AiJobType.ET3_PROCESSING);
     }
 
     private void sendUserInsightsEmail(RespondentSumType respondent) {

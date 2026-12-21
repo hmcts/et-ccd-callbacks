@@ -67,6 +67,16 @@ public final class Et3CoverageCaseMapper {
         return request;
     }
 
+    /**
+     * Limits the contest text to one respondent. Section 8 stays as built from the ET1.
+     *
+     * @param request the request built from the case
+     * @param contestText that respondent's contest explanation
+     */
+    static void useThisContestText(Et3CoverageRequest request, String contestText) {
+        request.setEt3Text(contestText == null ? "" : contestText.trim());
+    }
+
     private static Discrimination discrimination(List<String> grounds) {
         Discrimination discrimination = new Discrimination();
         discrimination.setAge(grounds.contains(AGE));

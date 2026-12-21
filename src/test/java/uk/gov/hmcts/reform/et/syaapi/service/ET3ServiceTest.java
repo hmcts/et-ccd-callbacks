@@ -13,6 +13,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.et.common.model.ccd.CaseData;
 import uk.gov.hmcts.et.common.model.ccd.Et3Request;
 import uk.gov.hmcts.et.common.model.ccd.types.RespondentSumType;
+import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.AiJobType;
+import uk.gov.hmcts.ethos.replacement.docmosis.service.ai.AiJobQueueService;
 import uk.gov.hmcts.reform.authorisation.generators.AuthTokenGenerator;
 import uk.gov.hmcts.reform.ccd.client.CoreCaseDataApi;
 import uk.gov.hmcts.reform.ccd.client.model.CaseDetails;
@@ -38,6 +40,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -66,18 +69,26 @@ class ET3ServiceTest {
     NotificationService notificationService;
     @Mock
     ET3FormService et3FormService;
+    @Mock
+    AiJobQueueService jobQueueService;
 
     private ET3Service et3Service;
 
     @BeforeEach
     void setUp() {
-        et3Service = new ET3Service(adminUserService,
-                                    authTokenGenerator,
-                                    ccdApi,
-                                    idamClient,
-                                    caseService,
-                                    et3FormService,
-                                    notificationService);
+        et3Service = service(false);
+    }
+
+    private ET3Service service(boolean coverageEnabled) {
+        return new ET3Service(adminUserService,
+                              authTokenGenerator,
+                              ccdApi,
+                              idamClient,
+                              caseService,
+                              et3FormService,
+                              notificationService,
+                              jobQueueService,
+                              coverageEnabled);
     }
 
     @ParameterizedTest
@@ -197,6 +208,7 @@ class ET3ServiceTest {
             .convertCaseDataMapToCaseDataObject(
                 expectedCaseDetails.getData()).getRespondentCollection().get(0).getValue();
         assertThat(actualRespondent).isEqualTo(expectedRespondent);
+        verify(jobQueueService, never()).enqueueOrRequeueTerminal(anyString(), anyString(), any());
     }
 
     @Test
@@ -241,6 +253,31 @@ class ET3ServiceTest {
             eq(et3Request.getRespondent().getValue().getRespondentName()),
             eq("ET3")
         );
+        verify(jobQueueService, never()).enqueueOrRequeueTerminal(anyString(), anyString(), any());
+    }
+
+    @Test
+    void theModifyEt3DataForSubmitQueuesProcessingWhenCoverageIsEnabled() {
+        Et3Request et3Request = new CaseTestData().getEt3Request();
+        et3Request.setRequestType(MODIFICATION_TYPE_SUBMIT);
+        StartEventResponse startEventResponse = new CaseTestData().getStartEventResponse();
+        startEventResponse.setCaseDetails(new CaseTestData().getCaseDetails());
+        when(caseService.startUpdate(TestConstants.TEST_SERVICE_AUTH_TOKEN,
+                                     et3Request.getCaseSubmissionReference(),
+                                     et3Request.getCaseTypeId(),
+                                     SUBMIT_ET3_FORM)).thenReturn(startEventResponse);
+        when(caseService.submitUpdate(eq(TestConstants.TEST_SERVICE_AUTH_TOKEN),
+                                      eq(startEventResponse.getCaseDetails().getId().toString()),
+                                      any(),
+                                      eq(startEventResponse.getCaseDetails().getCaseTypeId())))
+            .thenReturn(new CaseTestData().getCaseDetailsWithCaseData());
+
+        service(true).modifyEt3Data(TestConstants.TEST_SERVICE_AUTH_TOKEN, et3Request);
+
+        verify(jobQueueService).enqueueOrRequeueTerminal(
+            et3Request.getCaseSubmissionReference(),
+            et3Request.getCaseTypeId(),
+            AiJobType.ET3_PROCESSING);
     }
 
     @Test

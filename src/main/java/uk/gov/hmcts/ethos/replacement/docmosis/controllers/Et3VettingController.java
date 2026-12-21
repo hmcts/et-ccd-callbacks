@@ -115,6 +115,7 @@ public class Et3VettingController {
         CaseData caseData = ccdRequest.getCaseDetails().getCaseData();
 
         et3VettingService.restoreEt3VettingFromRespondentOntoCaseData(caseData);
+        et3CoverageService.applySuggestions(caseData, ccdRequest.getCaseDetails().getCaseId());
 
         boolean et3Received = Et3VettingHelper.isThereAnEt3Response(caseData);
         caseData.setEt3Date(Et3VettingHelper.getEt3DatesInMarkdown(caseData));
@@ -262,6 +263,7 @@ public class Et3VettingController {
                 ccdRequest.getCaseDetails().getCaseTypeId());
         et3VettingService.saveEt3VettingToRespondent(caseData, documentInfo);
         caseManagementForCaseWorkerService.setNextListedDate(caseData);
+        et3CoverageService.recordCaseworkerDecision(caseData, ccdRequest.getCaseDetails().getCaseId());
         Et3CoverageService.clearCoverageMarkdown(caseData);
         return getCallbackRespEntityNoErrors(caseData);
     }

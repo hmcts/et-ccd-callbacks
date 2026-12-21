@@ -1,19 +1,26 @@
 package uk.gov.hmcts.ethos.replacement.docmosis.service.et3coverage;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.et.common.model.ccd.CaseData;
+import uk.gov.hmcts.et.common.model.ccd.items.RespondentSumTypeItem;
+import uk.gov.hmcts.et.common.model.ccd.types.Et3VettingType;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.Et3ProcessingRun;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.et3coverage.Et3CoverageReport.Item;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.et3coverage.Et3CoverageReport.Summary;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.TableMarkupConstants.TABLE_STRING;
 
@@ -83,8 +90,8 @@ public class Et3CoverageService {
                 return seen;
             }
         }
-        Et3CoverageReport stored = storedReport(caseId);
-        if (stored != null) {
+        Et3CoverageReport stored = storedReport(caseId, selectedRespondent(caseData));
+        if (usable(stored)) {
             return warningsFor(stored, statementExtractor.extract(caseData, userToken, caseId));
         }
         return prepare(caseData, caseId, userToken).warnings();
@@ -99,8 +106,8 @@ public class Et3CoverageService {
      * @return markdown for the coverage table
      */
     public String markdown(CaseData caseData, String caseId, String userToken) {
-        Et3CoverageReport stored = storedReport(caseId);
-        if (stored != null) {
+        Et3CoverageReport stored = storedReport(caseId, selectedRespondent(caseData));
+        if (usable(stored)) {
             return markdownFor(stored, statementExtractor.extract(caseData, userToken, caseId));
         }
         Prepared prepared = prepare(caseData, caseId, userToken);
@@ -108,6 +115,55 @@ public class Et3CoverageService {
             warningsSeen.put(caseId, prepared.warnings());
         }
         return prepared.markdown();
+    }
+
+    /**
+     * Copies stored suggestions onto blank processing answers for the selected respondent.
+     *
+     * @param caseData the event case data, after any saved answers have been restored
+     * @param caseId the case id
+     */
+    public void applySuggestions(CaseData caseData, String caseId) {
+        Et3ProcessingAssessment assessment = latestAssessment(caseId, selectedRespondent(caseData));
+        Et3ProcessingSuggestions.applyIfBlank(caseData, assessment);
+    }
+
+    /**
+     * Stores the caseworker's saved answers as the current run for the selected respondent.
+     * The same answers do not add a second row.
+     *
+     * @param caseData the case after the processing answers have been saved onto the respondent
+     * @param caseId the case id
+     */
+    public void recordCaseworkerDecision(CaseData caseData, String caseId) {
+        if (processingRuns == null || objectMapper == null || caseData == null) {
+            return;
+        }
+        String respondentName = selectedRespondent(caseData);
+        Et3VettingType answers = savedAnswers(caseData, respondentName);
+        if (answers == null) {
+            return;
+        }
+        long caseReference = caseReference(caseId);
+        if (caseReference < 0) {
+            return;
+        }
+        try {
+            String decisionJson = objectMapper.writeValueAsString(answers);
+            String runId = "cw-" + digest(caseId + "|" + respondentName + "|" + decisionJson);
+            Et3ProcessingAssessment shown = latestAssessment(caseId, respondentName);
+            String reportJson = shown == null ? "{}" : objectMapper.writeValueAsString(shown);
+            processingRuns.append(Et3ProcessingRun.decided(
+                    runId,
+                    caseReference,
+                    Instant.now(),
+                    Et3ProcessingPrompt.VERSION,
+                    reportJson,
+                    decisionJson));
+        } catch (Exception ex) {
+            log.warn("Caseworker ET3 processing answers were not stored for case {} ({})",
+                    caseId, ex.getClass().getSimpleName());
+        }
     }
 
     /**
@@ -129,27 +185,110 @@ public class Et3CoverageService {
         }
     }
 
-    private Et3CoverageReport storedReport(String caseId) {
-        if (processingRuns == null || objectMapper == null || caseId == null) {
+    private Et3CoverageReport storedReport(String caseId, String respondentName) {
+        Et3ProcessingAssessment assessment = latestAssessment(caseId, respondentName);
+        return assessment == null ? null : assessment.getCoverage();
+    }
+
+    private Et3ProcessingAssessment latestAssessment(String caseId, String respondentName) {
+        if (processingRuns == null || objectMapper == null) {
             return null;
         }
-        long caseReference;
+        long caseReference = caseReference(caseId);
+        if (caseReference < 0) {
+            return null;
+        }
+        for (Et3ProcessingRun run : processingRuns.history(caseReference)) {
+            if (run.getDecisionJson() != null && !run.getDecisionJson().isBlank()) {
+                continue;
+            }
+            Et3ProcessingAssessment assessment = readAssessment(run.getReportJson(), caseId);
+            if (assessment != null && matchesRespondent(respondentName, assessment)) {
+                return assessment;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * A legacy coverage row has no respondent name and can be shown for the selected respondent.
+     * A named assessment matches only that respondent.
+     */
+    private static boolean matchesRespondent(String respondentName, Et3ProcessingAssessment assessment) {
+        String stored = assessment.getRespondentName();
+        if (stored == null) {
+            return true;
+        }
+        if (respondentName == null || respondentName.isBlank()) {
+            return true;
+        }
+        return respondentName.equals(stored.trim());
+    }
+
+    private static boolean usable(Et3CoverageReport report) {
+        return report != null && (report.isDegraded()
+                || (report.getItems() != null && !report.getItems().isEmpty()));
+    }
+
+    private Et3ProcessingAssessment readAssessment(String reportJson, String caseId) {
+        if (reportJson == null || reportJson.isBlank()) {
+            return null;
+        }
         try {
-            caseReference = Long.parseLong(caseId.trim());
-        } catch (NumberFormatException ex) {
-            return null;
-        }
-        Optional<Et3ProcessingRun> latest = processingRuns.latest(caseReference);
-        if (latest.isEmpty()) {
-            return null;
-        }
-        try {
-            return objectMapper.readValue(latest.get().getReportJson(), Et3CoverageReport.class);
+            JsonNode node = objectMapper.readTree(reportJson);
+            if (node.has("suggestions") || node.has("respondentName")) {
+                return objectMapper.treeToValue(node, Et3ProcessingAssessment.class);
+            }
+            Et3ProcessingAssessment assessment = new Et3ProcessingAssessment();
+            assessment.setCoverage(objectMapper.treeToValue(node, Et3CoverageReport.class));
+            return assessment;
         } catch (Exception ex) {
             log.warn("Stored ET3 processing run for case {} could not be read ({})",
                     caseId, ex.getClass().getSimpleName());
             return null;
         }
+    }
+
+    private static long caseReference(String caseId) {
+        if (caseId == null) {
+            return -1L;
+        }
+        try {
+            return Long.parseLong(caseId.trim());
+        } catch (NumberFormatException ex) {
+            return -1L;
+        }
+    }
+
+    private static String selectedRespondent(CaseData caseData) {
+        if (caseData == null || caseData.getEt3ChooseRespondent() == null) {
+            return null;
+        }
+        String label = caseData.getEt3ChooseRespondent().getSelectedLabel();
+        if (label == null || label.isBlank()) {
+            return null;
+        }
+        return label.trim();
+    }
+
+    private static Et3VettingType savedAnswers(CaseData caseData, String respondentName) {
+        if (respondentName == null || caseData.getRespondentCollection() == null) {
+            return null;
+        }
+        for (RespondentSumTypeItem item : caseData.getRespondentCollection()) {
+            if (item == null || item.getValue() == null || item.getValue().getRespondentName() == null) {
+                continue;
+            }
+            if (respondentName.equals(item.getValue().getRespondentName().trim())) {
+                return item.getValue().getEt3Vetting();
+            }
+        }
+        return null;
+    }
+
+    private static String digest(String value) throws NoSuchAlgorithmException {
+        byte[] hash = MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
+        return HexFormat.of().formatHex(hash).substring(0, 32);
     }
 
     private Prepared prepare(CaseData caseData, String caseId, String userToken) {

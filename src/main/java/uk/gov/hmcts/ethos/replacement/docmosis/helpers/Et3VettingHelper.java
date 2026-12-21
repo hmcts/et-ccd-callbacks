@@ -347,6 +347,18 @@ public final class Et3VettingHelper {
     }
 
     /**
+     * Same Yes or No as the hearing page: Yes only when a hearing date is listed.
+     * @param caseData data for the current case
+     * @return Yes when a hearing is listed, otherwise No
+     */
+    public static String listedForHearing(CaseData caseData) {
+        if (caseData == null || CollectionUtils.isEmpty(caseData.getHearingCollection())) {
+            return NO;
+        }
+        return CASE_NOT_LISTED.equals(findHearingDate(caseData.getHearingCollection())) ? NO : YES;
+    }
+
+    /**
      * Finds listed hearings for a case and sets the hearing details for ExUI. Will display a table with the earliest
      * hearing date and track type or static text saying that there are no listings for the case.
      * @param caseData data for the current case
@@ -355,7 +367,7 @@ public final class Et3VettingHelper {
         if (CollectionUtils.isEmpty(caseData.getHearingCollection())) {
             log.info(String.format("No hearings for case %s", caseData.getEthosCaseReference()));
             caseData.setEt3HearingDetails(CASE_NOT_LISTED);
-            caseData.setEt3IsCaseListedForHearing(NO);
+            caseData.setEt3IsCaseListedForHearing(listedForHearing(caseData));
             return;
         }
 
@@ -363,7 +375,7 @@ public final class Et3VettingHelper {
 
         if (CASE_NOT_LISTED.equals(hearingDate)) {
             caseData.setEt3HearingDetails(CASE_NOT_LISTED);
-            caseData.setEt3IsCaseListedForHearing(NO);
+            caseData.setEt3IsCaseListedForHearing(listedForHearing(caseData));
             return;
         }
 
@@ -382,7 +394,7 @@ public final class Et3VettingHelper {
                 String.join(", ", hearing.getHearingFormat()),
                 hearing.getHearingSitAlone(),
                 track));
-        caseData.setEt3IsCaseListedForHearing(YES);
+        caseData.setEt3IsCaseListedForHearing(listedForHearing(caseData));
     }
 
     private static String findHearingDate(List<HearingTypeItem> hearingCollection) {

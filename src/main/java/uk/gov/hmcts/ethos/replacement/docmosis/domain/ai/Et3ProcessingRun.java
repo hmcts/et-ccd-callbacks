@@ -53,4 +53,21 @@ public class Et3ProcessingRun {
         return new Et3ProcessingRun(runId, caseReference, recordedAt, promptVersion, provider, model,
                 reportJson, null);
     }
+
+    /**
+     * A caseworker's saved answers for one advisory run. The same id does not add a second row.
+     *
+     * @param runId stable id for these answers
+     * @param caseReference numeric CCD case reference
+     * @param recordedAt when the caseworker saved
+     * @param promptVersion prompt version of the assessment they reviewed
+     * @param reportJson the assessment they were shown
+     * @param decisionJson their saved processing answers
+     * @return the run
+     */
+    public static Et3ProcessingRun decided(String runId, long caseReference, Instant recordedAt,
+                                           String promptVersion, String reportJson, String decisionJson) {
+        return new Et3ProcessingRun(runId, caseReference, recordedAt, promptVersion, "caseworker", null,
+                reportJson, decisionJson);
+    }
 }

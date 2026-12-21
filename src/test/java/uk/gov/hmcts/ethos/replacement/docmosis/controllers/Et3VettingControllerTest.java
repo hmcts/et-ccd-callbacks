@@ -132,6 +132,7 @@ class Et3VettingControllerTest extends BaseControllerTest {
                 .contentType(MediaType.APPLICATION_JSON))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.et3Date", containsString("Coverage check")));
+        verify(et3CoverageService).applySuggestions(any(CaseData.class), nullable(String.class));
     }
 
     @Test
@@ -322,6 +323,7 @@ class Et3VettingControllerTest extends BaseControllerTest {
             .andExpect(jsonPath(JsonMapper.DATA, notNullValue()))
             .andExpect(jsonPath(JsonMapper.ERRORS, nullValue()))
             .andExpect(jsonPath(JsonMapper.WARNINGS, nullValue()));
+        verify(et3CoverageService).recordCaseworkerDecision(any(CaseData.class), nullable(String.class));
     }
 
     @Test

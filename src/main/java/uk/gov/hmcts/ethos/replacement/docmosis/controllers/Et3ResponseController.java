@@ -20,13 +20,13 @@ import uk.gov.hmcts.et.common.model.ccd.CaseData;
 import uk.gov.hmcts.et.common.model.ccd.CaseDetails;
 import uk.gov.hmcts.et.common.model.ccd.DocumentInfo;
 import uk.gov.hmcts.ethos.replacement.docmosis.constants.ET3ResponseConstants;
+import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.AiJobType;
 import uk.gov.hmcts.ethos.replacement.docmosis.exceptions.GenericServiceException;
 import uk.gov.hmcts.ethos.replacement.docmosis.helpers.Et3ResponseHelper;
 import uk.gov.hmcts.ethos.replacement.docmosis.helpers.FlagsImageHelper;
 import uk.gov.hmcts.ethos.replacement.docmosis.helpers.PhoneNumberValidator;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.CaseManagementForCaseWorkerService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.Et3ResponseService;
-import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.AiJobType;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.ai.AiJobQueueService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.et3coverage.Et3CoverageService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.noc.AmendRepresentativeContactService;
@@ -247,7 +247,16 @@ public class Et3ResponseController {
         String coverage = et3CoverageService.markdown(
                 caseData, ccdRequest.getCaseDetails().getCaseId(), userToken);
         if (coverage != null && !coverage.isBlank()) {
-            caseData.setEt3Date(coverage);
+            String current = caseData.getEt3Date();
+            if (current != null && current.contains(Et3CoverageService.COVERAGE_MARKDOWN_MARK)) {
+                Et3CoverageService.clearCoverageMarkdown(caseData);
+                current = caseData.getEt3Date();
+            }
+            if (current == null || current.isBlank()) {
+                caseData.setEt3Date(coverage);
+            } else {
+                caseData.setEt3Date(current + "\r\n\r\n" + coverage);
+            }
         }
     }
 

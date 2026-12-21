@@ -5,6 +5,7 @@ import org.springframework.stereotype.Service;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.Et3ProcessingRun;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.repository.ai.Et3ProcessingRunRepository;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -38,5 +39,15 @@ public class Et3ProcessingRunStore {
      */
     public Optional<Et3ProcessingRun> latest(long caseReference) {
         return repository.findFirstByCaseReferenceOrderByRecordedAtDesc(caseReference);
+    }
+
+    /**
+     * Runs for a case, newest first.
+     *
+     * @param caseReference numeric CCD case reference
+     * @return the stored runs
+     */
+    public List<Et3ProcessingRun> history(long caseReference) {
+        return repository.findByCaseReferenceOrderByRecordedAtDesc(caseReference);
     }
 }

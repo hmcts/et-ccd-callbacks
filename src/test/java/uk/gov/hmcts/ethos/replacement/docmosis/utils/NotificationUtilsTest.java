@@ -109,13 +109,12 @@ final class NotificationUtilsTest {
 
     @Test
     void theAddCaseIdToPersonalisation() {
-        // when personalisation is null should create new HashMap
-        Map<String, Object> personalisation = new HashMap<>();
-        personalisation = NotificationUtils.addCaseIdToPersonalisation(personalisation, TEST_CASE_ID);
+        // when personalisation is null or empty should create new HashMap with caseId and ccdId
+        Map<String, Object> personalisation = NotificationUtils.addCaseIdToPersonalisation(null, TEST_CASE_ID);
         assertThat(personalisation).hasSize(LoggerTestUtils.INTEGER_TWO)
                 .containsEntry(PERSONALISATION_KEY_CASE_ID, TEST_CASE_ID)
                 .containsEntry(PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID);
-        // when personalisation is not null
+        // when personalisation is not empty should preserve existing entries
         personalisation = new HashMap<>();
         personalisation.put(REPRESENTATIVE_ID, REPRESENTATIVE_ID);
         personalisation = NotificationUtils.addCaseIdToPersonalisation(personalisation, TEST_CASE_ID);
@@ -123,6 +122,31 @@ final class NotificationUtilsTest {
                 .containsEntry(PERSONALISATION_KEY_CASE_ID, TEST_CASE_ID)
                 .containsEntry(PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID)
                 .containsEntry(REPRESENTATIVE_ID, REPRESENTATIVE_ID);
+
+        // when 4-arg overload is called with null/blank access check and empty/blank roles should omit them
+        Map<String, Object> withoutAccessMetadata = NotificationUtils.addCaseIdToPersonalisation(
+                null, TEST_CASE_ID, "   ", Arrays.asList(null, "", "  "));
+        assertThat(withoutAccessMetadata).hasSize(LoggerTestUtils.INTEGER_TWO)
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, TEST_CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID)
+                .doesNotContainKeys(PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, PERSONALISATION_KEY_EXPECTED_ROLE);
+
+        // when 4-arg overload is called with String map, shouldCheckAccess, and expectedRoles should populate all
+        Map<String, String> existingStringMap = Map.of(REPRESENTATIVE_ID, REPRESENTATIVE_ID);
+        Map<String, Object> withAccessMetadata = NotificationUtils.addCaseIdToPersonalisation(
+                existingStringMap,
+                TEST_CASE_ID,
+                " Yes ",
+                Arrays.asList(null, "  ", "[CLAIMANTSOLICITOR]", " [SOLICITORA] "));
+        assertThat(withAccessMetadata)
+                .containsEntry(REPRESENTATIVE_ID, REPRESENTATIVE_ID)
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, TEST_CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, "Yes")
+                .containsEntry(PERSONALISATION_KEY_EXPECTED_ROLE, List.of("[CLAIMANTSOLICITOR]", "[SOLICITORA]"));
+        assertThat(NotificationUtils.getShouldCheckAccessFromPersonalisation(withAccessMetadata)).isEqualTo("Yes");
+        assertThat(NotificationUtils.getExpectedRolesFromPersonalisation(withAccessMetadata))
+                .containsExactly("[CLAIMANTSOLICITOR]", "[SOLICITORA]");
     }
 
     @Test

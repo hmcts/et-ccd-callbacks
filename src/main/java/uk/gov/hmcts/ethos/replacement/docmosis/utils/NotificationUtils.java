@@ -114,6 +114,48 @@ public final class NotificationUtils {
     }
 
     /**
+     * Populates the {@code ccdId}, {@code caseId}, and optional access-check metadata
+     * ({@code shouldCheckAccess} and {@code expectedRole}) in a new mutable map containing
+     * the entries from the given notification personalisation map.
+     *
+     * <p>If {@code personalisation} is {@code null} or empty, a new mutable {@link HashMap}
+     * is created; otherwise a mutable copy of the supplied map is created. {@code shouldCheckAccess}
+     * is added only when non-blank (trimmed), and {@code expectedRoles} is added only when it
+     * contains at least one non-blank role (each trimmed, with {@code null}/blank entries ignored).</p>
+     *
+     * @param personalisation the notification personalisation map to populate, or {@code null}/empty
+     * @param caseId the CCD case identifier to set for both {@code ccdId} and {@code caseId}
+     * @param shouldCheckAccess the access-check flag (e.g. {@code "Yes"} or {@code "No"}), or
+     *     {@code null}/blank to omit
+     * @param expectedRoles the expected case roles to store under {@code expectedRole}, or
+     *     {@code null}/empty to omit
+     * @return a mutable {@code Map<String, Object>} containing the existing entries plus the case
+     *     ID and any provided access-check metadata
+     */
+    public static Map<String, Object> addCaseIdToPersonalisation(Map<String, ?> personalisation,
+                                                                 String caseId,
+                                                                 String shouldCheckAccess,
+                                                                 List<String> expectedRoles) {
+        Map<String, Object> updatedPersonalisation = MapUtils.isEmpty(personalisation)
+                ? new HashMap<>() : new HashMap<>(personalisation);
+        updatedPersonalisation.put(PERSONALISATION_KEY_CCD_ID, caseId);
+        updatedPersonalisation.put(PERSONALISATION_KEY_CASE_ID, caseId);
+        if (StringUtils.isNotBlank(shouldCheckAccess)) {
+            updatedPersonalisation.put(PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, shouldCheckAccess.trim());
+        }
+        List<String> validExpectedRoles = CollectionUtils.isEmpty(expectedRoles)
+                ? List.of()
+                : expectedRoles.stream()
+                        .map(StringUtils::trimToNull)
+                        .filter(Objects::nonNull)
+                        .toList();
+        if (!validExpectedRoles.isEmpty()) {
+            updatedPersonalisation.put(PERSONALISATION_KEY_EXPECTED_ROLE, validExpectedRoles);
+        }
+        return updatedPersonalisation;
+    }
+
+    /**
      * Extracts the CCD case identifier from the given notification personalisation map.
      *
      * <p>Looks up {@code caseId} first and falls back to {@code ccdId} if {@code caseId}

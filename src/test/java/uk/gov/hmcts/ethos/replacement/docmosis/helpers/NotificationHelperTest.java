@@ -13,9 +13,14 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static uk.gov.hmcts.ecm.common.constants.PdfMapperConstants.YES;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.ENGLANDWALES_CASE_TYPE_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CASE_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CCD_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_EXPECTED_ROLE;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_SHOULD_CHECK_ACCESS;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CLAIMANT_SOLICITOR;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CREATOR;
 
 class NotificationHelperTest {
     private CaseData caseData;
@@ -112,7 +117,10 @@ class NotificationHelperTest {
                 .containsEntry(PERSONALISATION_KEY_NAME, CLAIMANT_FIRST_NAME + StringUtils.SPACE + CLAIMANT_LAST_NAME)
                 .containsEntry(PERSONALISATION_KEY_ETHOS_CASE_REFERENCE, ETHOS_CASE_REFERENCE)
                 .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID)
-                .containsEntry(PERSONALISATION_KEY_CCD_ID, CASE_ID);
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, YES)
+                .containsEntry(PERSONALISATION_KEY_EXPECTED_ROLE,
+                        PERSONALISATION_ROLE_CREATOR + "," + PERSONALISATION_ROLE_CLAIMANT_SOLICITOR);
     }
 
     @Test

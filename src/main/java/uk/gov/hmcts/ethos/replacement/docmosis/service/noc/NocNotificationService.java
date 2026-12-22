@@ -36,6 +36,8 @@ import java.util.Map;
 import java.util.Objects;
 
 import static com.google.common.base.Strings.isNullOrEmpty;
+import static uk.gov.hmcts.ecm.common.model.helper.Constants.NO;
+import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.GenericConstants.ERROR_FAILED_TO_SEND_EMAIL_CLAIMANT;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.GenericConstants.ERROR_FAILED_TO_SEND_EMAIL_ORGANISATION_ADMIN;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.GenericConstants.EXCEPTION_CASE_DETAILS_NOT_FOUND;
@@ -66,6 +68,10 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NOCConstants.WAR
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NOCConstants.WARNING_RESPONDENT_NAME_MISSING_TO_NOTIFY_CLAIMANT_FOR_RESP_REP_UPDATE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NOCConstants.WARNING_TRIBUNAL_EMAIL_NOT_FOUND_TO_NOTIFY_FOR_RESPONDENT_REP_UPDATE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_CITIZEN_HUB;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CLAIMANT_SOLICITOR;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CREATOR;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_DEFENDANT;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_SOLICITOR;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Helper.isClaimantNonSystemUser;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Helper.isClaimantRepresentedByMyHmctsOrganisation;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.NocNotificationHelper.addCommonEmailValues;
@@ -168,7 +174,7 @@ public class NocNotificationService {
         }
         try {
             Map<String, String> personalisation = buildNoCPersonalisation(caseDetails,
-                    respondent.getValue().getRespondentName());
+                    respondent.getValue().getRespondentName(), YES, List.of(PERSONALISATION_ROLE_DEFENDANT));
             emailService.sendEmail(respondentTemplateId, respondent.getValue().getRespondentEmail(),
                     personalisation);
         } catch (Exception e) {
@@ -219,7 +225,8 @@ public class NocNotificationService {
         String citUILink = ObjectUtils.isEmpty(caseDetails.getCaseData().getRepresentativeClaimantType())
                 ? emailService.getExuiCaseLink(caseDetails.getCaseId())
                 : emailService.getCitizenCaseLink(caseDetails.getCaseId());
-        var personalisation = buildPersonalisationWithPartyName(caseDetails, respondentName, citUILink);
+        var personalisation = buildPersonalisationWithPartyName(caseDetails, respondentName, citUILink, YES,
+                List.of(PERSONALISATION_ROLE_CREATOR, PERSONALISATION_ROLE_CLAIMANT_SOLICITOR));
         try {
             emailService.sendEmail(claimantTemplateId, claimantEmail, personalisation);
         } catch (Exception e) {
@@ -267,11 +274,11 @@ public class NocNotificationService {
         Map<String, String> personalisation;
         String templateId;
         if (NOC_TYPE_REMOVAL.equals(nocType)) {
-            personalisation = addCommonEmailValues(caseDetails.getCaseData(), caseDetails.getCaseId());
+            personalisation = addCommonEmailValues(caseDetails.getCaseData(), caseDetails.getCaseId(), NO, List.of());
             templateId = previousRespondentSolicitorTemplateId;
         } else {
             String citUrl = emailService.getCitizenCaseLink(caseDetails.getCaseId());
-            personalisation = buildPersonalisationWithPartyName(caseDetails, partyName, citUrl);
+            personalisation = buildPersonalisationWithPartyName(caseDetails, partyName, citUrl, NO, List.of());
             templateId = newRespondentSolicitorTemplateId;
         }
         try {
@@ -389,7 +396,7 @@ public class NocNotificationService {
             return;
         }
         Map<String, String> personalisation = NocNotificationHelper.buildTribunalPersonalisation(
-                caseDetails.getCaseData(), caseDetails.getCaseId());
+                caseDetails.getCaseData(), caseDetails.getCaseId(), NO, List.of());
         try {
             emailService.sendEmail(tribunalTemplateId, caseDetails.getCaseData().getTribunalCorrespondenceEmail(),
                     personalisation);
@@ -438,7 +445,7 @@ public class NocNotificationService {
             return;
         }
         Map<String, String> personalisation = buildPersonalisationWithPartyName(caseDetails, partyName,
-                emailService.getExuiCaseLink(caseDetails.getCaseId()));
+                emailService.getExuiCaseLink(caseDetails.getCaseId()), YES, List.of(PERSONALISATION_ROLE_SOLICITOR));
         try {
             emailService.sendEmail(newRespondentSolicitorTemplateId,
                     representative.getValue().getRepresentativeEmailAddress(), personalisation);
@@ -455,7 +462,7 @@ public class NocNotificationService {
             log.warn("{} organisation {} is missing org admin email", OLD_CAPITALISED, orgId);
             return;
         }
-        Map<String, String> personalisation = addCommonEmailValues(caseDataPrevious, caseId);
+        Map<String, String> personalisation = addCommonEmailValues(caseDataPrevious, caseId, NO, List.of());
         try {
             emailService.sendEmail(
                     previousRespondentSolicitorTemplateId,
@@ -473,7 +480,8 @@ public class NocNotificationService {
             return;
         }
         String citUrl = emailService.getCitizenCaseLink(caseDetailsNew.getCaseId());
-        Map<String, String> personalisation = buildPersonalisationWithPartyName(caseDetailsNew, partyName, citUrl);
+        Map<String, String> personalisation = buildPersonalisationWithPartyName(caseDetailsNew, partyName, citUrl, NO,
+                List.of());
         emailService.sendEmail(newRespondentSolicitorTemplateId, superUser.getEmail(), personalisation);
     }
 
@@ -527,7 +535,8 @@ public class NocNotificationService {
                                 ? emailService.getSyrCaseLink(caseDetailsNew.getCaseId(), respondentId)
                                 : emailService.getExuiCaseLink(caseDetailsNew.getCaseId());
                         emailService.sendEmail(claimantTemplateId, email,
-                                buildPersonalisationWithPartyName(caseDetailsNew, partyName, caseLink));
+                                buildPersonalisationWithPartyName(caseDetailsNew, partyName, caseLink, YES,
+                                        List.of(PERSONALISATION_ROLE_DEFENDANT, PERSONALISATION_ROLE_SOLICITOR)));
                     });
         }
         // send claimant noc change email
@@ -537,7 +546,8 @@ public class NocNotificationService {
             return;
         }
 
-        Map<String, String> personalisation = buildNoCPersonalisation(caseDetailsNew, partyName);
+        Map<String, String> personalisation = buildNoCPersonalisation(caseDetailsNew, partyName, YES,
+                List.of(PERSONALISATION_ROLE_CREATOR, PERSONALISATION_ROLE_CLAIMANT_SOLICITOR));
         personalisation.put(LINK_TO_CITIZEN_HUB, emailService.getCitizenCaseLink(caseDetailsNew.getCaseId()));
         emailService.sendEmail(claimantRepAssignedTemplateId, claimantEmail, personalisation);
     }
@@ -566,7 +576,8 @@ public class NocNotificationService {
         }
 
         Map<String, String> personalisation = buildNoCPersonalisation(caseDetailsPrevious,
-                respondent.getRespondentName());
+                respondent.getRespondentName(), YES, List.of(PERSONALISATION_ROLE_DEFENDANT,
+                        PERSONALISATION_ROLE_SOLICITOR));
         emailService.sendEmail(respondentTemplateId, respondentEmail, personalisation);
     }
 
@@ -589,7 +600,8 @@ public class NocNotificationService {
         // send email to the new legal representative
         if (StringUtils.isNotBlank(newRepEmailAddress)) {
             Map<String, String> personalisation = buildPersonalisationWithPartyName(caseDetailsNew, partyName,
-                    emailService.getExuiCaseLink(caseDetailsNew.getCaseId()));
+                    emailService.getExuiCaseLink(caseDetailsNew.getCaseId()), YES,
+                    List.of(PERSONALISATION_ROLE_SOLICITOR));
             emailService.sendEmail(newRespondentSolicitorTemplateId, newRepEmailAddress, personalisation);
         }
     }
@@ -608,7 +620,8 @@ public class NocNotificationService {
         String citUILink = claimantRep != null
                 ? emailService.getExuiCaseLink(caseDetailsNew.getCaseId())
                 : emailService.getCitizenCaseLink(caseDetailsNew.getCaseId());
-        var personalisation = buildPersonalisationWithPartyName(caseDetailsPrevious, partyName, citUILink);
+        var personalisation = buildPersonalisationWithPartyName(caseDetailsPrevious, partyName, citUILink, YES,
+                List.of(PERSONALISATION_ROLE_DEFENDANT, PERSONALISATION_ROLE_CLAIMANT_SOLICITOR));
         try {
             emailService.sendEmail(claimantTemplateId, email, personalisation);
         } catch (Exception e) {

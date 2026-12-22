@@ -12,6 +12,7 @@ import uk.gov.hmcts.ethos.replacement.docmosis.utils.NotificationUtils;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -81,24 +82,35 @@ public final class NocNotificationHelper {
     }
 
     public static Map<String, String> buildPersonalisationWithPartyName(CaseDetails caseDetails, String partyName,
-                                                                        String linkToCitUI) {
-        Map<String, String> personalisation = addCommonEmailValues(caseDetails.getCaseData(), caseDetails.getCaseId());
+                                                                        String linkToCitUI,
+                                                                        String shouldCheckAccess,
+                                                                        List<String> expectedRoles) {
+        Map<String, String> personalisation = addCommonEmailValues(caseDetails.getCaseData(), caseDetails.getCaseId(),
+                shouldCheckAccess, expectedRoles);
         personalisation.put(PARTY_NAME, partyName);
         personalisation.put(LINK_TO_CIT_UI, linkToCitUI);
         return personalisation;
     }
 
-    public static Map<String, String> addCommonEmailValues(CaseData caseData, String caseId) {
-        Map<String, String> personalisation = NotificationUtils.addCaseIdToPersonalisation(null, caseId);
+    public static Map<String, String> addCommonEmailValues(CaseData caseData,
+                                                           String caseId,
+                                                           String shouldCheckAccess,
+                                                           List<String> expectedRoles) {
+        Map<String, String> personalisation = NotificationUtils.addCaseIdToStringPersonalisation(null,
+                caseId, shouldCheckAccess, expectedRoles);
         personalisation.put(CLAIMANT, caseData.getClaimant());
         personalisation.put(PERSONALISATION_KEY_LIST_OF_RESPONDENTS, getListOfRespondents(caseData));
         personalisation.put(PERSONALISATION_KEY_CASE_NUMBER_WITH_UNDERSCORE, caseData.getEthosCaseReference());
         return personalisation;
     }
 
-    public static Map<String, String> buildNoCPersonalisation(CaseDetails detail, String partyName) {
+    public static Map<String, String> buildNoCPersonalisation(CaseDetails detail,
+                                                              String partyName,
+                                                              String shouldCheckAccess,
+                                                              List<String> expectedRoles) {
         CaseData caseData = detail.getCaseData();
-        Map<String, String> personalisation = addCommonEmailValues(caseData, detail.getCaseId());
+        Map<String, String> personalisation = addCommonEmailValues(caseData, detail.getCaseId(), shouldCheckAccess,
+                expectedRoles);
         personalisation.put(PERSONALISATION_KEY_RESPONDENT_NAME_WITH_UNDERSCORE, partyName);
         personalisation.put(DATE, NOT_SET);
 
@@ -116,8 +128,11 @@ public final class NocNotificationHelper {
         return personalisation;
     }
 
-    public static Map<String, String> buildTribunalPersonalisation(CaseData caseData, String caseId) {
-        Map<String, String> personalisation = addCommonEmailValues(caseData, caseId);
+    public static Map<String, String> buildTribunalPersonalisation(CaseData caseData,
+                                                                   String caseId,
+                                                                   String shouldCheckAccess,
+                                                                   List<String> expectedRoles) {
+        Map<String, String> personalisation = addCommonEmailValues(caseData, caseId, shouldCheckAccess, expectedRoles);
         personalisation.put(DATE, ReferralHelper.getNearestHearingToReferral(caseData, NOT_SET));
         personalisation.put(TRIBUNAL, isNullOrEmpty(caseData.getTribunalAndOfficeLocation())
                 ? UNKNOWN : caseData.getTribunalAndOfficeLocation());

@@ -1,5 +1,6 @@
 package uk.gov.hmcts.ethos.replacement.docmosis.service.et3coverage;
 
+import uk.gov.hmcts.ecm.common.model.helper.TribunalOffice;
 import uk.gov.hmcts.et.common.model.ccd.Address;
 import uk.gov.hmcts.et.common.model.ccd.CaseData;
 import uk.gov.hmcts.et.common.model.ccd.types.Et3VettingType;
@@ -15,6 +16,7 @@ import java.util.function.Consumer;
 import static com.google.common.base.Strings.isNullOrEmpty;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.NO;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.TableMarkupConstants.TABLE_STRING;
 
 /**
  * Fills the ET3 Processing answers that already follow from the submitted response, and adds one
@@ -22,7 +24,18 @@ import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
  */
 public final class Et3ProcessingSuggestions {
 
+    public static final String MARKDOWN_MARK = "| <h2>ET3 processing</h2>| |";
     private static final int RESPONSE_WINDOW_DAYS = 28;
+    private static final int DETAIL_LIMIT = 400;
+    private static final String ADVISORY =
+            "Advisory only. It does not accept, reject, or refer the response.";
+    private static final String NOT_SUGGESTED = "Not suggested";
+    private static final String NOT_YET_ANSWERED = "Not yet answered";
+    private static final String UNAVAILABLE =
+            "The ET3 processing check is not available. Review the ET3 yourself.";
+    private static final String RULE_27 =
+            "Are there any issues identified for the judge's initial consideration - "
+                    + "prospects of claim / response arguable? (Rule 27)";
     private static final String ATTENTION =
             "For the caseworker's attention: the coverage check found claims that are missing, "
                     + "unclear, or denied without explanation. This is advisory. "
@@ -64,6 +77,44 @@ public final class Et3ProcessingSuggestions {
         assessment.setIssueNote(issueNote);
         assessment.setCoverage(coverage);
         return assessment;
+    }
+
+    /**
+     * Markdown table of the suggested processing answers for the dates page.
+     *
+     * @param assessment the assessment for the selected respondent, which may be null
+     * @param caseData the event case data, used for the as-is location and Rule 27 answers
+     * @return markdown for the processing table
+     */
+    public static String markdown(Et3ProcessingAssessment assessment, CaseData caseData) {
+        StringBuilder markdown = new StringBuilder();
+        markdown.append(MARKDOWN_MARK).append("\r\n").append(TABLE_STRING);
+        markdown.append("| ").append(ADVISORY).append("| |\r\n");
+        if (assessment == null || assessment.getSuggestions() == null) {
+            markdown.append("| ").append(UNAVAILABLE).append("| |\r\n");
+        } else {
+            Et3VettingType suggestions = assessment.getSuggestions();
+            appendAnswer(markdown, "Is there an ET3 response?", suggestions.getEt3IsThereAnEt3Response());
+            appendAnswer(markdown, "Did we receive the ET3 response in time?", suggestions.getEt3ResponseInTime());
+            appendAnswer(markdown, "Do we have the respondent's name?", suggestions.getEt3DoWeHaveRespondentsName());
+            appendAnswer(markdown, "Does the respondent's name match?", suggestions.getEt3DoesRespondentsNameMatch());
+            appendAnswer(markdown, "Do we have the respondent's address?",
+                    suggestions.getEt3DoWeHaveRespondentsAddress());
+            appendAnswer(markdown, "Does the respondent's address match?",
+                    suggestions.getEt3DoesRespondentsAddressMatch());
+            appendAnswer(markdown, "Is the case listed for hearing?", suggestions.getEt3IsCaseListedForHearing());
+            appendAnswer(markdown, "Does the respondent wish to contest any part of the claim?",
+                    suggestions.getEt3ContestClaim());
+            appendDetail(markdown, "Contest claim details", suggestions.getEt3ContestClaimGiveDetails());
+            appendAnswer(markdown, "Is there an Employer's Contract Claim in section 7 of the ET3 response?",
+                    suggestions.getEt3ContractClaimSection7());
+            appendDetail(markdown, "Employer's Contract Claim details",
+                    suggestions.getEt3ContractClaimSection7Details());
+            appendDetail(markdown, "Additional information",
+                    firstPresent(assessment.getIssueNote(), suggestions.getEt3AdditionalInformation()));
+        }
+        appendAsIsAnswers(markdown, caseData);
+        return markdown.toString();
     }
 
     /**
@@ -210,5 +261,59 @@ public final class Et3ProcessingSuggestions {
 
     private static boolean isBlank(String value) {
         return value == null || value.isBlank();
+    }
+
+    private static void appendAsIsAnswers(StringBuilder markdown, CaseData caseData) {
+        if (caseData == null) {
+            return;
+        }
+        appendAnswer(markdown, "Is this location correct?", shownAsIs(caseData.getEt3IsThisLocationCorrect()));
+        appendDetail(markdown, regionalOfficeLabel(caseData), caseData.getEt3RegionalOffice());
+        appendDetail(markdown, "Why should we change the office?", caseData.getEt3WhyWeShouldChangeTheOffice());
+        appendAnswer(markdown, RULE_27, shownAsIs(caseData.getEt3Rule26()));
+        appendDetail(markdown, "Give details", caseData.getEt3Rule26Details());
+        appendAnswer(markdown, "What is the decision on this ET3 response?",
+                shownAsIs(caseData.getEt3ProcessingDecision()));
+        appendDetail(markdown, "Decision note", caseData.getEt3ProcessingDecisionNote());
+    }
+
+    private static String regionalOfficeLabel(CaseData caseData) {
+        String managingOffice = caseData.getManagingOffice();
+        if (!isBlank(managingOffice) && TribunalOffice.SCOTLAND_OFFICES.stream()
+                .anyMatch(office -> office.getOfficeName().equals(managingOffice))) {
+            return "Scotland regional office";
+        }
+        return "England & Wales regional office";
+    }
+
+    private static String shownAsIs(String answer) {
+        return isBlank(answer) ? NOT_YET_ANSWERED : answer.trim();
+    }
+
+    private static void appendAnswer(StringBuilder markdown, String question, String answer) {
+        markdown.append("| ").append(question).append("| ").append(shownAnswer(answer)).append("|\r\n");
+    }
+
+    private static void appendDetail(StringBuilder markdown, String question, String detail) {
+        if (isBlank(detail)) {
+            return;
+        }
+        markdown.append("| ").append(question).append("| ").append(shownDetail(detail)).append("|\r\n");
+    }
+
+    private static String shownAnswer(String answer) {
+        return isBlank(answer) ? NOT_SUGGESTED : answer.trim();
+    }
+
+    private static String shownDetail(String detail) {
+        String cleaned = detail.replace("|", "/").replaceAll("\\s+", " ").trim();
+        if (cleaned.length() > DETAIL_LIMIT) {
+            return cleaned.substring(0, DETAIL_LIMIT - 3) + "...";
+        }
+        return cleaned;
+    }
+
+    private static String firstPresent(String first, String second) {
+        return isBlank(first) ? second : first;
     }
 }

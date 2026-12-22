@@ -7077,5 +7077,29 @@
     "ListElementCode": "Delete",
     "ListElement": "Delete",
     "DisplayOrder": 2
+  },
+  {
+    "ID": "fl_et3_processing_decision",
+    "ListElementCode": "Accept",
+    "ListElement": "Accept",
+    "DisplayOrder": 1
+  },
+  {
+    "ID": "fl_et3_processing_decision",
+    "ListElementCode": "Reject",
+    "ListElement": "Reject",
+    "DisplayOrder": 2
+  },
+  {
+    "ID": "fl_et3_processing_decision",
+    "ListElementCode": "Refer",
+    "ListElement": "Refer",
+    "DisplayOrder": 3
+  },
+  {
+    "ID": "fl_et3_processing_decision",
+    "ListElementCode": "Request more information",
+    "ListElement": "Request more information",
+    "DisplayOrder": 4
   }
 ]

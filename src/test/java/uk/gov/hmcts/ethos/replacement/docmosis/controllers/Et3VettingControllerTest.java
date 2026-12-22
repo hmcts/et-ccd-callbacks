@@ -35,6 +35,7 @@ import java.util.List;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
@@ -50,6 +51,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.ENGLANDWALES_CASE_TYPE_ID;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.NO;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
+import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Et3VettingHelper.NO_CLAIM_SERVED_DATE;
 
 @ExtendWith(SpringExtension.class)
 @WebMvcTest({Et3VettingController.class, Et3VettingService.class, JsonMapper.class})
@@ -65,6 +67,7 @@ class Et3VettingControllerTest extends BaseControllerTest {
     private static final String CHECK_HEARING_LISTED_URL = "/et3Vetting/midHearingListedTable";
     private static final String TRANSFER_APPLICATION_URL = "/et3Vetting/midTransferApplicationTable";
     private static final String ABOUT_TO_SUBMIT_URL = "/et3Vetting/aboutToSubmit";
+    private static final String CHECK_DECISION_NOTE_URL = "/et3Vetting/midCheckDecisionNote";
 
     @Autowired
     private WebApplicationContext applicationContext;
@@ -106,6 +109,8 @@ class Et3VettingControllerTest extends BaseControllerTest {
             .thenReturn(List.of());
         lenient().when(et3CoverageService.markdown(any(CaseData.class), nullable(String.class), nullable(String.class)))
             .thenReturn("");
+        lenient().when(et3CoverageService.processingMarkdown(any(CaseData.class), nullable(String.class)))
+            .thenReturn("");
     }
 
     @Test
@@ -124,6 +129,8 @@ class Et3VettingControllerTest extends BaseControllerTest {
     @Test
     void populateEt3Dates_appendsCoverageMarkdown() throws Exception {
         when(verifyTokenService.verifyTokenSignature(AUTH_TOKEN)).thenReturn(true);
+        when(et3CoverageService.processingMarkdown(any(CaseData.class), nullable(String.class)))
+            .thenReturn("| <h2>ET3 processing</h2>| |");
         when(et3CoverageService.markdown(any(CaseData.class), nullable(String.class), nullable(String.class)))
             .thenReturn("| <h2>Coverage check</h2>| |");
         mvc.perform(post(POPULATE_ET3_DATES_URL)
@@ -131,7 +138,9 @@ class Et3VettingControllerTest extends BaseControllerTest {
                 .header("Authorization", AUTH_TOKEN)
                 .contentType(MediaType.APPLICATION_JSON))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.et3Date", containsString("Coverage check")));
+            .andExpect(jsonPath("$.data.et3Date", containsString("ET3 processing")))
+            .andExpect(jsonPath("$.data.et3Date", containsString("Coverage check")))
+            .andExpect(jsonPath("$.data.et3ProcessingOutcomeShown", is(YES)));
         verify(et3CoverageService).applySuggestions(any(CaseData.class), nullable(String.class));
     }
 
@@ -148,10 +157,44 @@ class Et3VettingControllerTest extends BaseControllerTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath(JsonMapper.DATA, notNullValue()))
             .andExpect(jsonPath("$.data.et3Date", not(containsString("Coverage check"))))
+            .andExpect(jsonPath("$.data.et3Date", not(containsString("ET3 processing"))))
+            .andExpect(jsonPath("$.data.et3ProcessingOutcomeShown", is(NO)))
             .andExpect(jsonPath(JsonMapper.ERRORS, nullValue()))
             .andExpect(jsonPath(JsonMapper.WARNINGS, nullValue()));
         verify(et3CoverageService, never())
             .markdown(any(CaseData.class), nullable(String.class), nullable(String.class));
+        verify(et3CoverageService, never()).processingMarkdown(any(CaseData.class), nullable(String.class));
+    }
+
+    @Test
+    void populateEt3Dates_noClaimServedDate_returnsError() throws Exception {
+        when(verifyTokenService.verifyTokenSignature(AUTH_TOKEN)).thenReturn(true);
+        ccdRequest.getCaseDetails().getCaseData().setClaimServedDate(null);
+        mvc.perform(post(POPULATE_ET3_DATES_URL)
+                .content(jsonMapper.toJson(ccdRequest))
+                .header("Authorization", AUTH_TOKEN)
+                .contentType(MediaType.APPLICATION_JSON))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.errors[0]", is(NO_CLAIM_SERVED_DATE)))
+            .andExpect(jsonPath("$.data.et3ProcessingOutcomeShown", is(NO)));
+        verify(et3CoverageService, never()).applySuggestions(any(CaseData.class), nullable(String.class));
+        verify(et3CoverageService, never()).processingMarkdown(any(CaseData.class), nullable(String.class));
+        verify(et3CoverageService, never())
+            .markdown(any(CaseData.class), nullable(String.class), nullable(String.class));
+    }
+
+    @Test
+    void populateEt3Dates_noClaimServedDateAndNoEt3_doesNotReturnServedDateError() throws Exception {
+        when(verifyTokenService.verifyTokenSignature(AUTH_TOKEN)).thenReturn(true);
+        ccdRequest.getCaseDetails().getCaseData().setClaimServedDate(null);
+        ccdRequest.getCaseDetails().getCaseData().getRespondentCollection().get(0).getValue().setResponseReceived(NO);
+        mvc.perform(post(POPULATE_ET3_DATES_URL)
+                .content(jsonMapper.toJson(ccdRequest))
+                .header("Authorization", AUTH_TOKEN)
+                .contentType(MediaType.APPLICATION_JSON))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath(JsonMapper.ERRORS, nullValue()))
+            .andExpect(jsonPath("$.data.et3ProcessingOutcomeShown", is(NO)));
     }
 
     @Test
@@ -210,6 +253,19 @@ class Et3VettingControllerTest extends BaseControllerTest {
             .andExpect(jsonPath(JsonMapper.DATA, notNullValue()))
             .andExpect(jsonPath(JsonMapper.ERRORS, hasSize(0)))
             .andExpect(jsonPath(JsonMapper.WARNINGS, nullValue()));
+    }
+
+    @Test
+    void calculateResponseInTime_tablesShownWithoutServedDate_returnsError() throws Exception {
+        when(verifyTokenService.verifyTokenSignature(AUTH_TOKEN)).thenReturn(true);
+        ccdRequest.getCaseDetails().getCaseData().setClaimServedDate(null);
+        ccdRequest.getCaseDetails().getCaseData().setEt3ProcessingOutcomeShown(YES);
+        mvc.perform(post(CALCULATE_RESPONSE_TIME_URL)
+                .content(jsonMapper.toJson(ccdRequest))
+                .header("Authorization", AUTH_TOKEN)
+                .contentType(MediaType.APPLICATION_JSON))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.errors[0]", is(NO_CLAIM_SERVED_DATE)));
     }
 
     @Test
@@ -330,7 +386,7 @@ class Et3VettingControllerTest extends BaseControllerTest {
     void aboutToSubmit_stripsCoverageMarkdownWithoutAWarning() throws Exception {
         when(verifyTokenService.verifyTokenSignature(AUTH_TOKEN)).thenReturn(true);
         ccdRequest.getCaseDetails().getCaseData().setEt3Date(
-            "dates\r\n\r\n| <h2>Coverage check</h2>| |");
+            "dates\r\n\r\n| <h2>ET3 processing</h2>| |\r\n\r\n| <h2>Coverage check</h2>| |");
         mvc.perform(post(ABOUT_TO_SUBMIT_URL)
                 .content(jsonMapper.toJson(ccdRequest))
                 .header("Authorization", AUTH_TOKEN)
@@ -339,7 +395,73 @@ class Et3VettingControllerTest extends BaseControllerTest {
             .andExpect(jsonPath(JsonMapper.DATA, notNullValue()))
             .andExpect(jsonPath(JsonMapper.ERRORS, nullValue()))
             .andExpect(jsonPath(JsonMapper.WARNINGS, nullValue()))
+            .andExpect(jsonPath("$.data.et3Date", not(containsString("ET3 processing"))))
             .andExpect(jsonPath("$.data.et3Date", not(containsString("Coverage check"))));
+    }
+
+    @Test
+    void aboutToSubmit_requestMoreInformationWithoutANote_returnsError() throws Exception {
+        when(verifyTokenService.verifyTokenSignature(AUTH_TOKEN)).thenReturn(true);
+        ccdRequest.getCaseDetails().getCaseData().setEt3ProcessingDecision("Request more information");
+        mvc.perform(post(ABOUT_TO_SUBMIT_URL)
+                .content(jsonMapper.toJson(ccdRequest))
+                .header("Authorization", AUTH_TOKEN)
+                .contentType(MediaType.APPLICATION_JSON))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.errors[0]", is("Enter a decision note saying what more information is needed.")));
+        verify(et3CoverageService, never()).recordCaseworkerDecision(any(CaseData.class), nullable(String.class));
+    }
+
+    @Test
+    void aboutToSubmit_requestMoreInformationWithAWhitespaceNote_returnsError() throws Exception {
+        when(verifyTokenService.verifyTokenSignature(AUTH_TOKEN)).thenReturn(true);
+        ccdRequest.getCaseDetails().getCaseData().setEt3ProcessingDecision("Request more information");
+        ccdRequest.getCaseDetails().getCaseData().setEt3ProcessingDecisionNote("   ");
+        mvc.perform(post(ABOUT_TO_SUBMIT_URL)
+                .content(jsonMapper.toJson(ccdRequest))
+                .header("Authorization", AUTH_TOKEN)
+                .contentType(MediaType.APPLICATION_JSON))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.errors[0]", is("Enter a decision note saying what more information is needed.")));
+        verify(et3CoverageService, never()).recordCaseworkerDecision(any(CaseData.class), nullable(String.class));
+    }
+
+    @Test
+    void aboutToSubmit_requestMoreInformationWithANote_succeeds() throws Exception {
+        when(verifyTokenService.verifyTokenSignature(AUTH_TOKEN)).thenReturn(true);
+        ccdRequest.getCaseDetails().getCaseData().setEt3ProcessingDecision("Request more information");
+        ccdRequest.getCaseDetails().getCaseData().setEt3ProcessingDecisionNote("Ask for the missing dates.");
+        mvc.perform(post(ABOUT_TO_SUBMIT_URL)
+                .content(jsonMapper.toJson(ccdRequest))
+                .header("Authorization", AUTH_TOKEN)
+                .contentType(MediaType.APPLICATION_JSON))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath(JsonMapper.ERRORS, nullValue()));
+        verify(et3CoverageService).recordCaseworkerDecision(any(CaseData.class), nullable(String.class));
+    }
+
+    @Test
+    void checkDecisionNote_requestMoreInformationWithoutANote_returnsError() throws Exception {
+        when(verifyTokenService.verifyTokenSignature(AUTH_TOKEN)).thenReturn(true);
+        ccdRequest.getCaseDetails().getCaseData().setEt3ProcessingDecision("Request more information");
+        mvc.perform(post(CHECK_DECISION_NOTE_URL)
+                .content(jsonMapper.toJson(ccdRequest))
+                .header("Authorization", AUTH_TOKEN)
+                .contentType(MediaType.APPLICATION_JSON))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.errors[0]", is("Enter a decision note saying what more information is needed.")));
+    }
+
+    @Test
+    void checkDecisionNote_acceptWithoutANote_succeeds() throws Exception {
+        when(verifyTokenService.verifyTokenSignature(AUTH_TOKEN)).thenReturn(true);
+        ccdRequest.getCaseDetails().getCaseData().setEt3ProcessingDecision("Accept");
+        mvc.perform(post(CHECK_DECISION_NOTE_URL)
+                .content(jsonMapper.toJson(ccdRequest))
+                .header("Authorization", AUTH_TOKEN)
+                .contentType(MediaType.APPLICATION_JSON))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath(JsonMapper.ERRORS, hasSize(0)));
     }
 
     @Test

@@ -50,7 +50,7 @@ public final class Et3VettingHelper {
     private static final String TEMPLATE_NAME = "EM-TRB-EGW-ENG-01145.docx";
 
     static final String NO_RESPONDENTS_FOUND_ERROR = "No respondents found for case %s";
-    static final String NO_CLAIM_SERVED_DATE = "Cannot proceed as there is no claim served date";
+    public static final String NO_CLAIM_SERVED_DATE = "Cannot proceed as there is no claim served date";
     static final String NO_ET3_RESPONSE = "Cannot process as there is no ET3 Response";
     static final String ET3_TABLE_DATA =
         "| <h2>Dates</h2>| |\r\n"
@@ -491,6 +491,8 @@ public final class Et3VettingHelper {
                 .et3SuggestedIssueTimePoints(defaultIfEmpty(caseData.getEt3SuggestedIssueTimePoints(), null))
                 .et3GeneralNotesRule26(defaultIfEmpty(caseData.getEt3GeneralNotesRule26(), null))
                 .et3AdditionalInformation(defaultIfEmpty(caseData.getEt3AdditionalInformation(), null))
+                .et3ProcessingDecision(defaultIfEmpty(caseData.getEt3ProcessingDecision(), null))
+                .et3ProcessingDecisionNote(defaultIfEmpty(caseData.getEt3ProcessingDecisionNote(), null))
                 .build();
 
         Et3VettingDocument et3VettingDocument = Et3VettingDocument.builder()

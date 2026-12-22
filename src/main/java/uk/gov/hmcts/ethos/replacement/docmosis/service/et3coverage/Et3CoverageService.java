@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import uk.gov.hmcts.et.common.model.ccd.CaseData;
 import uk.gov.hmcts.et.common.model.ccd.items.RespondentSumTypeItem;
 import uk.gov.hmcts.et.common.model.ccd.types.Et3VettingType;
+import uk.gov.hmcts.et.common.model.ccd.types.RespondentSumType;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.Et3ProcessingRun;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.et3coverage.Et3CoverageReport.Item;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.et3coverage.Et3CoverageReport.Summary;
@@ -37,6 +38,8 @@ public class Et3CoverageService {
     private static final int EXCERPT_LIMIT = 400;
     private static final String NO_MATCHING_TEXT = "ET3: the checker found no matching text.";
     private static final String UNAVAILABLE = "The coverage check could not be completed. Review the ET3 yourself.";
+    private static final String NO_ET1_CLAIMS =
+            "The ET1 claim details are missing, so the coverage check was not run. Review the ET3 yourself.";
     private static final String EMPTY_ET3 = "The ET3 response text is empty, so the coverage check was not run.";
     private static final String UNREADABLE_EMPTY =
             "The statement of case could not be read, and the text box is empty, so the coverage check was not run.";
@@ -56,7 +59,7 @@ public class Et3CoverageService {
     private ObjectMapper objectMapper;
 
     /**
-     * Removes the coverage table from the display field so a saved case does not keep it.
+     * Removes the advisory tables from the display field so a saved case does not keep them.
      *
      * @param caseData the case being saved
      */
@@ -65,14 +68,27 @@ public class Et3CoverageService {
             return;
         }
         String shown = caseData.getEt3Date();
-        if (shown.startsWith(COVERAGE_MARKDOWN_MARK)) {
+        if (shown.startsWith(COVERAGE_MARKDOWN_MARK)
+                || shown.startsWith(Et3ProcessingSuggestions.MARKDOWN_MARK)) {
             caseData.setEt3Date(null);
             return;
         }
-        int mark = shown.indexOf("\r\n\r\n" + COVERAGE_MARKDOWN_MARK);
+        int mark = firstAdvisoryMark(shown);
         if (mark >= 0) {
             caseData.setEt3Date(shown.substring(0, mark));
         }
+    }
+
+    private static int firstAdvisoryMark(String shown) {
+        int processing = shown.indexOf("\r\n\r\n" + Et3ProcessingSuggestions.MARKDOWN_MARK);
+        int coverage = shown.indexOf("\r\n\r\n" + COVERAGE_MARKDOWN_MARK);
+        if (processing < 0) {
+            return coverage;
+        }
+        if (coverage < 0) {
+            return processing;
+        }
+        return Math.min(processing, coverage);
     }
 
     /**
@@ -118,14 +134,26 @@ public class Et3CoverageService {
     }
 
     /**
-     * Copies stored suggestions onto blank processing answers for the selected respondent.
+     * Copies current processing answers onto blank fields for the selected respondent.
+     * Answers that follow from the case are recalculated, including when no job run is stored.
      *
      * @param caseData the event case data, after any saved answers have been restored
      * @param caseId the case id
      */
     public void applySuggestions(CaseData caseData, String caseId) {
-        Et3ProcessingAssessment assessment = latestAssessment(caseId, selectedRespondent(caseData));
-        Et3ProcessingSuggestions.applyIfBlank(caseData, assessment);
+        Et3ProcessingSuggestions.applyIfBlank(caseData, currentAssessment(caseData, caseId));
+    }
+
+    /**
+     * Markdown table of the processing answers for the dates page. Case-derived answers are
+     * recalculated from the open case. A stored coverage result is kept when one exists.
+     *
+     * @param caseData the case open in ExUI
+     * @param caseId the case id
+     * @return markdown for the processing table
+     */
+    public String processingMarkdown(CaseData caseData, String caseId) {
+        return Et3ProcessingSuggestions.markdown(currentAssessment(caseData, caseId), caseData);
     }
 
     /**
@@ -176,6 +204,9 @@ public class Et3CoverageService {
     public Et3CoverageView view(CaseData caseData, String caseId) {
         if (Et3CoverageCaseMapper.contestClaimText(caseData).isBlank()) {
             return Et3CoverageView.statusOnly(Et3CoverageView.EMPTY);
+        }
+        if (!Et3CoverageCaseMapper.hasEt1Claims(caseData)) {
+            return Et3CoverageView.statusOnly(Et3CoverageView.UNAVAILABLE);
         }
         try {
             return Et3CoverageView.fromReport(client.check(Et3CoverageCaseMapper.toRequest(caseData)));
@@ -260,6 +291,56 @@ public class Et3CoverageService {
         }
     }
 
+    /**
+     * Uses a stored run when one exists, otherwise the answers that follow from the case.
+     * In-time, identity, and hearing answers are always taken from the open case.
+     */
+    private Et3ProcessingAssessment currentAssessment(CaseData caseData, String caseId) {
+        Et3ProcessingAssessment stored = latestAssessment(caseId, selectedRespondent(caseData));
+        Et3ProcessingAssessment fromCase = assessmentFromCase(caseData);
+        if (stored == null || stored.getSuggestions() == null) {
+            return fromCase;
+        }
+        if (fromCase != null && fromCase.getSuggestions() != null) {
+            refreshCaseDerivedAnswers(stored.getSuggestions(), fromCase.getSuggestions());
+        }
+        return stored;
+    }
+
+    private static Et3ProcessingAssessment assessmentFromCase(CaseData caseData) {
+        RespondentSumType respondent = selectedRespondentValue(caseData);
+        if (respondent == null) {
+            return null;
+        }
+        return Et3ProcessingSuggestions.assess(caseData, respondent, null);
+    }
+
+    private static void refreshCaseDerivedAnswers(Et3VettingType stored, Et3VettingType current) {
+        stored.setEt3IsThereAnEt3Response(current.getEt3IsThereAnEt3Response());
+        stored.setEt3ResponseInTime(current.getEt3ResponseInTime());
+        stored.setEt3DoWeHaveRespondentsName(current.getEt3DoWeHaveRespondentsName());
+        stored.setEt3DoesRespondentsNameMatch(current.getEt3DoesRespondentsNameMatch());
+        stored.setEt3DoWeHaveRespondentsAddress(current.getEt3DoWeHaveRespondentsAddress());
+        stored.setEt3DoesRespondentsAddressMatch(current.getEt3DoesRespondentsAddressMatch());
+        stored.setEt3IsCaseListedForHearing(current.getEt3IsCaseListedForHearing());
+    }
+
+    private static RespondentSumType selectedRespondentValue(CaseData caseData) {
+        String respondentName = selectedRespondent(caseData);
+        if (respondentName == null || caseData.getRespondentCollection() == null) {
+            return null;
+        }
+        for (RespondentSumTypeItem item : caseData.getRespondentCollection()) {
+            if (item == null || item.getValue() == null || item.getValue().getRespondentName() == null) {
+                continue;
+            }
+            if (respondentName.equals(item.getValue().getRespondentName().trim())) {
+                return item.getValue();
+            }
+        }
+        return null;
+    }
+
     private static String selectedRespondent(CaseData caseData) {
         if (caseData == null || caseData.getEt3ChooseRespondent() == null) {
             return null;
@@ -296,6 +377,9 @@ public class Et3CoverageService {
         if (Et3CoverageCaseMapper.contestClaimText(caseData).isBlank() && !statement.hasText()) {
             String message = statement.unreadable() ? UNREADABLE_EMPTY : EMPTY_ET3;
             return new Prepared(List.of(message), plainMarkdown(message));
+        }
+        if (!Et3CoverageCaseMapper.hasEt1Claims(caseData)) {
+            return new Prepared(List.of(NO_ET1_CLAIMS), plainMarkdown(NO_ET1_CLAIMS));
         }
         try {
             Et3CoverageRequest request = Et3CoverageCaseMapper.toRequest(caseData);

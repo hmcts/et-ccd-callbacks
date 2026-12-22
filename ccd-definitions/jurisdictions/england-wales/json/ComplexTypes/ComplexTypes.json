@@ -1229,6 +1229,25 @@
   },
   {
     "ID": "ET3Vetting",
+    "ListElementCode": "et3ProcessingDecision",
+    "FieldType": "FixedRadioList",
+    "ElementLabel": "What is the decision on this ET3 response?",
+    "SecurityClassification": "Public",
+    "FieldShowCondition": "et3ProcessingDecision!=\"\"",
+    "FieldTypeParameter": "fl_et3_processing_decision",
+    "Searchable": "N"
+  },
+  {
+    "ID": "ET3Vetting",
+    "ListElementCode": "et3ProcessingDecisionNote",
+    "FieldType": "TextArea",
+    "ElementLabel": "Decision note",
+    "SecurityClassification": "Public",
+    "FieldShowCondition": "et3ProcessingDecisionNote!=\"\"",
+    "Searchable": "N"
+  },
+  {
+    "ID": "ET3Vetting",
     "ListElementCode": "et3SuggestedIssues",
     "FieldType": "MultiSelectList",
     "ElementLabel": "Are there any other suggested orders, directions or issues?",

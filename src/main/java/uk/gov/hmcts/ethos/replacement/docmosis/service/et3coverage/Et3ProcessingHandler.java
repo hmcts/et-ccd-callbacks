@@ -134,14 +134,17 @@ public class Et3ProcessingHandler implements AiJobHandler {
         Et3CoverageReport report = null;
         String provider = PROVIDER_LOCAL;
         String model = null;
-        if (!request.getEt3Text().isBlank() || statement.hasText()) {
+        if ((!request.getEt3Text().isBlank() || statement.hasText())
+                && Et3CoverageCaseMapper.hasEt1Claims(caseData)) {
             CoverageCall call = coverage(request);
             if (call.report() == null) {
-                return false;
+                log.warn("ET3 coverage was not stored for case {}; processing answers will still be recorded",
+                        caseId);
+            } else {
+                report = call.report();
+                provider = call.provider();
+                model = call.model();
             }
-            report = call.report();
-            provider = call.provider();
-            model = call.model();
         }
         try {
             Et3ProcessingAssessment assessment = Et3ProcessingSuggestions.assess(caseData, respondent, report);

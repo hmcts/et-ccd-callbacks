@@ -3566,11 +3566,24 @@
   {
     "CaseTypeID": "ET_EnglandWales",
     "CaseEventID": "et3Vetting",
+    "CaseFieldID": "et3ProcessingOutcomeShown",
+    "DisplayContext": "READONLY",
+    "PageID": 3,
+    "PageDisplayOrder": 3,
+    "PageFieldDisplayOrder": 2,
+    "FieldShowCondition": "et3DateLabel=\"dummy\"",
+    "PageColumnNumber": 1
+  },
+  {
+    "CaseTypeID": "ET_EnglandWales",
+    "CaseEventID": "et3Vetting",
     "CaseFieldID": "et3IsThereAnEt3Response",
     "DisplayContext": "MANDATORY",
     "PageID": 3,
     "PageDisplayOrder": 3,
     "PageFieldDisplayOrder": 3,
+    "FieldShowCondition": "et3ProcessingOutcomeShown!=\"Yes\"",
+    "RetainHiddenValue": "Yes",
     "ShowSummaryChangeOption": "Y"
   },
   {
@@ -3591,7 +3604,9 @@
     "PageID": 3,
     "PageLabel": "",
     "PageDisplayOrder": 3,
-    "PageFieldDisplayOrder": 5
+    "PageFieldDisplayOrder": 5,
+    "FieldShowCondition": "et3ProcessingOutcomeShown!=\"Yes\"",
+    "RetainHiddenValue": "Yes"
   },
   {
     "CaseTypeID": "ET_EnglandWales",
@@ -3716,7 +3731,7 @@
     "PageLabel": "Minimum required information",
     "PageDisplayOrder": 7,
     "PageFieldDisplayOrder": 1,
-    "PageShowCondition": "et3IsThereAnEt3Response=\"Yes\"",
+    "PageShowCondition": "et3IsThereAnEt3Response=\"Yes\" AND et3ProcessingOutcomeShown!=\"Yes\"",
     "CallBackURLMidEvent": "${ET_COS_URL}/et3Vetting/midRespondentNameAndAddressTable"
   },
   {
@@ -3749,7 +3764,7 @@
     "PageLabel": "Minimum required information",
     "PageDisplayOrder": 8,
     "PageFieldDisplayOrder": 1,
-    "PageShowCondition": "et3IsThereAnEt3Response=\"Yes\""
+    "PageShowCondition": "et3IsThereAnEt3Response=\"Yes\" AND et3ProcessingOutcomeShown!=\"Yes\""
   },
   {
     "CaseTypeID": "ET_EnglandWales",
@@ -3797,7 +3812,7 @@
     "PageLabel": "Minimum required information",
     "PageDisplayOrder": 9,
     "PageFieldDisplayOrder": 1,
-    "PageShowCondition": "et3IsThereAnEt3Response=\"Yes\" AND et3DoWeHaveRespondentsName=\"Yes\""
+    "PageShowCondition": "et3IsThereAnEt3Response=\"Yes\" AND et3ProcessingOutcomeShown!=\"Yes\" AND et3DoWeHaveRespondentsName=\"Yes\""
   },
   {
     "CaseTypeID": "ET_EnglandWales",
@@ -3848,7 +3863,7 @@
     "PageLabel": "Minimum required information",
     "PageDisplayOrder": 10,
     "PageFieldDisplayOrder": 1,
-    "PageShowCondition": "et3IsThereAnEt3Response=\"Yes\""
+    "PageShowCondition": "et3IsThereAnEt3Response=\"Yes\" AND et3ProcessingOutcomeShown!=\"Yes\""
   },
   {
     "CaseTypeID": "ET_EnglandWales",
@@ -3886,7 +3901,7 @@
     "PageLabel": "Minimum required information",
     "PageDisplayOrder": 11,
     "PageFieldDisplayOrder": 1,
-    "PageShowCondition": "et3IsThereAnEt3Response=\"Yes\" AND et3DoWeHaveRespondentsAddress=\"Yes\""
+    "PageShowCondition": "et3IsThereAnEt3Response=\"Yes\" AND et3ProcessingOutcomeShown!=\"Yes\" AND et3DoWeHaveRespondentsAddress=\"Yes\""
   },
   {
     "CaseTypeID": "ET_EnglandWales",
@@ -3936,7 +3951,7 @@
     "PageID": 12,
     "PageDisplayOrder": 12,
     "PageFieldDisplayOrder": 1,
-    "PageShowCondition": "et3IsThereAnEt3Response=\"Yes\"",
+    "PageShowCondition": "et3IsThereAnEt3Response=\"Yes\" AND et3ProcessingOutcomeShown!=\"Yes\"",
     "PageLabel": "Minimum required information",
     "PageColumnNumber": 1,
     "ShowSummaryChangeOption": "Y"
@@ -3972,7 +3987,7 @@
     "PageID": 13,
     "PageDisplayOrder": 13,
     "PageFieldDisplayOrder": 1,
-    "PageShowCondition": "et3IsThereAnEt3Response=\"Yes\"",
+    "PageShowCondition": "et3IsThereAnEt3Response=\"Yes\" AND et3ProcessingOutcomeShown!=\"Yes\"",
     "PageLabel": "Minimum required information",
     "PageColumnNumber": 1,
     "CallBackURLMidEvent": "${ET_COS_URL}/et3Vetting/midHearingListedTable",
@@ -4009,7 +4024,7 @@
     "PageID": 14,
     "PageDisplayOrder": 14,
     "PageFieldDisplayOrder": 1,
-    "PageShowCondition": "et3IsThereAnEt3Response=\"Yes\"",
+    "PageShowCondition": "et3IsThereAnEt3Response=\"Yes\" AND et3ProcessingOutcomeShown!=\"Yes\"",
     "FieldShowCondition": "et3HearingDetailsLabel=\"dummy\"",
     "PageColumnNumber": 1,
     "CallBackURLMidEvent": "${ET_COS_URL}/et3Vetting/midTransferApplicationTable"
@@ -4263,6 +4278,31 @@
     "PageDisplayOrder": 17,
     "PageFieldDisplayOrder": 1,
     "PageLabel": "Final notes",
+    "PageColumnNumber": 1,
+    "ShowSummaryChangeOption": "Y"
+  },
+  {
+    "CaseTypeID": "ET_EnglandWales",
+    "CaseEventID": "et3Vetting",
+    "CaseFieldID": "et3ProcessingDecision",
+    "DisplayContext": "MANDATORY",
+    "PageID": 18,
+    "PageDisplayOrder": 18,
+    "PageFieldDisplayOrder": 1,
+    "PageLabel": "Decision",
+    "PageShowCondition": "et3IsThereAnEt3Response=\"Yes\"",
+    "PageColumnNumber": 1,
+    "CallBackURLMidEvent": "${ET_COS_URL}/et3Vetting/midCheckDecisionNote",
+    "ShowSummaryChangeOption": "Y"
+  },
+  {
+    "CaseTypeID": "ET_EnglandWales",
+    "CaseEventID": "et3Vetting",
+    "CaseFieldID": "et3ProcessingDecisionNote",
+    "DisplayContext": "OPTIONAL",
+    "PageID": 18,
+    "PageDisplayOrder": 18,
+    "PageFieldDisplayOrder": 2,
     "PageColumnNumber": 1,
     "ShowSummaryChangeOption": "Y"
   },

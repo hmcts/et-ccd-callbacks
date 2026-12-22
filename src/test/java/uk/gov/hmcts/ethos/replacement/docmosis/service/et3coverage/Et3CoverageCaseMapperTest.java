@@ -56,4 +56,19 @@ class Et3CoverageCaseMapperTest {
 
         assertThat(request.getEt3Text()).isEqualTo("The respondent denies the holiday pay claim.");
     }
+
+    @Test
+    void hasEt1ClaimsWhenAClaimTypeOrSection8TextIsPresent() {
+        CaseData withType = new CaseData();
+        withType.setTypesOfClaim(List.of(UNFAIR_DISMISSAL));
+        CaseData withDescription = new CaseData();
+        ClaimantRequestType requests = new ClaimantRequestType();
+        requests.setClaimDescription("The claimant was dismissed.");
+        withDescription.setClaimantRequests(requests);
+
+        assertThat(Et3CoverageCaseMapper.hasEt1Claims(null)).isFalse();
+        assertThat(Et3CoverageCaseMapper.hasEt1Claims(new CaseData())).isFalse();
+        assertThat(Et3CoverageCaseMapper.hasEt1Claims(withType)).isTrue();
+        assertThat(Et3CoverageCaseMapper.hasEt1Claims(withDescription)).isTrue();
+    }
 }

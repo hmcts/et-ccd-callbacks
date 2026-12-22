@@ -1941,6 +1941,20 @@
   {
     "CaseTypeID": "ET_EnglandWales",
     "CaseFieldID": "respondentCollection",
+    "ListElementCode": "et3Vetting.et3ProcessingDecision",
+    "UserRole": "caseworker-employment-legalrep-solicitor",
+    "CRUD": "D"
+  },
+  {
+    "CaseTypeID": "ET_EnglandWales",
+    "CaseFieldID": "respondentCollection",
+    "ListElementCode": "et3Vetting.et3ProcessingDecisionNote",
+    "UserRole": "caseworker-employment-legalrep-solicitor",
+    "CRUD": "D"
+  },
+  {
+    "CaseTypeID": "ET_EnglandWales",
+    "CaseFieldID": "respondentCollection",
     "ListElementCode": "et3Vetting.et3SuggestedIssues",
     "UserRole": "caseworker-employment-legalrep-solicitor",
     "CRUD": "D"

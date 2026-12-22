@@ -77,6 +77,29 @@ public final class Et3CoverageCaseMapper {
         request.setEt3Text(contestText == null ? "" : contestText.trim());
     }
 
+    /**
+     * True when the ET1 has at least one claim the coverage checker can compare with the ET3.
+     *
+     * @param caseData the case open in ExUI
+     * @return whether any ET1 claim type or section 8 text is present
+     */
+    public static boolean hasEt1Claims(CaseData caseData) {
+        if (caseData == null) {
+            return false;
+        }
+        if (!claimTypes(caseData).isEmpty()) {
+            return true;
+        }
+        ClaimantRequestType requests = caseData.getClaimantRequests();
+        if (requests == null) {
+            return false;
+        }
+        return !list(requests.getDiscriminationClaims()).isEmpty()
+                || !list(requests.getPayClaims()).isEmpty()
+                || !text(requests.getOtherClaim()).isBlank()
+                || !text(requests.getClaimDescription()).isBlank();
+    }
+
     private static Discrimination discrimination(List<String> grounds) {
         Discrimination discrimination = new Discrimination();
         discrimination.setAge(grounds.contains(AGE));

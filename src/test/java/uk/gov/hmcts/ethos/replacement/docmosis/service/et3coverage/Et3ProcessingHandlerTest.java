@@ -71,6 +71,52 @@ class Et3ProcessingHandlerTest {
         assertThat(assessment.getSuggestions().getEt3IsThereAnEt3Response()).isEqualTo(YES);
         assertThat(stored.getValue().getRunId()).hasSize(36);
         verify(ccdClient).retrieveCase(anyString(), anyString(), anyString(), eq("42"));
+        verify(coverageClient).check(any());
+    }
+
+    @Test
+    void storesProcessingAnswersWhenTheEt1HasNoClaimDetails() throws Exception {
+        AiGatewayProperties gateway = new AiGatewayProperties();
+        gateway.setEnabled(false);
+        final Et3ProcessingHandler handler = handler(gateway);
+        SubmitEvent submitEvent = submittedCase();
+        submitEvent.getCaseData().setTypesOfClaim(null);
+        when(adminUserService.getAdminUserToken()).thenReturn("token");
+        when(ccdClient.retrieveCase(anyString(), anyString(), anyString(), eq("42"))).thenReturn(submitEvent);
+        when(statementExtractor.extract(any(), anyString(), eq("42"))).thenReturn(Et3Statement.none());
+        when(runStore.append(any())).thenReturn(true);
+
+        boolean completed = handler.process(42L, "ET_EnglandWales");
+
+        assertThat(completed).isTrue();
+        ArgumentCaptor<Et3ProcessingRun> stored = ArgumentCaptor.forClass(Et3ProcessingRun.class);
+        verify(runStore).append(stored.capture());
+        Et3ProcessingAssessment assessment = new ObjectMapper()
+                .readValue(stored.getValue().getReportJson(), Et3ProcessingAssessment.class);
+        assertThat(assessment.getSuggestions().getEt3IsThereAnEt3Response()).isEqualTo(YES);
+        verify(coverageClient, never()).check(any());
+    }
+
+    @Test
+    void storesProcessingAnswersWhenTheCoverageCheckerDoesNotRespond() throws Exception {
+        AiGatewayProperties gateway = new AiGatewayProperties();
+        gateway.setEnabled(false);
+        final Et3ProcessingHandler handler = handler(gateway);
+        when(adminUserService.getAdminUserToken()).thenReturn("token");
+        when(ccdClient.retrieveCase(anyString(), anyString(), anyString(), eq("42"))).thenReturn(submittedCase());
+        when(statementExtractor.extract(any(), anyString(), eq("42"))).thenReturn(Et3Statement.none());
+        when(coverageClient.check(any())).thenThrow(new Et3CoverageException("The coverage checker did not respond."));
+        when(runStore.append(any())).thenReturn(true);
+
+        boolean completed = handler.process(42L, "ET_EnglandWales");
+
+        assertThat(completed).isTrue();
+        ArgumentCaptor<Et3ProcessingRun> stored = ArgumentCaptor.forClass(Et3ProcessingRun.class);
+        verify(runStore).append(stored.capture());
+        Et3ProcessingAssessment assessment = new ObjectMapper()
+                .readValue(stored.getValue().getReportJson(), Et3ProcessingAssessment.class);
+        assertThat(assessment.getSuggestions().getEt3IsThereAnEt3Response()).isEqualTo(YES);
+        assertThat(assessment.getCoverage()).isNull();
     }
 
     @Test
@@ -115,6 +161,7 @@ class Et3ProcessingHandlerTest {
         RespondentSumTypeItem item = new RespondentSumTypeItem();
         item.setValue(respondent);
         CaseData caseData = new CaseData();
+        caseData.setTypesOfClaim(List.of("Unfair dismissal"));
         caseData.setRespondentCollection(List.of(item));
         SubmitEvent submitEvent = new SubmitEvent();
         submitEvent.setCaseData(caseData);

@@ -149,6 +149,53 @@ class Et3ProcessingSuggestionsTest {
     }
 
     @Test
+    void markdownShowsTheSuggestedAnswersAndLeavesOfficeAndRule27ToTheCaseworker() {
+        CaseData caseData = new CaseData();
+        caseData.setClaimServedDate("2026-01-01");
+        RespondentSumType respondent = new RespondentSumType();
+        respondent.setRespondentName("Northbridge Stores Ltd");
+        respondent.setResponseReceived(YES);
+        respondent.setResponseReceivedDate("2026-01-20");
+        respondent.setResponseRespondentName("Northbridge Stores Ltd");
+        respondent.setEt3ResponseRespondentContestClaim(YES);
+        respondent.setEt3ResponseContestClaimDetails("The dismissal was for | conduct.");
+        Et3ProcessingAssessment assessment = Et3ProcessingSuggestions.assess(caseData, respondent, null);
+
+        caseData.setEt3IsThisLocationCorrect("Yes");
+        caseData.setEt3Rule26(NO);
+        caseData.setEt3ProcessingDecision("Request more information");
+        caseData.setEt3ProcessingDecisionNote("Ask the respondent representative for the missing dates.");
+
+        String markdown = Et3ProcessingSuggestions.markdown(assessment, caseData);
+
+        assertThat(markdown).contains("| <h2>ET3 processing</h2>| |");
+        assertThat(markdown).contains("| Is there an ET3 response?| Yes|");
+        assertThat(markdown).contains("| Did we receive the ET3 response in time?| Yes|");
+        assertThat(markdown).contains("| Does the respondent's name match?| Yes|");
+        assertThat(markdown).contains("| Contest claim details| The dismissal was for / conduct.|");
+        assertThat(markdown).contains("| Is this location correct?| Yes|");
+        assertThat(markdown).contains("Rule 27)| No|");
+        assertThat(markdown).contains("| What is the decision on this ET3 response?| Request more information|");
+        assertThat(markdown).contains("| Decision note| Ask the respondent representative for the missing dates.|");
+        assertThat(markdown).contains("| Does the respondent's address match?| Not suggested|");
+    }
+
+    @Test
+    void markdownShowsTheAsIsQuestionsAsNotYetAnswered() {
+        String markdown = Et3ProcessingSuggestions.markdown(null, new CaseData());
+
+        assertThat(markdown).contains("| Is this location correct?| Not yet answered|");
+        assertThat(markdown).contains("Rule 27)| Not yet answered|");
+        assertThat(markdown).contains("| What is the decision on this ET3 response?| Not yet answered|");
+    }
+
+    @Test
+    void markdownSaysWhenTheAssessmentIsMissing() {
+        assertThat(Et3ProcessingSuggestions.markdown(null, null))
+                .contains("The ET3 processing check is not available. Review the ET3 yourself.");
+    }
+
+    @Test
     void leavesANameMatchTheCaseworkerAlreadyGave() {
         CaseData caseData = new CaseData();
         caseData.setEt3DoesRespondentsNameMatch(NO);

@@ -194,28 +194,6 @@ public class Et3CoverageService {
         }
     }
 
-    /**
-     * Read-only labels for the citizen check-your-answers page. This does not cache or write the case.
-     *
-     * @param caseData the stored ET1, with the citizen contest text already placed on the case
-     * @param caseId the case id, used only in the failure log
-     * @return the coverage view
-     */
-    public Et3CoverageView view(CaseData caseData, String caseId) {
-        if (Et3CoverageCaseMapper.contestClaimText(caseData).isBlank()) {
-            return Et3CoverageView.statusOnly(Et3CoverageView.EMPTY);
-        }
-        if (!Et3CoverageCaseMapper.hasEt1Claims(caseData)) {
-            return Et3CoverageView.statusOnly(Et3CoverageView.UNAVAILABLE);
-        }
-        try {
-            return Et3CoverageView.fromReport(client.check(Et3CoverageCaseMapper.toRequest(caseData)));
-        } catch (Et3CoverageException ex) {
-            log.warn("Coverage check failed for case {} ({})", caseId, ex.getClass().getSimpleName());
-            return Et3CoverageView.statusOnly(Et3CoverageView.UNAVAILABLE);
-        }
-    }
-
     private Et3CoverageReport storedReport(String caseId, String respondentName) {
         Et3ProcessingAssessment assessment = latestAssessment(caseId, respondentName);
         return assessment == null ? null : assessment.getCoverage();
@@ -515,7 +493,7 @@ public class Et3CoverageService {
     }
 
     private static String cleanText(String value) {
-        return value == null ? "" : value.replace("|", "/").replaceAll("\\s+", " ").trim();
+        return Et3StatementText.withoutTemplateMarkup(value).replace("|", "/").replaceAll("\\s+", " ").trim();
     }
 
     private static String claimText(Item item) {

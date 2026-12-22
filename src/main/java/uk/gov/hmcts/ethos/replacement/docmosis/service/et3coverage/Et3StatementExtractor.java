@@ -79,7 +79,9 @@ public class Et3StatementExtractor {
         StringBuilder text = new StringBuilder();
         int pagesRead = 0;
         for (int index = 0; index < lastPage; index++) {
-            String pageText = pageTexts.get(index) == null ? "" : pageTexts.get(index).strip();
+            String pageText = pageTexts.get(index) == null
+                    ? ""
+                    : Et3StatementText.withoutTemplateMarkup(pageTexts.get(index)).strip();
             pagesRead = index + 1;
             if (pageText.isEmpty()) {
                 continue;

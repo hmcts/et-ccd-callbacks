@@ -16,9 +16,11 @@ import org.springframework.web.bind.annotation.RestController;
 import uk.gov.hmcts.et.common.model.ccd.CCDCallbackResponse;
 import uk.gov.hmcts.et.common.model.ccd.CCDRequest;
 import uk.gov.hmcts.et.common.model.ccd.CaseData;
+import uk.gov.hmcts.et.common.model.ccd.CaseDetails;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.et3coverage.Et3CoverageService;
 import java.util.List;
 import static org.springframework.util.MimeTypeUtils.APPLICATION_JSON_VALUE;
+import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.CallbackRespHelper.getCallbackRespEntityErrors;
 
 /**
  * Caseworker callback that asks the local coverage checker for ET3 labels.
@@ -53,8 +55,12 @@ public class Et3CoverageController {
     public ResponseEntity<CCDCallbackResponse> aboutToSubmit(
             @RequestBody CCDRequest ccdRequest,
             @RequestHeader("Authorization") String userToken) {
-        CaseData caseData = ccdRequest.getCaseDetails().getCaseData();
-        String caseId = ccdRequest.getCaseDetails().getCaseId();
+        CaseDetails caseDetails = ccdRequest == null ? null : ccdRequest.getCaseDetails();
+        if (caseDetails == null || caseDetails.getCaseData() == null) {
+            return getCallbackRespEntityErrors(List.of("The case data is missing."), new CaseData());
+        }
+        CaseData caseData = caseDetails.getCaseData();
+        String caseId = caseDetails.getCaseId();
         log.info("ET3 coverage check for case {}", caseId);
         List<String> warnings = et3CoverageService.check(caseData, caseId, userToken);
         return ResponseEntity.ok(CCDCallbackResponse.builder()

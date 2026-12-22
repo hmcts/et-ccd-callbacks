@@ -5284,33 +5284,10 @@
   {
     "CaseTypeID": "ET_Scotland",
     "CaseEventID": "et3ResponseDetails",
-    "CaseFieldID": "et3Date",
-    "DisplayContext": "READONLY",
-    "PageID": 8,
-    "PageDisplayOrder": 6,
-    "PageFieldDisplayOrder": 1,
-    "FieldShowCondition": "et3DateLabel=\"dummy\"",
-    "PageShowCondition": "et3ResponseRespondentContestClaim=\"Yes\" AND et3Date!=\"\"",
-    "PageLabel": "Coverage check",
-    "PageColumnNumber": 1
-  },
-  {
-    "CaseTypeID": "ET_Scotland",
-    "CaseEventID": "et3ResponseDetails",
-    "CaseFieldID": "et3DateLabel",
-    "DisplayContext": "READONLY",
-    "PageID": 8,
-    "PageDisplayOrder": 6,
-    "PageFieldDisplayOrder": 2,
-    "PageColumnNumber": 1
-  },
-  {
-    "CaseTypeID": "ET_Scotland",
-    "CaseEventID": "et3ResponseDetails",
     "CaseFieldID": "et3ResponseEmployerClaim",
     "DisplayContext": "MANDATORY",
     "PageID": 6,
-    "PageDisplayOrder": 7,
+    "PageDisplayOrder": 6,
     "PageFieldDisplayOrder": 1,
     "ShowSummaryChangeOption": "Y",
     "PageLabel": "Does the respondent wish to make an Employer's Contract Claim?"
@@ -5321,7 +5298,7 @@
     "CaseFieldID": "et3ResponseEmployerClaimDetailsPreamble",
     "DisplayContext": "READONLY",
     "PageID": 7,
-    "PageDisplayOrder": 8,
+    "PageDisplayOrder": 7,
     "PageFieldDisplayOrder": 1,
     "PageShowCondition": "et3ResponseEmployerClaim=\"Yes\"",
     "CallBackURLMidEvent": "${ET_COS_URL}/et3Response/midEmployerClaimDetails",
@@ -5333,7 +5310,7 @@
     "CaseFieldID": "et3ResponseEmployerClaimDetails",
     "DisplayContext": "OPTIONAL",
     "PageID": 7,
-    "PageDisplayOrder": 8,
+    "PageDisplayOrder": 7,
     "PageFieldDisplayOrder": 2,
     "ShowSummaryChangeOption": "Y"
   },
@@ -5343,7 +5320,7 @@
     "CaseFieldID": "et3ResponseEmployerClaimDocument",
     "DisplayContext": "OPTIONAL",
     "PageID": 7,
-    "PageDisplayOrder": 8,
+    "PageDisplayOrder": 7,
     "PageFieldDisplayOrder": 3,
     "ShowSummaryChangeOption": "Y"
   },

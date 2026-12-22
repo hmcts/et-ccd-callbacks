@@ -180,6 +180,21 @@ class Et3CoverageServiceTest {
     }
 
     @Test
+    void hidesDocmosisTemplateMarkupInTheDisplayedExcerpt() {
+        Et3CoverageReport report = new Et3CoverageReport();
+        report.setItems(List.of(item("I am owed notice pay.", "addressed",
+                "Reasons <<rr_hearingWithJudgeOrMembersReason>> the claimant worked their notice.")));
+        when(client.check(any())).thenReturn(report);
+        CaseData caseData = caseWithEt3("The respondent denies the notice pay claim.");
+
+        String markdown = service.markdown(caseData, "1756969501994958", "token");
+
+        assertThat(markdown).contains("| ET3 (text box): \"Reasons the claimant worked their notice.\"| |");
+        assertThat(markdown).doesNotContain("<<");
+        assertThat(markdown).doesNotContain("rr_hearingWithJudgeOrMembersReason");
+    }
+
+    @Test
     void shortensALongExcerpt() {
         Et3CoverageReport report = new Et3CoverageReport();
         report.setItems(List.of(item("I was unfairly dismissed.", "addressed", "a".repeat(500))));
@@ -244,24 +259,6 @@ class Et3CoverageServiceTest {
         String markdown = service.markdown(caseData, "1756969501994958", "token");
 
         assertThat(markdown).contains("Extra detail: \"" + "b".repeat(397) + "...\"| |");
-    }
-
-    @Test
-    void doesNotSendTheExcerptToTheCitizenPage() throws Exception {
-        String checkerJson = "{\"degraded\":false,\"summary\":{\"addressed\":1},\"items\":[{\"allegationText\":"
-                + "\"I was unfairly dismissed.\",\"label\":\"addressed\",\"extraDetail\":true,"
-                + "\"extraDetailText\":\"The claimant owes the cost of a laptop.\","
-                + "\"grounding\":{\"quote\":\"The dismissal was fair.\",\"et3ParagraphId\":\"p1\"}}]}";
-        ObjectMapper mapper = new ObjectMapper().configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-
-        Et3CoverageReport report = mapper.readValue(checkerJson, Et3CoverageReport.class);
-        String citizenJson = mapper.writeValueAsString(Et3CoverageView.fromReport(report));
-
-        assertThat(report.getItems().get(0).getGrounding().getQuote()).isEqualTo("The dismissal was fair.");
-        assertThat(report.getItems().get(0).getExtraDetailText()).isEqualTo("The claimant owes the cost of a laptop.");
-        assertThat(citizenJson).contains("I was unfairly dismissed.").contains("\"extraDetail\":true")
-                .doesNotContain("grounding").doesNotContain("The dismissal was fair.")
-                .doesNotContain("extraDetailText").doesNotContain("The claimant owes the cost of a laptop.");
     }
 
     private static Item item(String claim, String label, String quote) {
@@ -491,44 +488,6 @@ class Et3CoverageServiceTest {
         }
         return Et3ProcessingRun.decided(runId, CASE_REFERENCE, Instant.parse("2026-12-21T09:00:00Z"),
                 Et3ProcessingPrompt.VERSION, reportJson, decisionJson);
-    }
-
-    @Test
-    void viewReturnsLabelsWithoutCachingThemForALaterWarning() {
-        Et3CoverageReport report = new Et3CoverageReport();
-        Item item = new Item();
-        item.setAllegationText("I am owed holiday pay.");
-        item.setLabel("missing");
-        report.setItems(List.of(item));
-        when(client.check(any())).thenReturn(report);
-        CaseData caseData = caseWithEt3("The respondent denies the holiday pay claim.");
-
-        Et3CoverageView view = service.view(caseData, "1756969501994958");
-        List<String> warnings = service.check(caseData, "1756969501994958", "token");
-
-        assertThat(view.getStatus()).isEqualTo(Et3CoverageView.SHOWN);
-        assertThat(view.getItems()).containsExactly(item);
-        assertThat(warnings.get(2)).isEqualTo("Missing: I am owed holiday pay.");
-        verify(client, times(2)).check(any());
-    }
-
-    @Test
-    void viewDoesNotCallTheCheckerWhenTheEt3TextIsEmpty() {
-        Et3CoverageView view = service.view(new CaseData(), "1756969501994958");
-
-        assertThat(view.getStatus()).isEqualTo(Et3CoverageView.EMPTY);
-        verify(client, never()).check(any());
-    }
-
-    @Test
-    void viewTellsThePageToContinueWhenTheCheckerDoesNotRespond() {
-        CaseData caseData = caseWithEt3("The respondent denies the claim.");
-        when(client.check(any())).thenThrow(new Et3CoverageException("The coverage checker did not respond."));
-
-        Et3CoverageView view = service.view(caseData, "1756969501994958");
-
-        assertThat(view.getStatus()).isEqualTo(Et3CoverageView.UNAVAILABLE);
-        verify(statementExtractor, never()).extract(any(), any(), any());
     }
 
     @Test

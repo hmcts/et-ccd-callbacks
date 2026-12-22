@@ -10,7 +10,6 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ContextConfiguration;
-import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -26,7 +25,6 @@ import uk.gov.hmcts.ethos.replacement.docmosis.exceptions.GenericServiceExceptio
 import uk.gov.hmcts.ethos.replacement.docmosis.service.CaseManagementForCaseWorkerService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.Et3ResponseService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.FeatureToggleService;
-import uk.gov.hmcts.ethos.replacement.docmosis.service.et3coverage.Et3CoverageService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.noc.AmendRepresentativeContactService;
 import uk.gov.hmcts.ethos.replacement.docmosis.utils.JsonMapper;
 import uk.gov.hmcts.ethos.utils.CCDRequestBuilder;
@@ -35,16 +33,13 @@ import uk.gov.hmcts.ethos.utils.CaseDataBuilder;
 import java.io.IOException;
 import java.net.URISyntaxException;
 
-import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -54,7 +49,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.ENGLANDWALES_CASE_TYPE_ID;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.NO;
-import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.ET3ResponseConstants.ERROR_CASE_DATA_NOT_FOUND;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Et3ResponseHelper.ET3_RESPONSE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.PhoneNumberValidator.INVALID_PHONE_NUMBER_FORMAT_MESSAGE;
@@ -63,7 +57,6 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.PhoneNumberValidat
 @ExtendWith(SpringExtension.class)
 @WebMvcTest({Et3ResponseController.class, JsonMapper.class})
 @ContextConfiguration(classes = DocmosisApplication.class)
-@TestPropertySource(properties = "et3-coverage.enabled=true")
 class Et3ResponseControllerTest extends BaseControllerTest {
 
     private static final String ABOUT_TO_START_URL = "/et3Response/aboutToStart";
@@ -91,8 +84,6 @@ class Et3ResponseControllerTest extends BaseControllerTest {
     private AmendRepresentativeContactService amendRepresentativeContactService;
     @MockitoBean
     private CaseManagementForCaseWorkerService caseManagementForCaseWorkerService;
-    @MockitoBean
-    private Et3CoverageService et3CoverageService;
     private MockMvc mvc;
     private CCDRequest ccdRequest;
 
@@ -118,8 +109,6 @@ class Et3ResponseControllerTest extends BaseControllerTest {
                 .withCaseTypeId(ENGLANDWALES_CASE_TYPE_ID)
                 .build();
         ccdRequest.getCaseDetails().setCaseId("1683646754393041");
-        lenient().when(et3CoverageService.markdown(any(CaseData.class), nullable(String.class), nullable(String.class)))
-                .thenReturn("");
     }
 
     @Test
@@ -177,39 +166,6 @@ class Et3ResponseControllerTest extends BaseControllerTest {
                 .andExpect(jsonPath(JsonMapper.DATA, notNullValue()))
                 .andExpect(jsonPath(JsonMapper.ERRORS, notNullValue()))
                 .andExpect(jsonPath(JsonMapper.WARNINGS, nullValue()));
-    }
-
-    @Test
-    void midContestClaimReason_setsCoverageMarkdown() throws Exception {
-        when(verifyTokenService.verifyTokenSignature(AUTH_TOKEN)).thenReturn(true);
-        when(et3CoverageService.markdown(any(CaseData.class), nullable(String.class), nullable(String.class)))
-                .thenReturn("| <h2>Coverage check</h2>| |");
-        ccdRequest.getCaseDetails().getCaseData().setEt3ResponseRespondentContestClaim(YES);
-        ccdRequest.getCaseDetails().getCaseData()
-                .setEt3ResponseContestClaimDetails("The respondent denies the claim.");
-        ccdRequest.getCaseDetails().getCaseData().setEt3Date("ET1 served 1 January 2022");
-
-        mvc.perform(post(MID_CONTEST_CLAIM_REASON_URL)
-                        .content(jsonMapper.toJson(ccdRequest))
-                        .header(HttpHeaders.AUTHORIZATION, AUTH_TOKEN)
-                        .contentType(MediaType.APPLICATION_JSON))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.et3Date", containsString("ET1 served 1 January 2022")))
-                .andExpect(jsonPath("$.data.et3Date", containsString("Coverage check")));
-    }
-
-    @Test
-    void submitSection_removesCoverageMarkdown() throws Exception {
-        when(verifyTokenService.verifyTokenSignature(AUTH_TOKEN)).thenReturn(true);
-        ccdRequest.setEventId("et3ResponseDetails");
-        ccdRequest.getCaseDetails().getCaseData().setEt3Date("| <h2>Coverage check</h2>| |");
-
-        mvc.perform(post(SUBMIT_SECTION_URL)
-                        .content(jsonMapper.toJson(ccdRequest))
-                        .header(HttpHeaders.AUTHORIZATION, AUTH_TOKEN)
-                        .contentType(MediaType.APPLICATION_JSON))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.et3Date", nullValue()));
     }
 
     @ParameterizedTest

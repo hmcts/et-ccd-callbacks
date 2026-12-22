@@ -28,7 +28,6 @@ import uk.gov.hmcts.ethos.replacement.docmosis.helpers.PhoneNumberValidator;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.CaseManagementForCaseWorkerService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.Et3ResponseService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.ai.AiJobQueueService;
-import uk.gov.hmcts.ethos.replacement.docmosis.service.et3coverage.Et3CoverageService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.noc.AmendRepresentativeContactService;
 
 import java.util.ArrayList;
@@ -52,7 +51,6 @@ public class Et3ResponseController {
     private final Et3ResponseService et3ResponseService;
     private final CaseManagementForCaseWorkerService caseManagementForCaseWorkerService;
     private final AmendRepresentativeContactService amendRepresentativeContactService;
-    private final Et3CoverageService et3CoverageService;
     private final boolean et3CoverageEnabled;
     private final AiJobQueueService jobQueueService;
 
@@ -61,13 +59,11 @@ public class Et3ResponseController {
             Et3ResponseService et3ResponseService,
             CaseManagementForCaseWorkerService caseManagementForCaseWorkerService,
             AmendRepresentativeContactService amendRepresentativeContactService,
-            Et3CoverageService et3CoverageService,
             @Value("${et3-coverage.enabled:false}") boolean et3CoverageEnabled,
             @Autowired(required = false) AiJobQueueService jobQueueService) {
         this.et3ResponseService = et3ResponseService;
         this.caseManagementForCaseWorkerService = caseManagementForCaseWorkerService;
         this.amendRepresentativeContactService = amendRepresentativeContactService;
-        this.et3CoverageService = et3CoverageService;
         this.et3CoverageEnabled = et3CoverageEnabled;
         this.jobQueueService = jobQueueService;
     }
@@ -233,31 +229,8 @@ public class Et3ResponseController {
 
         CaseData caseData = ccdRequest.getCaseDetails().getCaseData();
         List<String> errors = Et3ResponseHelper.validateContestClaimReason(caseData);
-        if (errors.isEmpty()) {
-            addCoverageMarkdown(ccdRequest, caseData, userToken);
-        }
 
         return getCallbackRespEntityErrors(errors, caseData);
-    }
-
-    private void addCoverageMarkdown(CCDRequest ccdRequest, CaseData caseData, String userToken) {
-        if (!et3CoverageEnabled || !YES.equals(caseData.getEt3ResponseRespondentContestClaim())) {
-            return;
-        }
-        String coverage = et3CoverageService.markdown(
-                caseData, ccdRequest.getCaseDetails().getCaseId(), userToken);
-        if (coverage != null && !coverage.isBlank()) {
-            String current = caseData.getEt3Date();
-            if (current != null && current.contains(Et3CoverageService.COVERAGE_MARKDOWN_MARK)) {
-                Et3CoverageService.clearCoverageMarkdown(caseData);
-                current = caseData.getEt3Date();
-            }
-            if (current == null || current.isBlank()) {
-                caseData.setEt3Date(coverage);
-            } else {
-                caseData.setEt3Date(current + "\r\n\r\n" + coverage);
-            }
-        }
     }
 
     /**
@@ -321,7 +294,6 @@ public class Et3ResponseController {
             }
         }
         Et3ResponseHelper.resetEt3FormFields(caseData);
-        Et3CoverageService.clearCoverageMarkdown(caseData);
         return getCallbackRespEntityErrors(errors, caseData);
     }
 
@@ -387,10 +359,12 @@ public class Et3ResponseController {
         if (!et3CoverageEnabled || jobQueueService == null || ccdRequest.getCaseDetails() == null) {
             return;
         }
-        jobQueueService.enqueueOrRequeueTerminal(
-                ccdRequest.getCaseDetails().getCaseId(),
-                ccdRequest.getCaseDetails().getCaseTypeId(),
-                AiJobType.ET3_PROCESSING);
+        String caseId = ccdRequest.getCaseDetails().getCaseId();
+        String caseTypeId = ccdRequest.getCaseDetails().getCaseTypeId();
+        if (caseId == null || caseId.isBlank() || caseTypeId == null || caseTypeId.isBlank()) {
+            return;
+        }
+        jobQueueService.enqueueOrRequeueTerminal(caseId, caseTypeId, AiJobType.ET3_PROCESSING);
     }
 
     /**

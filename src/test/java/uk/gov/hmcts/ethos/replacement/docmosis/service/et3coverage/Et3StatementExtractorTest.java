@@ -135,6 +135,28 @@ class Et3StatementExtractorTest {
     }
 
     @Test
+    void dropsDocmosisTemplateMarkupFromTheCopiedStatement() {
+        Et3Statement statement = Et3StatementExtractor.bound(List.of(
+                "Reasons <<rr_hearingWithJudgeOrMembersReason>> <<$i1>> "
+                        + "The dismissal was fair. <> Convert to F2F hearing"), 1);
+
+        assertThat(statement.hasText()).isTrue();
+        assertThat(statement.text()).contains("The dismissal was fair.");
+        assertThat(statement.text()).contains("Convert to F2F hearing");
+        assertThat(statement.text()).doesNotContain("<<");
+        assertThat(statement.text()).doesNotContain(">>");
+        assertThat(statement.text()).doesNotContain("<>");
+    }
+
+    @Test
+    void treatsAStatementOfOnlyTemplateMarkupAsUnreadable() {
+        Et3Statement statement = Et3StatementExtractor.bound(
+                List.of("<<rr_hearingWithJudgeOrMembersReason>> <>"), 1);
+
+        assertThat(statement).isEqualTo(Et3Statement.couldNotRead());
+    }
+
+    @Test
     void stopsAtTheCharacterLimit() {
         Et3Statement statement = Et3StatementExtractor.bound(
                 List.of("a".repeat(Et3StatementExtractor.CHARACTER_LIMIT + 5)), 1);

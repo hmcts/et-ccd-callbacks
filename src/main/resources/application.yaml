@@ -482,3 +482,4 @@ ai:
 
 et3-coverage:
   enabled: ${ET3_COVERAGE_ENABLED:false}
+  base-url: ${ET3_COVERAGE_BASE_URL:}

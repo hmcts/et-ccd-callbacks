@@ -109,7 +109,6 @@ class Et3ResponseControllerTest extends BaseControllerTest {
                 .withCaseTypeId(ENGLANDWALES_CASE_TYPE_ID)
                 .build();
         ccdRequest.getCaseDetails().setCaseId("1683646754393041");
-
     }
 
     @Test

@@ -50,7 +50,7 @@ public final class Et3VettingHelper {
     private static final String TEMPLATE_NAME = "EM-TRB-EGW-ENG-01145.docx";
 
     static final String NO_RESPONDENTS_FOUND_ERROR = "No respondents found for case %s";
-    static final String NO_CLAIM_SERVED_DATE = "Cannot proceed as there is no claim served date";
+    public static final String NO_CLAIM_SERVED_DATE = "Cannot proceed as there is no claim served date";
     static final String NO_ET3_RESPONSE = "Cannot process as there is no ET3 Response";
     static final String ET3_TABLE_DATA =
         "| <h2>Dates</h2>| |\r\n"
@@ -347,6 +347,18 @@ public final class Et3VettingHelper {
     }
 
     /**
+     * Same Yes or No as the hearing page: Yes only when a hearing date is listed.
+     * @param caseData data for the current case
+     * @return Yes when a hearing is listed, otherwise No
+     */
+    public static String listedForHearing(CaseData caseData) {
+        if (caseData == null || CollectionUtils.isEmpty(caseData.getHearingCollection())) {
+            return NO;
+        }
+        return CASE_NOT_LISTED.equals(findHearingDate(caseData.getHearingCollection())) ? NO : YES;
+    }
+
+    /**
      * Finds listed hearings for a case and sets the hearing details for ExUI. Will display a table with the earliest
      * hearing date and track type or static text saying that there are no listings for the case.
      * @param caseData data for the current case
@@ -355,7 +367,7 @@ public final class Et3VettingHelper {
         if (CollectionUtils.isEmpty(caseData.getHearingCollection())) {
             log.info(String.format("No hearings for case %s", caseData.getEthosCaseReference()));
             caseData.setEt3HearingDetails(CASE_NOT_LISTED);
-            caseData.setEt3IsCaseListedForHearing(NO);
+            caseData.setEt3IsCaseListedForHearing(listedForHearing(caseData));
             return;
         }
 
@@ -363,7 +375,7 @@ public final class Et3VettingHelper {
 
         if (CASE_NOT_LISTED.equals(hearingDate)) {
             caseData.setEt3HearingDetails(CASE_NOT_LISTED);
-            caseData.setEt3IsCaseListedForHearing(NO);
+            caseData.setEt3IsCaseListedForHearing(listedForHearing(caseData));
             return;
         }
 
@@ -382,7 +394,7 @@ public final class Et3VettingHelper {
                 String.join(", ", hearing.getHearingFormat()),
                 hearing.getHearingSitAlone(),
                 track));
-        caseData.setEt3IsCaseListedForHearing(YES);
+        caseData.setEt3IsCaseListedForHearing(listedForHearing(caseData));
     }
 
     private static String findHearingDate(List<HearingTypeItem> hearingCollection) {
@@ -479,6 +491,8 @@ public final class Et3VettingHelper {
                 .et3SuggestedIssueTimePoints(defaultIfEmpty(caseData.getEt3SuggestedIssueTimePoints(), null))
                 .et3GeneralNotesRule26(defaultIfEmpty(caseData.getEt3GeneralNotesRule26(), null))
                 .et3AdditionalInformation(defaultIfEmpty(caseData.getEt3AdditionalInformation(), null))
+                .et3ProcessingDecision(defaultIfEmpty(caseData.getEt3ProcessingDecision(), null))
+                .et3ProcessingDecisionNote(defaultIfEmpty(caseData.getEt3ProcessingDecisionNote(), null))
                 .build();
 
         Et3VettingDocument et3VettingDocument = Et3VettingDocument.builder()

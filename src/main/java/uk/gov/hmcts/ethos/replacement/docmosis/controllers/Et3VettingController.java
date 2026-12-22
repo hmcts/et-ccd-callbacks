@@ -5,7 +5,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -21,6 +21,7 @@ import uk.gov.hmcts.ethos.replacement.docmosis.helpers.Et3VettingHelper;
 import uk.gov.hmcts.ethos.replacement.docmosis.helpers.letters.InvalidCharacterCheck;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.CaseManagementForCaseWorkerService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.Et3VettingService;
+import uk.gov.hmcts.ethos.replacement.docmosis.service.et3coverage.Et3CoverageService;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -37,15 +38,28 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.CallbackRespHelper
  */
 @RequestMapping("/et3Vetting")
 @RestController
-@RequiredArgsConstructor
 public class Et3VettingController {
 
     private static final String PROCESSING_COMPLETE_HEADER = "<h1>ET3 Processing complete</h1>";
     public static final String PROCESSING_COMPLETE_BODY = "<h2>Do this next</h2>You must:"
-            + "<ul><li>accept or reject the ET3 response or refer the response</li>"
+            + "<ul><li>record the response status on Respondent Details if it is not already set</li>"
+            + "<li>use ET3 notification to send the accepted or rejected documents</li>"
             + "<li>add any changed or new information to case details</li></ul>";
     private final Et3VettingService et3VettingService;
     private final CaseManagementForCaseWorkerService caseManagementForCaseWorkerService;
+    private final Et3CoverageService et3CoverageService;
+    private final boolean et3CoverageEnabled;
+
+    public Et3VettingController(
+            Et3VettingService et3VettingService,
+            CaseManagementForCaseWorkerService caseManagementForCaseWorkerService,
+            Et3CoverageService et3CoverageService,
+            @Value("${et3-coverage.enabled:false}") boolean et3CoverageEnabled) {
+        this.et3VettingService = et3VettingService;
+        this.caseManagementForCaseWorkerService = caseManagementForCaseWorkerService;
+        this.et3CoverageService = et3CoverageService;
+        this.et3CoverageEnabled = et3CoverageEnabled;
+    }
 
     /**
      * Called for the ET3 "Select Respondent" page. Creates a DynamicList containing a list of all the respondents
@@ -81,6 +95,7 @@ public class Et3VettingController {
      * ET3 vetting a particular respondent, will recover information if the respondent has
      * previously been vetted.
      * @param ccdRequest holds the request and case data
+     * @param userToken the caseworker bearer token, used only to read the statement of case
      * @return Callback response entity with case data and errors attached.
      */
     @PostMapping(value = "/midPopulateRespondentEt3Response", consumes = APPLICATION_JSON_VALUE)
@@ -95,17 +110,44 @@ public class Et3VettingController {
         @ApiResponse(responseCode = "500", description = "Internal Server Error")
     })
     public ResponseEntity<CCDCallbackResponse> et3VettingStart(
-            @RequestBody CCDRequest ccdRequest) {
+            @RequestBody CCDRequest ccdRequest,
+            @RequestHeader("Authorization") String userToken) {
 
         CaseData caseData = ccdRequest.getCaseDetails().getCaseData();
 
         et3VettingService.restoreEt3VettingFromRespondentOntoCaseData(caseData);
+        boolean et3Received = Et3VettingHelper.isThereAnEt3Response(caseData);
+        if (et3Received && isBlank(caseData.getClaimServedDate())) {
+            caseData.setEt3Date(Et3VettingHelper.getEt3DatesInMarkdown(caseData));
+            caseData.setEt3IsThereAnEt3Response(YES);
+            caseData.setEt3ProcessingOutcomeShown(NO);
+            return getCallbackRespEntityErrors(List.of(Et3VettingHelper.NO_CLAIM_SERVED_DATE), caseData);
+        }
+        et3CoverageService.applySuggestions(caseData, ccdRequest.getCaseDetails().getCaseId());
 
         caseData.setEt3Date(Et3VettingHelper.getEt3DatesInMarkdown(caseData));
-        caseData.setEt3IsThereAnEt3Response(Et3VettingHelper.isThereAnEt3Response(caseData)
-            ? YES
-            : NO
-        );
+        boolean tablesShown = false;
+        if (et3CoverageEnabled && et3Received) {
+            String processing = et3CoverageService.processingMarkdown(
+                    caseData, ccdRequest.getCaseDetails().getCaseId());
+            if (processing != null && !processing.isBlank()) {
+                caseData.setEt3Date(caseData.getEt3Date() + "\r\n\r\n" + processing);
+                tablesShown = true;
+            }
+            String coverage = et3CoverageService.markdown(
+                    caseData, ccdRequest.getCaseDetails().getCaseId(), userToken);
+            if (coverage != null && !coverage.isBlank()) {
+                caseData.setEt3Date(caseData.getEt3Date() + "\r\n\r\n" + coverage);
+                tablesShown = true;
+            }
+        }
+        if (tablesShown) {
+            Et3VettingHelper.setRespondentNameAndAddress(caseData);
+            Et3VettingHelper.setHearingListedForExUi(caseData);
+            Et3VettingHelper.transferApplication(caseData);
+        }
+        caseData.setEt3ProcessingOutcomeShown(tablesShown ? YES : NO);
+        caseData.setEt3IsThereAnEt3Response(et3Received ? YES : NO);
 
         return getCallbackRespEntityNoErrors(ccdRequest.getCaseDetails().getCaseData());
     }
@@ -132,11 +174,36 @@ public class Et3VettingController {
 
         CaseData caseData = ccdRequest.getCaseDetails().getCaseData();
         List<String> errors = new ArrayList<>();
-        if (YES.equals(caseData.getEt3IsThereAnEt3Response())) {
+        if (YES.equals(caseData.getEt3ProcessingOutcomeShown())
+                || YES.equals(caseData.getEt3IsThereAnEt3Response())) {
             errors = Et3VettingHelper.calculateResponseTime(caseData);
         }
 
         return getCallbackRespEntityErrors(errors, ccdRequest.getCaseDetails().getCaseData());
+    }
+
+    /**
+     * Called from the Decision page. A request for more information needs a decision note before submit.
+     *
+     * @param ccdRequest holds the request and case data
+     * @return Callback response entity with case data and errors attached.
+     */
+    @PostMapping(value = "/midCheckDecisionNote", consumes = APPLICATION_JSON_VALUE)
+    @Operation(summary = "check that a request for more information has a decision note")
+    @ApiResponses(value = {
+        @ApiResponse(responseCode = "200", description = "Accessed successfully",
+            content = {
+                @Content(mediaType = "application/json",
+                        schema = @Schema(implementation = CCDCallbackResponse.class))
+            }),
+        @ApiResponse(responseCode = "400", description = "Bad Request"),
+        @ApiResponse(responseCode = "500", description = "Internal Server Error")
+    })
+    public ResponseEntity<CCDCallbackResponse> checkDecisionNote(
+            @RequestBody CCDRequest ccdRequest) {
+
+        CaseData caseData = ccdRequest.getCaseDetails().getCaseData();
+        return getCallbackRespEntityErrors(missingDecisionNote(caseData), caseData);
     }
 
     /**
@@ -217,7 +284,8 @@ public class Et3VettingController {
     /**
      * During processing the ET3 journey data is stored onto case data, this method saves that information onto the
      * respondent selected at the start of vetting. The leftover information on case data will be deleted. This method
-     * will also generate a document for the Vetting process and save it onto a respondent
+     * will also generate a document for the Vetting process and save it onto a respondent.
+     * The processing and coverage tables are shown earlier in the event and are removed here so they are not stored.
      * @param ccdRequest generic request from CCD
      * @param userToken authentication token to verify the user
      * @return this will return and display a message to the user on the next steps.
@@ -237,10 +305,16 @@ public class Et3VettingController {
         @RequestHeader("Authorization") String userToken) {
 
         CaseData caseData = ccdRequest.getCaseDetails().getCaseData();
+        List<String> errors = missingDecisionNote(caseData);
+        if (!errors.isEmpty()) {
+            return getCallbackRespEntityErrors(errors, caseData);
+        }
         DocumentInfo documentInfo = et3VettingService.generateEt3ProcessingDocument(caseData, userToken,
                 ccdRequest.getCaseDetails().getCaseTypeId());
         et3VettingService.saveEt3VettingToRespondent(caseData, documentInfo);
         caseManagementForCaseWorkerService.setNextListedDate(caseData);
+        et3CoverageService.recordCaseworkerDecision(caseData, ccdRequest.getCaseDetails().getCaseId());
+        Et3CoverageService.clearCoverageMarkdown(caseData);
         return getCallbackRespEntityNoErrors(caseData);
     }
 
@@ -269,5 +343,19 @@ public class Et3VettingController {
                 .confirmation_header(PROCESSING_COMPLETE_HEADER)
                 .confirmation_body(PROCESSING_COMPLETE_BODY)
                 .build());
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
+    }
+
+    private static List<String> missingDecisionNote(CaseData caseData) {
+        if (caseData == null || !"Request more information".equals(caseData.getEt3ProcessingDecision())) {
+            return List.of();
+        }
+        if (caseData.getEt3ProcessingDecisionNote() == null || caseData.getEt3ProcessingDecisionNote().isBlank()) {
+            return List.of("Enter a decision note saying what more information is needed.");
+        }
+        return List.of();
     }
 }

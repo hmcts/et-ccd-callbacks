@@ -822,6 +822,11 @@ bootWithCCD {
 
     // aac-manage-case-assignment
     environment 'MANAGE_CASE_S2S_AUTHORISED_SERVICES', 'xui_webapp,ccd_data,finrem_case_orchestration,prl_cos_api,et_cos,et_sya_api,ethos_repl_service'
+    // Notice of Change signs in as these users. CFTLib creates them with password "password".
+    environment 'IDAM_CAA_USERNAME', 'master.caa@gmail.com'
+    environment 'IDAM_CAA_PASSWORD', 'password'
+    environment 'IDAM_NOC_APPROVER_USERNAME', 'noc.approver@gmail.com'
+    environment 'IDAM_NOC_APPROVER_PASSWORD', 'password'
 
     // ccd-case-document-am-api
     environment 'DM_STORE_BASE_URL', 'http://localhost:5005'
@@ -916,6 +921,10 @@ cftlibTest {
     environment 'DATA_STORE_S2S_AUTHORISED_SERVICES', 'ccd_gw,ccd_gateway,ccd_data,ccd_ps,aac_manage_case_assignment,xui_webapp,ccd_case_document_am_api,am_role_assignment_service,ecm_consumer,et_cos,wa_workflow_api,wa_task_management_api,wa_task_monitor,wa_case_event_handler,em_ccd_orchestrator,em_stitching_api,wa_task_configuration_api'
     environment 'ET_COS_SYSTEM_USER', 'admin@hmcts.net'
     environment 'ET_COS_SYSTEM_USER_PASSWORD', 'password'
+    environment 'IDAM_CAA_USERNAME', 'master.caa@gmail.com'
+    environment 'IDAM_CAA_PASSWORD', 'password'
+    environment 'IDAM_NOC_APPROVER_USERNAME', 'noc.approver@gmail.com'
+    environment 'IDAM_NOC_APPROVER_PASSWORD', 'password'
     environment 'ET_RETAIN_AND_DISPOSE_MODE', 'live'
     environment 'ET_RETAIN_AND_DISPOSE_CRON', '*/2 * * * * *'
     environment 'SPRING_APPLICATION_JSON', groovy.json.JsonOutput.toJson([

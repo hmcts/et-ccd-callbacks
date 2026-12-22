@@ -744,6 +744,12 @@ public class CaseData extends Et1CaseData {
     // ET3 Final notes
     @JsonProperty("et3AdditionalInformation")
     private String et3AdditionalInformation;
+    @JsonProperty("et3ProcessingDecision")
+    private String et3ProcessingDecision;
+    @JsonProperty("et3ProcessingDecisionNote")
+    private String et3ProcessingDecisionNote;
+    @JsonProperty("et3ProcessingOutcomeShown")
+    private String et3ProcessingOutcomeShown;
 
     // ET Initial Consideration
     @JsonProperty("icEt1VettingIssuesDetail")

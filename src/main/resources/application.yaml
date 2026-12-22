@@ -480,3 +480,6 @@ ai:
     readTimeoutMs: ${AI_OPENAI_READ_TIMEOUT_MS:120000}
     maxRetries: ${AI_OPENAI_MAX_RETRIES:0}
 
+et3-coverage:
+  enabled: ${ET3_COVERAGE_ENABLED:false}
+  base-url: ${ET3_COVERAGE_BASE_URL:}

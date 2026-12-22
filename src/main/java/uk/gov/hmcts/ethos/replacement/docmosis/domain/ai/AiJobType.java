@@ -7,7 +7,8 @@ package uk.gov.hmcts.ethos.replacement.docmosis.domain.ai;
  */
 public enum AiJobType {
 
-    ET1_VETTING("et1_vetting");
+    ET1_VETTING("et1_vetting"),
+    ET3_PROCESSING("et3_processing");
 
     private final String metricTag;
 

@@ -5,8 +5,9 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -19,12 +20,14 @@ import uk.gov.hmcts.et.common.model.ccd.CaseData;
 import uk.gov.hmcts.et.common.model.ccd.CaseDetails;
 import uk.gov.hmcts.et.common.model.ccd.DocumentInfo;
 import uk.gov.hmcts.ethos.replacement.docmosis.constants.ET3ResponseConstants;
+import uk.gov.hmcts.ethos.replacement.docmosis.domain.ai.AiJobType;
 import uk.gov.hmcts.ethos.replacement.docmosis.exceptions.GenericServiceException;
 import uk.gov.hmcts.ethos.replacement.docmosis.helpers.Et3ResponseHelper;
 import uk.gov.hmcts.ethos.replacement.docmosis.helpers.FlagsImageHelper;
 import uk.gov.hmcts.ethos.replacement.docmosis.helpers.PhoneNumberValidator;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.CaseManagementForCaseWorkerService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.Et3ResponseService;
+import uk.gov.hmcts.ethos.replacement.docmosis.service.ai.AiJobQueueService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.noc.AmendRepresentativeContactService;
 
 import java.util.ArrayList;
@@ -44,11 +47,26 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Et3ResponseHelper.
 @Slf4j
 @RequestMapping("/et3Response")
 @RestController
-@RequiredArgsConstructor
 public class Et3ResponseController {
     private final Et3ResponseService et3ResponseService;
     private final CaseManagementForCaseWorkerService caseManagementForCaseWorkerService;
     private final AmendRepresentativeContactService amendRepresentativeContactService;
+    private final boolean et3CoverageEnabled;
+    private final AiJobQueueService jobQueueService;
+
+    @Autowired
+    public Et3ResponseController(
+            Et3ResponseService et3ResponseService,
+            CaseManagementForCaseWorkerService caseManagementForCaseWorkerService,
+            AmendRepresentativeContactService amendRepresentativeContactService,
+            @Value("${et3-coverage.enabled:false}") boolean et3CoverageEnabled,
+            @Autowired(required = false) AiJobQueueService jobQueueService) {
+        this.et3ResponseService = et3ResponseService;
+        this.caseManagementForCaseWorkerService = caseManagementForCaseWorkerService;
+        this.amendRepresentativeContactService = amendRepresentativeContactService;
+        this.et3CoverageEnabled = et3CoverageEnabled;
+        this.jobQueueService = jobQueueService;
+    }
 
     /**
      * Called at the start of the ET3 Response journey.
@@ -332,8 +350,21 @@ public class Et3ResponseController {
         Et3ResponseHelper.resetEt3FormFields(caseData);
         caseManagementForCaseWorkerService.setNextListedDate(caseData);
         caseManagementForCaseWorkerService.updateWorkAllocationField(new ArrayList<>(), caseData);
+        enqueueProcessing(ccdRequest);
 
         return getCallbackRespEntityNoErrors(caseData);
+    }
+
+    private void enqueueProcessing(CCDRequest ccdRequest) {
+        if (!et3CoverageEnabled || jobQueueService == null || ccdRequest.getCaseDetails() == null) {
+            return;
+        }
+        String caseId = ccdRequest.getCaseDetails().getCaseId();
+        String caseTypeId = ccdRequest.getCaseDetails().getCaseTypeId();
+        if (caseId == null || caseId.isBlank() || caseTypeId == null || caseTypeId.isBlank()) {
+            return;
+        }
+        jobQueueService.enqueueOrRequeueTerminal(caseId, caseTypeId, AiJobType.ET3_PROCESSING);
     }
 
     /**

@@ -2072,6 +2072,14 @@
   },
   {
     "CaseTypeID": "ET_Scotland",
+    "ID": "et3ProcessingOutcomeShown",
+    "Label": "ET3 processing outcome shown",
+    "FieldType": "Text",
+    "SecurityClassification": "Public",
+    "Searchable": "N"
+  },
+  {
+    "CaseTypeID": "ET_Scotland",
     "ID": "et3DateLabel",
     "Label": "${et3Date}",
     "FieldType": "Label",
@@ -2601,6 +2609,24 @@
     "ID": "et3AdditionalInformation",
     "Label": "Additional information",
     "HintText": "Enter any additional information which may be useful for a judge or legal officer to consider.",
+    "FieldType": "TextArea",
+    "SecurityClassification": "Public",
+    "Searchable": "N"
+  },
+  {
+    "CaseTypeID": "ET_Scotland",
+    "ID": "et3ProcessingDecision",
+    "Label": "What is the decision on this ET3 response?",
+    "FieldType": "FixedRadioList",
+    "SecurityClassification": "Public",
+    "FieldTypeParameter": "fl_et3_processing_decision",
+    "Searchable": "N"
+  },
+  {
+    "CaseTypeID": "ET_Scotland",
+    "ID": "et3ProcessingDecisionNote",
+    "Label": "Decision note",
+    "HintText": "Say what should happen next, including any request for more information from the respondent or respondent representative. This note is required when the decision is Request more information.",
     "FieldType": "TextArea",
     "SecurityClassification": "Public",
     "Searchable": "N"

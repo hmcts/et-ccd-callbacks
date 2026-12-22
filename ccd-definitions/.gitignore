@@ -10,6 +10,7 @@ package-lock.json
 !.yarn/releases
 !.yarn/sdks
 !.yarn/versions
+.yarn/install-state.gz
 
 # Generated files
 jurisdictions/admin/xlsx/*.xlsx

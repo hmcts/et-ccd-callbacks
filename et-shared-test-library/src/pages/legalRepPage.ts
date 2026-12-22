@@ -14,9 +14,9 @@ export class LegalRepPage extends BasePage {
   readonly selectHearingFromDropdown: Locator;
   readonly respondentDocOnly: Locator;
   readonly bothPartiesDoc: Locator;
-  readonly hearingDocumentIncludingWitnessStatement: Locator;
-  readonly supplementaryHearingDocument: Locator;
-  readonly witnessStatementOnly: Locator;
+  readonly hearingDocumentIncludingWitnessStatementRadio: Locator;
+  readonly hearingBundleRadio: Locator;
+  readonly witnessStatementOnlyRadio: Locator;
   readonly uploadBundleDocument: Locator;
   readonly loadingSpinner: Locator;
   readonly closeReturnToCaseDetails: Locator;
@@ -31,14 +31,14 @@ export class LegalRepPage extends BasePage {
     this.prepDocNoAgreement = page.locator('#bundlesRespondentAgreedDocWith-No');
     this.prepDocNoAgreementTextField = page.locator('#bundlesRespondentAgreedDocWithNo');
     this.selectHearingFromDropdown = page.locator('#bundlesRespondentSelectHearing');
-    this.respondentDocOnly = page.locator('#bundlesRespondentWhoseDocuments div:nth-of-type(1) > .form-control');
-    this.bothPartiesDoc = page.locator('#bundlesRespondentWhoseDocuments div:nth-of-type(2) > .form-control');
-    this.hearingDocumentIncludingWitnessStatement = page.locator('#bundlesRespondentWhatDocuments div:nth-of-type(1) > .form-control');
-    this.supplementaryHearingDocument = page.locator('#bundlesRespondentWhatDocuments div:nth-of-type(2) > .form-control');
-    this.witnessStatementOnly = page.locator('#bundlesRespondentWhatDocuments div:nth-of-type(3) > .form-control');
+    this.respondentDocOnly = page.locator(`[id="bundlesRespondentWhoseDocuments-Respondent's documents only"]`);
+    this.bothPartiesDoc = page.locator(`[id="bundlesRespondentWhoseDocuments-Both parties' hearing documents combined"]`);
+    this.hearingDocumentIncludingWitnessStatementRadio = page.locator(`[id="bundlesRespondentWhatDocuments-Hearing documents, including witness statements"]`);
+    this.hearingBundleRadio = page.locator(`[id="bundlesRespondentWhatDocuments-Supplementary hearing documents"]`);
+    this.witnessStatementOnlyRadio = page.locator(`[id="bundlesRespondentWhatDocuments-Witness statements only"]`);
     this.uploadBundleDocument = page.locator('#bundlesRespondentUploadFile');
     this.loadingSpinner = page.locator('.spinner-container');
-    this.closeReturnToCaseDetails = page.locator('//button[@class="button"]');
+    this.closeReturnToCaseDetails = page.locator('//button[normalize-space()="Close and Return to case details"]');
   }
 
   async submitDocumentForHearingRespondent(
@@ -107,14 +107,14 @@ export class LegalRepPage extends BasePage {
     // What are these documents?
     try {
       switch (docuType) {
-        case 'Hearing Document including witness statement':
-          await this.hearingDocumentIncludingWitnessStatement.check();
-          break;
         case 'Supplementary hearing documents':
-          await this.supplementaryHearingDocument.check();
+          await this.hearingBundleRadio.check();
           break;
         case 'Witness statement only':
-          await this.witnessStatementOnly.check();
+          await this.witnessStatementOnlyRadio.check();
+          break;
+        case 'Hearing Document including witness statement':
+          await this.hearingDocumentIncludingWitnessStatementRadio.check();
           break;
         default:
           // ... check your options or add new option

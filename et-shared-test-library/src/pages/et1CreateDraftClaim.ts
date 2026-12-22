@@ -65,7 +65,7 @@ export class Et1CreateDraftClaim extends BasePage {
     this.claimantStillWorkingNoticePeriodMonths = page.locator('#claimantStillWorkingNoticePeriod-Months');
     this.claimantStillWorkingNoticePeriodMonthsText = page.locator('#claimantStillWorkingNoticePeriodMonths');
     this.claimantAverageWeeklyWorkHours = page.locator('#claimantAverageWeeklyWorkHours');
-    this.claimanttab= page.locator('#mat-tab-label-0-1');
+    this.claimanttab= page.locator('#mat-tab-group-4-label-1');
   }
 
   async claimantWorkLocation() {

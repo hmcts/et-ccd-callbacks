@@ -8,13 +8,13 @@ export class ManageCaseFlagPage extends BasePage {
   constructor(page: Page) {
     super(page);
     this.urgentCaseCheckbox = page.getByLabel('Case level - Urgent case (');
-    this.makeInactiveButton = page.getByRole('button', { name: 'Make inactive' });
+    this.makeInactiveButton = page.getByRole('radio', { name: 'Inactive' });
   }
 
   async manageCaseFlag() {
     await this.urgentCaseCheckbox.check();
     await this.clickContinue();
-    await this.makeInactiveButton.click();
+    await this.makeInactiveButton.check();
     await this.clickContinue();
     await this.clickSubmitButton();
   }

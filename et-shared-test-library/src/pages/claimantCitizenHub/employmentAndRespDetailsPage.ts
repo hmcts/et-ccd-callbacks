@@ -102,7 +102,7 @@ export class EmploymentAndRespDetailsPage extends CitizenHubPage {
       name: /^(What are your average weekly hours\? \(optional\)|Claimant's average weekly hours \(optional\))$/,
     });
     this.averageWeeklyHoursPastHeading = this.page.getByRole('heading', {
-      name: /average weekly hours.*optional/i,
+      name: 'What were your average weekly hours? (optional)',
     });
     this.averageWeeklyHoursInput = this.page.locator('#avg-weekly-hrs');
     this.payHeading = this.page.getByRole('heading', {
@@ -129,9 +129,7 @@ export class EmploymentAndRespDetailsPage extends CitizenHubPage {
     this.employmentEndDateHeading = this.page.getByRole('heading', { name: 'Employment end date' });
     this.employmentEndDateQuestion = this.page.locator(`fieldset:has(legend:text("When did your employment end?"))`);
     this.employmentEndDateInputGroup = this.page.locator(`#end-date`);
-    this.noticePeriodTypeNoLongerWorkingGroup = this.page.locator(
-      'fieldset:has(legend:text-matches("have or work a notice period", "i"))'
-    );
+    this.noticePeriodTypeNoLongerWorkingGroup = this.page.getByRole('heading', {name: 'Did you have or work a notice period? (optional)'})
     this.noticePeriodNoLongerWorkingGroup = this.page.locator(
       'fieldset:has(h1:text-matches("notice period in weeks or months", "i"))'
     );

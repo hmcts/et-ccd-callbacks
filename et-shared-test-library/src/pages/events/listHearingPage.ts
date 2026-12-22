@@ -38,7 +38,8 @@ export class ListHearingPage extends BaseEventPage {
     }
 
     async selectHearingVenue(hearingNumber: number, venue: string = 'Leeds ET') {
-        const hearingVenueDropdown = this.page.locator(`#hearingCollection_${hearingNumber}_Hearing_venue`);
+      const hearingVenueDropdown = this.page.locator(`#hearingCollection_${hearingNumber}_Hearing_venue`);
+      // hearingCollection_0_Hearing_venue
         await expect(hearingVenueDropdown).toBeVisible();
         await hearingVenueDropdown.selectOption({label: venue});
     }

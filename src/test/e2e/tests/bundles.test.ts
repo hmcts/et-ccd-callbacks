@@ -140,7 +140,7 @@ test.describe('Scotland - Caseworker Bundles test', () => {
                 exact: false,
               },
               { tabItem: `Have you agreed these documents with the other party?`, value: `Yes` },
-              { tabItem: `Type`, value: `Hearing documents, including witness statements` },
+              { tabItem: `Type`, value: `Witness statements only` },
               {
                 tabItem: `Whose hearing documents are you uploading?`,
                 value: `Both parties' hearing documents combined`,

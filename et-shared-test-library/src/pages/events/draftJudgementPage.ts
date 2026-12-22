@@ -26,6 +26,13 @@ export class DraftJudgementPage extends BasePage {
       await optionLocator.check();
     }
 
+    async selectJudgementCanBePublished(option: string) {
+      await expect(this.page.locator('#draftAndSignJudgement_shouldForPublication_radio')).toBeVisible();
+      const optionLocator = this.page.locator('#draftAndSignJudgement_shouldForPublication_radio').getByText(option);
+      await expect(optionLocator).toBeVisible();
+      await optionLocator.check();
+    }
+
     async uploadDocument(position: number = 0, filePath: string) {
       const documentUpload = this.page.locator(`#draftAndSignJudgement_draftAndSignJudgementDocuments_${position}_uploadedDocument`)
       await expect(documentUpload).toBeVisible();
@@ -48,6 +55,7 @@ export class DraftJudgementPage extends BasePage {
     async submitDraftJudgement() {
         await this.assertDraftJudgementPageIsDisplayed();
         await this.selectIsThisAJudgement('Yes');
+        await this.selectJudgementCanBePublished('No');
         await this.addNewButtonClick();
         await this.uploadDocument(0,resolveResourcePath('resources/test_file/test.txt'));
         await this.fillAnyFurtherDirections('Test Draft Judgement');

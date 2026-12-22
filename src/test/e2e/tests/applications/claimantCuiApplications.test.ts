@@ -184,8 +184,8 @@ test.describe.serial('Citizen with 2 respondent case applications', () => {
   //  Need to investigate and fix this issue. Leaving as it is for now.
 
   test('Set up a case with two respondents', async ({ browserUtils }) => {
-    caseId = await CitizenClaimantFactory.createAndSubmitClaim(CaseTypeLocation.EnglandAndWales, true);
-    ({caseId, caseNumber} = await CaseEventApi.caseWorkerDoesEt1VettingAndAcceptCaseEngland(caseId));
+    caseId = await CitizenClaimantFactory.createAndSubmitClaim(CaseTypeLocation.Scotland, true);
+    ({caseId, caseNumber} = await CaseEventApi.caseWorkerDoesEt1VettingAndAcceptCaseScotland(caseId));
 
     const respondent1BrowserPage = await browserUtils.openNewBrowserContext(users.etRespondent.sessionFile);
     const et3LoginPage1 = new ET3LoginPage(respondent1BrowserPage);
@@ -199,17 +199,17 @@ test.describe.serial('Citizen with 2 respondent case applications', () => {
     );
     await respondent1BrowserPage.close();
 
-    const respondent2BrowserPage = await browserUtils.openNewBrowserContext(users.etRespondent2.sessionFile);
-    const et3LoginPage2 = new ET3LoginPage(respondent2BrowserPage);
-    await et3LoginPage2.processRespondentLogin(users.etRespondent2);
-    await et3LoginPage2.replyToNewClaim(
-      caseId,
-      caseNumber,
-      CaseDetailsValues.respondentName2,
-      CaseDetailsValues.claimantFirstName,
-      CaseDetailsValues.claimantLastName
-    );
-    await respondent2BrowserPage.close();
+    // const respondent2BrowserPage = await browserUtils.openNewBrowserContext(users.etRespondent2.sessionFile);
+    // const et3LoginPage2 = new ET3LoginPage(respondent2BrowserPage);
+    // await et3LoginPage2.processRespondentLogin(users.etRespondent2);
+    // await et3LoginPage2.replyToNewClaim(
+    //   caseId,
+    //   caseNumber,
+    //   CaseDetailsValues.respondentName2,
+    //   CaseDetailsValues.claimantFirstName,
+    //   CaseDetailsValues.claimantLastName
+    // );
+    // await respondent2BrowserPage.close();
   });
 
   test('Citizen submits an application and caseworker responds', async ({

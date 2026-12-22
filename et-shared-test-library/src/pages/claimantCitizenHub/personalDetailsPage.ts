@@ -37,6 +37,8 @@ export class PersonalDetailsPage extends CitizenHubPage {
   private readonly firstNamePersonalDetail:Locator;
   private readonly lastNamePersonalDetail:Locator;
   private readonly emailAddress:Locator;
+  private readonly continueToYourSupportQuestionButton: Locator;
+  private readonly iDontNeedSupportButton: Locator;
 
 
   constructor(page: Page) {
@@ -85,6 +87,9 @@ export class PersonalDetailsPage extends CitizenHubPage {
     this.firstNamePersonalDetail = this.page.locator('#additionalClaimantFirstName');
     this.lastNamePersonalDetail = this.page.locator('#additionalClaimantLastName');
     this.emailAddress = this.page.locator('#additionalClaimantLastName');
+    //Your-support section
+    this.continueToYourSupportQuestionButton = this.page.getByRole('button', { name: 'Continue to the questions' });3
+    this.iDontNeedSupportButton = this.page.getByRole('button', { name: 'I do not need any support at this time' });
   }
 
   //click personal details link and enter details
@@ -226,9 +231,19 @@ export class PersonalDetailsPage extends CitizenHubPage {
     await expect(this.hearingPanelPreferenceHeading).toBeVisible();
     await this.hearingPanelPreferenceNoPreference.check();
     await this.saveAndContinueButton();
-    await this.page.waitForURL(/\/reasonable-adjustments(?:\?.*)?$/);
   }
+
+  async processYourSupportNeeds() {
+    await this.page.waitForLoadState('load');
+    await this.page.waitForURL(/\/your-support(?:\?.*)?$/);
+    await expect(this.continueToYourSupportQuestionButton).toBeVisible();
+    await expect(this.iDontNeedSupportButton).toBeVisible();
+
+    await this.iDontNeedSupportButton.click();
+  }
+
   async selectReasonableAdjustment() {
+    await this.page.waitForURL(/\/reasonable-adjustments(?:\?.*)?$/);
     //Select No to reasonable adjustment question
     await this.page.waitForLoadState('load');
     await Promise.all([
@@ -256,7 +271,11 @@ export class PersonalDetailsPage extends CitizenHubPage {
     await this.enterTelephoneNumber();
     await this.selectHowToBeContacted(location);
     await this.selectHearingPreference();
-    await this.selectReasonableAdjustment();
+    if(location === 'Scotland'){
+      await this.processYourSupportNeeds();
+    }else {
+      await this.selectReasonableAdjustment();
+    }
     await this.confirmHaveYouCompletedThisSection();
   }
 

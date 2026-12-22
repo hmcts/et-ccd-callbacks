@@ -13,9 +13,9 @@ export class ET3ProcessPage extends BasePage {
     super(page);
     this.markdownPara = page.locator('markdown p');
     this.chooseRespondent = page.locator('#et3ChooseRespondent');
-    this.legendSpan = page.locator('legend span');
+    this.legendSpan = page.locator('legend');
     this.rule26No = page.locator('#et3Rule26_No');
-    this.labelSpan = page.locator('label span');
+    this.labelSpan = page.getByText('Additional information (Optional)');
     this.confirmationHeader = page.locator('#confirmation-header markdown h1');
   }
 

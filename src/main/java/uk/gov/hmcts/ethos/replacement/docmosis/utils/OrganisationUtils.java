@@ -1,6 +1,5 @@
 package uk.gov.hmcts.ethos.replacement.docmosis.utils;
 
-import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -29,7 +28,6 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Constants.EXCEPTIO
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Constants.EXCEPTION_CASE_REFERENCE_NOT_FOUND;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Constants.EXCEPTION_UPDATE_RESPONDENT_REPRESENTATIVE_REQUEST_EMPTY;
 
-@Slf4j
 public final class OrganisationUtils {
 
     private static final String CLASS_NAME_ORGANISATION_UTILS = "OrganisationUtils";

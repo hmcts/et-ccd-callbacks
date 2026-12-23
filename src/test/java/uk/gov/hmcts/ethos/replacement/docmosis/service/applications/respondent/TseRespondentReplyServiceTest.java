@@ -1,5 +1,7 @@
 package uk.gov.hmcts.ethos.replacement.docmosis.service.applications.respondent;
 
+import lombok.SneakyThrows;
+import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -10,7 +12,6 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
-import org.mockito.verification.VerificationMode;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -29,7 +30,6 @@ import uk.gov.hmcts.et.common.model.ccd.types.ClaimantHearingPreference;
 import uk.gov.hmcts.et.common.model.ccd.types.DocumentType;
 import uk.gov.hmcts.et.common.model.ccd.types.TseRespondType;
 import uk.gov.hmcts.et.common.model.ccd.types.UploadedDocumentType;
-import uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants;
 import uk.gov.hmcts.ethos.replacement.docmosis.helpers.HelperTest;
 import uk.gov.hmcts.ethos.replacement.docmosis.helpers.applications.TseHelper;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.DocumentManagementService;
@@ -38,6 +38,7 @@ import uk.gov.hmcts.ethos.replacement.docmosis.service.FeatureToggleService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.TornadoService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.UserIdamService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.applications.TseService;
+import uk.gov.hmcts.ethos.replacement.docmosis.test.utils.LoggerTestUtils;
 import uk.gov.hmcts.ethos.replacement.docmosis.utils.DocumentFixtures;
 import uk.gov.hmcts.ethos.replacement.docmosis.utils.EmailUtils;
 import uk.gov.hmcts.ethos.utils.CaseDataBuilder;
@@ -59,12 +60,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.CLAIMANT_TITLE;
@@ -77,8 +76,17 @@ import static uk.gov.hmcts.ecm.common.model.helper.Constants.UPDATED;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.WAITING_FOR_THE_TRIBUNAL;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 import static uk.gov.hmcts.ecm.common.model.helper.DocumentConstants.WITHDRAWAL_SETTLED;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.APPLICATION_TYPE;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_NUMBER;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CLAIMANT;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.ENGLISH_LANGUAGE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_CITIZEN_HUB;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_DOCUMENT;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_EXUI;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CASE_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CCD_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.RESPONDENTS;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.SHORT_TEXT;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.utils.DocumentTypeItemUtil.createSupportingMaterial;
 import static uk.gov.hmcts.ethos.replacement.docmosis.utils.TseApplicationUtil.getGenericTseApplicationTypeItem;
@@ -100,13 +108,39 @@ class TseRespondentReplyServiceTest {
     @MockitoBean
     private FeatureToggleService featureToggleService;
 
-    private static final String REPLY_TO_TRIB_ACK_TEMPLATE_YES = "replyToTribAckTemplateYes";
-    private static final String REPLY_TO_TRIB_ACK_TEMPLATE_NO = "replyToTribAckTemplateNo";
-    private static final String REPLY_TO_APP_ACK_TEMPLATE_YES = "replyToAppAckTemplateYes";
-    private static final String REPLY_TO_APP_ACK_TEMPLATE_NO = "replyToAppAckTemplateNo";
     private static final String TEST_CUI_URL = "citizenUrl";
-    private static final String CASE_NUMBER = "9876";
+    private static final String ETHOS_CASE_REFERENCE = "600001/2026";
+    private static final String CASE_ID = "1234567890123456";
     private static final String WITHDRAW_MY_CLAIM = "Withdraw all/part of claim";
+    private static final String WITHDRAW_MY_CLAIM_CY = "Tynnu’r cyfan/rhan o’r hawliad yn ôl";
+    private static final String RESPONSE = "response";
+
+    private static final String TSE_RESPONDENT_RESPONSE_TEMPLATE_ID_FIELD_NAME = "tseRespondentResponseTemplateId";
+    private static final String TSE_RESPONDENT_RESPONSE_TEMPLATE_ID = "dec79c11-2c02-481d-aed8-6f013667cdf5";
+    private static final String CY_TSE_RESPONDENT_RESPONSE_TEMPLATE_ID_FIELD_NAME = "cyTseRespondentResponseTemplateId";
+    private static final String CY_TSE_RESPONDENT_RESPONSE_TEMPLATE_ID = "c7fc31e8-9370-405a-8b2e-cf5ce99f39b7";
+    private static final String ACKNOWLEDGEMENT_RULE_92_NO_EMAIL_TEMPLATE_ID_FIELD_NAME =
+            "acknowledgementRule92NoEmailTemplateId";
+    private static final String ACKNOWLEDGEMENT_RULE_92_NO_EMAIL_TEMPLATE_ID = "d647a4c5-5859-42f6-96a6-30d57c0e98c2";
+    private static final String ACKNOWLEDGEMENT_RULE_92_YES_EMAIL_TEMPLATE_ID_FIELD_NAME =
+            "acknowledgementRule92YesEmailTemplateId";
+    private static final String ACKNOWLEDGEMENT_RULE_92_YES_EMAIL_TEMPLATE_ID = "232f1fbe-3a7f-44cd-926b-bfa192c25ac4";
+    private static final String REPLY_TO_TRIBUNAL_EMAIL_TO_TRIBUNAL_TEMPLATE_ID_FIELD_NAME =
+            "replyToTribunalEmailToTribunalTemplateId";
+    private static final String REPLY_TO_TRIBUNAL_EMAIL_TO_TRIBUNAL_TEMPLATE_ID =
+            "c2f72be8-541c-4bcc-b213-42557976dc39";
+    private static final String REPLY_TO_TRIBUNAL_EMAIL_TO_CLAIMANT_TEMPLATE_ID_FIELD_NAME =
+            "replyToTribunalEmailToClaimantTemplateId";
+    private static final String REPLY_TO_TRIBUNAL_EMAIL_TO_CLAIMANT_TEMPLATE_ID =
+            "70aa4caa-f074-4abd-ab22-4f9fe570fb1e";
+    private static final String REPLY_TO_TRIBUNAL_ACK_EMAIL_TO_LR_RULE_92_YES_TEMPLATE_ID_FIELD_NAME =
+            "replyToTribunalAckEmailToLRRule92YesTemplateId";
+    private static final String REPLY_TO_TRIBUNAL_ACK_EMAIL_TO_LR_RULE_92_YES_TEMPLATE_ID =
+            "f75316e7-29b4-49e1-b04e-02241f69b649";
+    private static final String REPLY_TO_TRIBUNAL_ACK_EMAIL_TO_LR_RULE_92_NO_TEMPLATE_ID_FIELD_NAME =
+            "replyToTribunalAckEmailToLRRule92NoTemplateId";
+    private static final String REPLY_TO_TRIBUNAL_ACK_EMAIL_TO_LR_RULE_92_NO_TEMPLATE_ID =
+            "376fb37d-d563-42f2-89f0-3165a4777447";
 
     private EmailService emailService;
     private UserDetails userDetails;
@@ -125,16 +159,11 @@ class TseRespondentReplyServiceTest {
         when(userIdamService.getUserDetails(anyString())).thenReturn(userDetails);
         when(tornadoService.generateEventDocumentBytes(any(), any(), any())).thenReturn(new byte[]{});
         doNothing().when(emailService).sendEmail(any(), any(), any());
-
         mockStatic = mockStatic(TseHelper.class, Mockito.CALLS_REAL_METHODS);
-        mockStatic.when(() -> TseHelper.getPersonalisationForResponse(any(), any(), any(), anyBoolean()))
-                .thenReturn(Collections.emptyMap());
-        mockStatic.when(() -> TseHelper.getPersonalisationForAcknowledgement(any(), any(), anyBoolean()))
-                .thenReturn(Collections.emptyMap());
-
         caseData = CaseDataBuilder.builder()
-                .withEthosCaseReference(CASE_NUMBER)
+                .withEthosCaseReference(ETHOS_CASE_REFERENCE)
                 .withClaimantType("person@email.com")
+                .withClaimant("claimant")
                 .withRespondent("respondent", YES, "01-Jan-2003", false)
                 .build();
 
@@ -152,11 +181,34 @@ class TseRespondentReplyServiceTest {
         caseData.getTseRespondSelectApplication().setValue(DynamicValueType.create("1", ""));
 
         caseData.setClaimant("Claimant LastName");
+        ReflectionTestUtils.setField(tseRespondentReplyService, TSE_RESPONDENT_RESPONSE_TEMPLATE_ID_FIELD_NAME,
+                TSE_RESPONDENT_RESPONSE_TEMPLATE_ID);
+        ReflectionTestUtils.setField(tseRespondentReplyService, CY_TSE_RESPONDENT_RESPONSE_TEMPLATE_ID_FIELD_NAME,
+                CY_TSE_RESPONDENT_RESPONSE_TEMPLATE_ID);
+        ReflectionTestUtils.setField(tseRespondentReplyService, ACKNOWLEDGEMENT_RULE_92_NO_EMAIL_TEMPLATE_ID_FIELD_NAME,
+                ACKNOWLEDGEMENT_RULE_92_NO_EMAIL_TEMPLATE_ID);
+        ReflectionTestUtils.setField(tseRespondentReplyService,
+                ACKNOWLEDGEMENT_RULE_92_YES_EMAIL_TEMPLATE_ID_FIELD_NAME,
+                ACKNOWLEDGEMENT_RULE_92_YES_EMAIL_TEMPLATE_ID);
+        ReflectionTestUtils.setField(tseRespondentReplyService,
+                REPLY_TO_TRIBUNAL_EMAIL_TO_TRIBUNAL_TEMPLATE_ID_FIELD_NAME,
+                REPLY_TO_TRIBUNAL_EMAIL_TO_TRIBUNAL_TEMPLATE_ID);
+        ReflectionTestUtils.setField(tseRespondentReplyService,
+                REPLY_TO_TRIBUNAL_EMAIL_TO_CLAIMANT_TEMPLATE_ID_FIELD_NAME,
+                REPLY_TO_TRIBUNAL_EMAIL_TO_CLAIMANT_TEMPLATE_ID);
+        ReflectionTestUtils.setField(tseRespondentReplyService,
+                REPLY_TO_TRIBUNAL_ACK_EMAIL_TO_LR_RULE_92_YES_TEMPLATE_ID_FIELD_NAME,
+                REPLY_TO_TRIBUNAL_ACK_EMAIL_TO_LR_RULE_92_YES_TEMPLATE_ID);
+        ReflectionTestUtils.setField(tseRespondentReplyService,
+                REPLY_TO_TRIBUNAL_ACK_EMAIL_TO_LR_RULE_92_NO_TEMPLATE_ID_FIELD_NAME,
+                REPLY_TO_TRIBUNAL_ACK_EMAIL_TO_LR_RULE_92_NO_TEMPLATE_ID);
     }
 
     @AfterEach
-    void afterEach() {
-        mockStatic.close();
+    void tearDown() {
+        if (!mockStatic.isClosed()) {
+            mockStatic.close();
+        }
     }
 
     @ParameterizedTest
@@ -244,74 +296,123 @@ class TseRespondentReplyServiceTest {
 
     @ParameterizedTest
     @MethodSource("sendRespondingToApplicationEmails")
-    void sendRespondingToApplicationEmails(String rule92, VerificationMode isEmailSentToClaimant,
-                                           String ackEmailTemplate) {
+    void sendRespondingToApplicationEmails(String rule92) {
+        mockStatic.close();
         caseData.setTseResponseCopyToOtherParty(rule92);
         caseData.setClaimantHearingPreference(new ClaimantHearingPreference());
         caseData.getClaimantHearingPreference().setContactLanguage(ENGLISH_LANGUAGE);
         when(featureToggleService.isWelshEnabled()).thenReturn(false);
 
         CaseDetails caseDetails = new CaseDetails();
-        caseDetails.setCaseId("caseId");
+        caseDetails.setCaseId(CASE_ID);
         caseDetails.setCaseData(caseData);
 
-        ReflectionTestUtils.setField(tseRespondentReplyService,
-                "acknowledgementRule92YesEmailTemplateId", REPLY_TO_APP_ACK_TEMPLATE_YES);
-        ReflectionTestUtils.setField(tseRespondentReplyService,
-                "acknowledgementRule92NoEmailTemplateId", REPLY_TO_APP_ACK_TEMPLATE_NO);
-
         tseRespondentReplyService.sendRespondingToApplicationEmails(caseDetails, "userToken");
+        Map<String, Object> acknowledgementPersonalisation = Map.of(
+                RESPONDENTS, "respondent",
+                LINK_TO_EXUI, "exuiUrl1234567890123456",
+                CASE_NUMBER, ETHOS_CASE_REFERENCE,
+                SHORT_TEXT, WITHDRAW_MY_CLAIM,
+                PERSONALISATION_KEY_CASE_ID, CASE_ID,
+                CLAIMANT, "Claimant LastName",
+                PERSONALISATION_KEY_CCD_ID, CASE_ID
+        );
+        if (YES.equals(rule92)) {
+            Map<String, Object> claimantPersonalisation = Map.of(
+                    RESPONDENTS, "respondent",
+                    APPLICATION_TYPE, WITHDRAW_MY_CLAIM,
+                    CASE_NUMBER, ETHOS_CASE_REFERENCE,
+                    RESPONSE, StringUtils.EMPTY,
+                    LINK_TO_DOCUMENT,
+                    "{\"file\":\"\",\"filename\":null,\"confirm_email_before_download\":true,\"retention_period\""
+                            + ":\"52 weeks\"}",
+                    PERSONALISATION_KEY_CASE_ID, CASE_ID,
+                    LINK_TO_CITIZEN_HUB, "citizenUrl1234567890123456",
+                    CLAIMANT, "Claimant LastName",
+                    PERSONALISATION_KEY_CCD_ID, CASE_ID
+            );
+            verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(TSE_RESPONDENT_RESPONSE_TEMPLATE_ID,
+                    caseData.getClaimantType().getClaimantEmailAddress(), claimantPersonalisation);
+            verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(
+                    ACKNOWLEDGEMENT_RULE_92_YES_EMAIL_TEMPLATE_ID, userDetails.getEmail(),
+                    acknowledgementPersonalisation);
+        }
 
-        verify(emailService).sendEmail(any(), eq(userDetails.getEmail()), any());
-        verify(emailService, isEmailSentToClaimant)
-                .sendEmail(any(), eq(caseData.getClaimantType().getClaimantEmailAddress()), any());
-
-        verify(emailService)
-                .sendEmail(eq(ackEmailTemplate), eq(userDetails.getEmail()), any());
+        if (NO.equals(rule92)) {
+            verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(
+                    ACKNOWLEDGEMENT_RULE_92_NO_EMAIL_TEMPLATE_ID, userDetails.getEmail(),
+                    acknowledgementPersonalisation);
+        }
     }
 
     private static Stream<Arguments> sendRespondingToApplicationEmails() {
         return Stream.of(
-                Arguments.of(YES, atLeastOnce(), REPLY_TO_APP_ACK_TEMPLATE_YES),
-                Arguments.of(NO, never(), REPLY_TO_APP_ACK_TEMPLATE_NO)
+                Arguments.of(YES),
+                Arguments.of(NO)
         );
     }
 
     @ParameterizedTest
     @MethodSource("sendRespondingToApplicationEmails")
-    void sendRespondingToApplicationEmails_welshEnabled(String rule92, VerificationMode isEmailSentToClaimant,
-                                           String ackEmailTemplate) {
+    void sendRespondingToApplicationEmails_welshEnabled(String rule92) {
+        mockStatic.close();
         caseData.setTseResponseCopyToOtherParty(rule92);
         caseData.setClaimantHearingPreference(new ClaimantHearingPreference());
         caseData.getClaimantHearingPreference().setContactLanguage(WELSH_LANGUAGE);
         when(featureToggleService.isWelshEnabled()).thenReturn(true);
 
         CaseDetails caseDetails = new CaseDetails();
-        caseDetails.setCaseId("caseId");
+        caseDetails.setCaseId(CASE_ID);
         caseDetails.setCaseData(caseData);
-
-        ReflectionTestUtils.setField(tseRespondentReplyService,
-                "acknowledgementRule92YesEmailTemplateId", REPLY_TO_APP_ACK_TEMPLATE_YES);
-        ReflectionTestUtils.setField(tseRespondentReplyService,
-                "acknowledgementRule92NoEmailTemplateId", REPLY_TO_APP_ACK_TEMPLATE_NO);
 
         tseRespondentReplyService.sendRespondingToApplicationEmails(caseDetails, "userToken");
 
-        verify(emailService).sendEmail(any(), eq(userDetails.getEmail()), any());
-        verify(emailService, isEmailSentToClaimant)
-                .sendEmail(any(), eq(caseData.getClaimantType().getClaimantEmailAddress()), any());
-        verify(emailService)
-                .sendEmail(eq(ackEmailTemplate), eq(userDetails.getEmail()), any());
+        Map<String, Object> acknowledgementPersonalisation = Map.of(
+                RESPONDENTS, "respondent",
+                LINK_TO_EXUI, "exuiUrl1234567890123456",
+                CASE_NUMBER, ETHOS_CASE_REFERENCE,
+                SHORT_TEXT, WITHDRAW_MY_CLAIM,
+                PERSONALISATION_KEY_CASE_ID, CASE_ID,
+                CLAIMANT, "Claimant LastName",
+                PERSONALISATION_KEY_CCD_ID, CASE_ID
+        );
+        if (YES.equals(rule92)) {
+            Map<String, Object> claimantPersonalisation = Map.of(
+                    RESPONDENTS, "respondent",
+                    APPLICATION_TYPE, WITHDRAW_MY_CLAIM_CY,
+                    CASE_NUMBER, ETHOS_CASE_REFERENCE,
+                    RESPONSE, StringUtils.EMPTY,
+                    LINK_TO_DOCUMENT,
+                    "{\"file\":\"\",\"filename\":null,\"confirm_email_before_download\":true,\"retention_period\""
+                            + ":\"52 weeks\"}",
+                    PERSONALISATION_KEY_CASE_ID, CASE_ID,
+                    LINK_TO_CITIZEN_HUB, "citizenUrl1234567890123456?lng=cy",
+                    CLAIMANT, "Claimant LastName",
+                    PERSONALISATION_KEY_CCD_ID, CASE_ID
+            );
+            verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(CY_TSE_RESPONDENT_RESPONSE_TEMPLATE_ID,
+                    caseData.getClaimantType().getClaimantEmailAddress(), claimantPersonalisation);
+            verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(
+                    ACKNOWLEDGEMENT_RULE_92_YES_EMAIL_TEMPLATE_ID, userDetails.getEmail(),
+                    acknowledgementPersonalisation);
+        }
+
+        if (NO.equals(rule92)) {
+            verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(
+                    ACKNOWLEDGEMENT_RULE_92_NO_EMAIL_TEMPLATE_ID, userDetails.getEmail(),
+                    acknowledgementPersonalisation);
+        }
     }
 
     @Test
-    void addTseRespondentReplyPdfToDocCollection() throws IOException {
+    @SneakyThrows
+    void addTseRespondentReplyPdfToDocCollection() {
         when(tornadoService.generateEventDocument(any(), anyString(), anyString(), anyString()))
                 .thenReturn(new DocumentInfo());
         when(documentManagementService.addDocumentToDocumentField(any()))
                 .thenReturn(DocumentFixtures.getUploadedDocumentType());
         CaseDetails caseDetails = new CaseDetails();
-        caseDetails.setCaseId("caseId");
+        caseDetails.setCaseId(CASE_ID);
         caseData.setTseResponseSupportingMaterial(createSupportingMaterial());
         caseDetails.setCaseData(caseData);
         caseDetails.setCaseTypeId(ENGLANDWALES_CASE_TYPE_ID);
@@ -326,36 +427,47 @@ class TseRespondentReplyServiceTest {
 
     @ParameterizedTest
     @MethodSource("sendRespondingToTribunalEmails")
-    void sendRespondingToTribunalEmails(String rule92, VerificationMode isEmailSentToClaimant,
-                                        String ackEmailTemplate) {
+    void sendRespondingToTribunalEmails(String rule92) {
+        mockStatic.close();
         caseData.setTseResponseCopyToOtherParty(rule92);
 
         CaseDetails caseDetails = new CaseDetails();
-        caseDetails.setCaseId("caseId");
+        caseDetails.setCaseId(CASE_ID);
         caseDetails.setCaseData(caseData);
 
-        ReflectionTestUtils.setField(tseRespondentReplyService,
-                "replyToTribunalAckEmailToLRRule92YesTemplateId", REPLY_TO_TRIB_ACK_TEMPLATE_YES);
-        ReflectionTestUtils.setField(tseRespondentReplyService,
-                "replyToTribunalAckEmailToLRRule92NoTemplateId", REPLY_TO_TRIB_ACK_TEMPLATE_NO);
-
         Map<String, String> claimantPersonalisation = Map.of(
-                NotificationServiceConstants.CASE_NUMBER, CASE_NUMBER,
-                LINK_TO_CITIZEN_HUB, TEST_CUI_URL + "caseId");
+                CASE_NUMBER, ETHOS_CASE_REFERENCE,
+                LINK_TO_CITIZEN_HUB, TEST_CUI_URL + CASE_ID,
+                PERSONALISATION_KEY_CASE_ID, CASE_ID,
+                PERSONALISATION_KEY_CCD_ID, CASE_ID);
 
         tseRespondentReplyService.sendRespondingToTribunalEmails(caseDetails, "token");
-        verify(emailService, isEmailSentToClaimant)
-                .sendEmail(any(),
-                        eq(caseData.getClaimantType().getClaimantEmailAddress()),
-                        eq(claimantPersonalisation));
+        if (YES.equals(rule92)) {
+            verify(emailService, times(LoggerTestUtils.INTEGER_ONE))
+                    .sendEmail(REPLY_TO_TRIBUNAL_EMAIL_TO_CLAIMANT_TEMPLATE_ID,
+                            caseData.getClaimantType().getClaimantEmailAddress(),
+                            claimantPersonalisation);
+        }
+
+        Map<String, Object> acknowledgementPersonalisation = Map.of(CASE_NUMBER, ETHOS_CASE_REFERENCE,
+                CLAIMANT, "Claimant LastName",
+                RESPONDENTS, "respondent",
+                SHORT_TEXT, "Withdraw all/part of claim",
+                LINK_TO_EXUI, "exuiUrl1234567890123456",
+                PERSONALISATION_KEY_CASE_ID, CASE_ID,
+                PERSONALISATION_KEY_CCD_ID, CASE_ID
+        );
+        String acknowledgementTemplateId = YES.equals(rule92)
+                ? REPLY_TO_TRIBUNAL_ACK_EMAIL_TO_LR_RULE_92_YES_TEMPLATE_ID
+                : REPLY_TO_TRIBUNAL_ACK_EMAIL_TO_LR_RULE_92_NO_TEMPLATE_ID;
         verify(emailService)
-                .sendEmail(eq(ackEmailTemplate), eq(userDetails.getEmail()), any());
+                .sendEmail(acknowledgementTemplateId, userDetails.getEmail(), acknowledgementPersonalisation);
     }
 
     private static Stream<Arguments> sendRespondingToTribunalEmails() {
         return Stream.of(
-                Arguments.of(YES, atLeastOnce(), REPLY_TO_TRIB_ACK_TEMPLATE_YES),
-                Arguments.of(NO, never(), REPLY_TO_TRIB_ACK_TEMPLATE_NO)
+                Arguments.of(YES),
+                Arguments.of(NO)
         );
     }
 

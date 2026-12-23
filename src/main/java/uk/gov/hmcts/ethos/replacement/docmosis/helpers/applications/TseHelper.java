@@ -3,7 +3,6 @@ package uk.gov.hmcts.ethos.replacement.docmosis.helpers.applications;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
-import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.Nullable;
 import org.json.JSONObject;
@@ -22,6 +21,7 @@ import uk.gov.hmcts.ethos.replacement.docmosis.domain.documents.TseReplyData;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.documents.TseReplyDocument;
 import uk.gov.hmcts.ethos.replacement.docmosis.helpers.Helper;
 import uk.gov.hmcts.ethos.replacement.docmosis.utils.DocumentUtils;
+import uk.gov.hmcts.ethos.replacement.docmosis.utils.NotificationUtils;
 import uk.gov.service.notify.NotificationClient;
 import uk.gov.service.notify.NotificationClientException;
 import uk.gov.service.notify.RetentionPeriodDuration;
@@ -30,7 +30,6 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 
 import static com.google.common.base.Strings.isNullOrEmpty;
@@ -54,7 +53,6 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.constants.TSEConstants.CLA
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.TSEConstants.RESPONDENT_REP_TITLE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.TableMarkupConstants.TABLE_STRING;
 
-@Slf4j
 public final class TseHelper {
 
     private static final String INTRO = """
@@ -331,7 +329,8 @@ public final class TseHelper {
         JSONObject documentJson = NotificationClient.prepareUpload(document, true,
                 new RetentionPeriodDuration(52, ChronoUnit.WEEKS));
 
-        Map<String, Object> personalisation = new ConcurrentHashMap<>();
+        Map<String, Object> personalisation = NotificationUtils.addCaseIdToPersonalisation(null,
+                caseDetails.getCaseId());
         personalisation.put(LINK_TO_CITIZEN_HUB, linkToCitizenHub);
         personalisation.put(CASE_NUMBER, caseData.getEthosCaseReference());
         personalisation.put(APPLICATION_TYPE, applicationType);
@@ -355,14 +354,14 @@ public final class TseHelper {
             selectedApplication = getRespondentSelectedApplicationType(caseData);
         }
         assert selectedApplication != null;
-
-        return Map.of(
+        Map<String, Object> personalisation = Map.of(
                 CASE_NUMBER, caseData.getEthosCaseReference(),
                 CLAIMANT, caseData.getClaimant(),
                 RESPONDENTS, Helper.getRespondentNames(caseData),
                 SHORT_TEXT, selectedApplication.getType(),
                 LINK_TO_EXUI, exuiUrl
         );
+        return NotificationUtils.addCaseIdToPersonalisation(personalisation, caseDetails.getCaseId());
     }
 
     private static List<GenericTypeItem<DocumentType>> getUploadedDocList(

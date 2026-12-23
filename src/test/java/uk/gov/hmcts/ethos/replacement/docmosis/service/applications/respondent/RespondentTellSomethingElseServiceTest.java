@@ -1,6 +1,5 @@
 package uk.gov.hmcts.ethos.replacement.docmosis.service.applications.respondent;
 
-import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -48,6 +47,7 @@ import uk.gov.hmcts.ethos.utils.CaseDataBuilder;
 
 import java.io.IOException;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -56,11 +56,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.nullValue;
-import static org.hamcrest.core.Is.is;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -91,10 +87,24 @@ import static uk.gov.hmcts.ecm.common.model.helper.DocumentConstants.CASE_MANAGE
 import static uk.gov.hmcts.et.common.model.ccd.types.citizenhub.ClaimantTse.CY_MONTHS_MAP;
 import static uk.gov.hmcts.et.common.model.ccd.types.citizenhub.ClaimantTse.CY_RESPONDENT_APP_TYPE_MAP;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.APPLICANT_NAME;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_NUMBER;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CLAIMANT;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.DATE_PLUS_7;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.ENGLISH_LANGUAGE;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.EXUI_CASE_DETAILS_LINK;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.HEARING_DATE;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_CITIZEN_HUB;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_DOCUMENT;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.NOT_SET;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.NOT_SET_CY;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CASE_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CCD_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.RESPONDENT_NAMES;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.SHORT_TEXT;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE_PARAM;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.TSEConstants.RESPONDENT_REP_TITLE;
+import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Constants.EUROPE_LONDON;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Helper.getRespondentNames;
 
 @ExtendWith({SpringExtension.class, MockitoExtension.class})
@@ -114,12 +124,12 @@ class RespondentTellSomethingElseServiceTest {
     @Mock
     private FeatureToggleService featureToggleService;
     @MockitoBean
-    EmailNotificationService emailNotificationService;
+    private EmailNotificationService emailNotificationService;
     @MockitoBean
-    CaseAccessService caseAccessService;
+    private CaseAccessService caseAccessService;
 
     @Captor
-    ArgumentCaptor<Map<String, Object>> personalisationCaptor;
+    private ArgumentCaptor<Map<String, Object>> personalisationCaptor;
 
     private static final String AUTH_TOKEN = "Bearer eyJhbGJbpjciOiJIUzI1NiJ9";
     private static final String I_DO_WANT_TO_COPY = "I do want to copy";
@@ -131,13 +141,24 @@ class RespondentTellSomethingElseServiceTest {
     private static final String TEMPLATE_ID_C = "TypeCTemplateId";
     private static final String LEGAL_REP_EMAIL = "mail@mail.com";
     private static final String CASE_ID = "669718251103419";
+    private static final String EXUI_URL = "exuiUrl669718251103419";
+    private static final String DOCUMENT_URL = "documentUrl";
+    private static final String NOT_BLANK = "Not Blank";
+    private static final String CLAIMANT_NAME = "claimant";
+    private static final String RESPONDENT_NAME = "Father Ted";
+    private static final String EXPECTED_LINK_TO_DOCUMENT =
+            "{\"file\":\"\",\"filename\":null,"
+                    + "\"confirm_email_before_download\":true,\"retention_period\":\"52 weeks\"}";
 
     private static final String GIVE_DETAIL_MISSING = "Use the text box or file upload to give details.";
     private static final String EXPECTED_EMPTY_TABLE_MESSAGE = "There are no applications to view";
-    private static final String EXPECTED_TABLE_MARKDOWN = "| No | Application type | Applicant | Application date | "
-        + "Response due | Number of responses | Status "
-        + "|\r\n|:---------|:---------|:---------|:---------|:---------|:---------|:---------|\r\n|1|testType"
-        + "|Respondent|testDate|testDueDate|0|Open|\r\n\r\n";
+    private static final String EXPECTED_TABLE_MARKDOWN = """
+        | No | Application type | Applicant | Application date | \
+        Response due | Number of responses | Status |\r
+        |:---------|:---------|:---------|:---------|:---------|:---------|:---------|\r
+        |1|testType|Respondent|testDate|testDueDate|0|Open|\r
+        \r
+        """;
 
     @BeforeEach
     void setUp() {
@@ -176,8 +197,7 @@ class RespondentTellSomethingElseServiceTest {
         CaseData caseData = CaseDataBuilder.builder().build();
         caseData.setResTseSelectApplication(selectedApplication);
         List<String> errors = respondentTellSomethingElseService.validateGiveDetails(caseData);
-        assertThat(errors.size(), is(1));
-        assertThat(errors.getFirst(), is(GIVE_DETAIL_MISSING));
+        assertThat(errors).containsExactly(GIVE_DETAIL_MISSING);
     }
 
     @ParameterizedTest
@@ -187,7 +207,7 @@ class RespondentTellSomethingElseServiceTest {
         caseData.setResTseSelectApplication(selectedApplication);
         setDocForSelectedApplication(caseData);
         List<String> errors = respondentTellSomethingElseService.validateGiveDetails(caseData);
-        assertThat(errors.size(), is(0));
+        assertThat(errors).isEmpty();
     }
 
     @ParameterizedTest
@@ -197,7 +217,7 @@ class RespondentTellSomethingElseServiceTest {
         caseData.setResTseSelectApplication(selectedApplication);
         setTextBoxForSelectedApplication(caseData);
         List<String> errors = respondentTellSomethingElseService.validateGiveDetails(caseData);
-        assertThat(errors.size(), is(0));
+        assertThat(errors).isEmpty();
     }
 
     private static Stream<Arguments> selectedApplicationList() {
@@ -218,20 +238,20 @@ class RespondentTellSomethingElseServiceTest {
 
     private void setDocForSelectedApplication(CaseData caseData) {
         switch (caseData.getResTseSelectApplication()) {
-            case TSE_APP_AMEND_RESPONSE -> caseData.setResTseDocument1(createDocumentType("documentUrl"));
-            case TSE_APP_CHANGE_PERSONAL_DETAILS -> caseData.setResTseDocument2(createDocumentType("documentUrl"));
-            case TSE_APP_CLAIMANT_NOT_COMPLIED -> caseData.setResTseDocument3(createDocumentType("documentUrl"));
-            case TSE_APP_CONSIDER_A_DECISION_AFRESH -> caseData.setResTseDocument4(createDocumentType("documentUrl"));
-            case TSE_APP_CONTACT_THE_TRIBUNAL -> caseData.setResTseDocument5(createDocumentType("documentUrl"));
-            case TSE_APP_ORDER_OTHER_PARTY -> caseData.setResTseDocument6(createDocumentType("documentUrl"));
+            case TSE_APP_AMEND_RESPONSE -> caseData.setResTseDocument1(createDocumentType(DOCUMENT_URL));
+            case TSE_APP_CHANGE_PERSONAL_DETAILS -> caseData.setResTseDocument2(createDocumentType(DOCUMENT_URL));
+            case TSE_APP_CLAIMANT_NOT_COMPLIED -> caseData.setResTseDocument3(createDocumentType(DOCUMENT_URL));
+            case TSE_APP_CONSIDER_A_DECISION_AFRESH -> caseData.setResTseDocument4(createDocumentType(DOCUMENT_URL));
+            case TSE_APP_CONTACT_THE_TRIBUNAL -> caseData.setResTseDocument5(createDocumentType(DOCUMENT_URL));
+            case TSE_APP_ORDER_OTHER_PARTY -> caseData.setResTseDocument6(createDocumentType(DOCUMENT_URL));
             case TSE_APP_ORDER_A_WITNESS_TO_ATTEND_TO_GIVE_EVIDENCE ->
-                caseData.setResTseDocument7(createDocumentType("documentUrl"));
-            case TSE_APP_POSTPONE_A_HEARING -> caseData.setResTseDocument8(createDocumentType("documentUrl"));
-            case TSE_APP_RECONSIDER_JUDGEMENT -> caseData.setResTseDocument9(createDocumentType("documentUrl"));
-            case TSE_APP_RESTRICT_PUBLICITY -> caseData.setResTseDocument10(createDocumentType("documentUrl"));
+                caseData.setResTseDocument7(createDocumentType(DOCUMENT_URL));
+            case TSE_APP_POSTPONE_A_HEARING -> caseData.setResTseDocument8(createDocumentType(DOCUMENT_URL));
+            case TSE_APP_RECONSIDER_JUDGEMENT -> caseData.setResTseDocument9(createDocumentType(DOCUMENT_URL));
+            case TSE_APP_RESTRICT_PUBLICITY -> caseData.setResTseDocument10(createDocumentType(DOCUMENT_URL));
             case TSE_APP_STRIKE_OUT_ALL_OR_PART_OF_A_CLAIM ->
-                caseData.setResTseDocument11(createDocumentType("documentUrl"));
-            case TSE_APP_VARY_OR_REVOKE_AN_ORDER -> caseData.setResTseDocument12(createDocumentType("documentUrl"));
+                caseData.setResTseDocument11(createDocumentType(DOCUMENT_URL));
+            case TSE_APP_VARY_OR_REVOKE_AN_ORDER -> caseData.setResTseDocument12(createDocumentType(DOCUMENT_URL));
             default -> {
                 // No action needed for other applications
             }
@@ -248,18 +268,18 @@ class RespondentTellSomethingElseServiceTest {
 
     private void setTextBoxForSelectedApplication(CaseData caseData) {
         switch (caseData.getResTseSelectApplication()) {
-            case TSE_APP_AMEND_RESPONSE -> caseData.setResTseTextBox1("Not Blank");
-            case TSE_APP_CHANGE_PERSONAL_DETAILS -> caseData.setResTseTextBox2("Not Blank");
-            case TSE_APP_CLAIMANT_NOT_COMPLIED -> caseData.setResTseTextBox3("Not Blank");
-            case TSE_APP_CONSIDER_A_DECISION_AFRESH -> caseData.setResTseTextBox4("Not Blank");
-            case TSE_APP_CONTACT_THE_TRIBUNAL -> caseData.setResTseTextBox5("Not Blank");
-            case TSE_APP_ORDER_OTHER_PARTY -> caseData.setResTseTextBox6("Not Blank");
-            case TSE_APP_ORDER_A_WITNESS_TO_ATTEND_TO_GIVE_EVIDENCE -> caseData.setResTseTextBox7("Not Blank");
-            case TSE_APP_POSTPONE_A_HEARING -> caseData.setResTseTextBox8("Not Blank");
-            case TSE_APP_RECONSIDER_JUDGEMENT -> caseData.setResTseTextBox9("Not Blank");
-            case TSE_APP_RESTRICT_PUBLICITY -> caseData.setResTseTextBox10("Not Blank");
-            case TSE_APP_STRIKE_OUT_ALL_OR_PART_OF_A_CLAIM -> caseData.setResTseTextBox11("Not Blank");
-            case TSE_APP_VARY_OR_REVOKE_AN_ORDER -> caseData.setResTseTextBox12("Not Blank");
+            case TSE_APP_AMEND_RESPONSE -> caseData.setResTseTextBox1(NOT_BLANK);
+            case TSE_APP_CHANGE_PERSONAL_DETAILS -> caseData.setResTseTextBox2(NOT_BLANK);
+            case TSE_APP_CLAIMANT_NOT_COMPLIED -> caseData.setResTseTextBox3(NOT_BLANK);
+            case TSE_APP_CONSIDER_A_DECISION_AFRESH -> caseData.setResTseTextBox4(NOT_BLANK);
+            case TSE_APP_CONTACT_THE_TRIBUNAL -> caseData.setResTseTextBox5(NOT_BLANK);
+            case TSE_APP_ORDER_OTHER_PARTY -> caseData.setResTseTextBox6(NOT_BLANK);
+            case TSE_APP_ORDER_A_WITNESS_TO_ATTEND_TO_GIVE_EVIDENCE -> caseData.setResTseTextBox7(NOT_BLANK);
+            case TSE_APP_POSTPONE_A_HEARING -> caseData.setResTseTextBox8(NOT_BLANK);
+            case TSE_APP_RECONSIDER_JUDGEMENT -> caseData.setResTseTextBox9(NOT_BLANK);
+            case TSE_APP_RESTRICT_PUBLICITY -> caseData.setResTseTextBox10(NOT_BLANK);
+            case TSE_APP_STRIKE_OUT_ALL_OR_PART_OF_A_CLAIM -> caseData.setResTseTextBox11(NOT_BLANK);
+            case TSE_APP_VARY_OR_REVOKE_AN_ORDER -> caseData.setResTseTextBox12(NOT_BLANK);
             default -> {
                 // No action needed for other applications
             }
@@ -293,7 +313,7 @@ class RespondentTellSomethingElseServiceTest {
                 .thenReturn(Set.of(mockAssignment1, mockAssignment2));
         when(emailNotificationService.getRespondentSolicitorEmails(anyList()))
                 .thenReturn(Set.of(LEGAL_REP_EMAIL));
-        respondentTellSomethingElseService.sendAcknowledgeEmail(caseDetails, AUTH_TOKEN, anyList());
+        respondentTellSomethingElseService.sendAcknowledgeEmail(caseDetails, AUTH_TOKEN, Collections.emptyList());
 
         verify(emailService).sendEmail(expectedTemplateId, LEGAL_REP_EMAIL, expectedPersonalisation);
     }
@@ -352,7 +372,7 @@ class RespondentTellSomethingElseServiceTest {
                 .thenReturn(Set.of(mockAssignment1, mockAssignment2));
         when(emailNotificationService.getRespondentSolicitorEmails(anyList()))
                 .thenReturn(Set.of(LEGAL_REP_EMAIL, "respSolicitor@test.com"));
-        respondentTellSomethingElseService.sendAcknowledgeEmail(caseDetails, AUTH_TOKEN, anyList());
+        respondentTellSomethingElseService.sendAcknowledgeEmail(caseDetails, AUTH_TOKEN, Collections.emptyList());
 
         Map<String, String> expectedPersonalisation = createPersonalisation(caseData, selectedApplication);
         expectedPersonalisation.put(APPLICANT_NAME, "You");
@@ -369,13 +389,15 @@ class RespondentTellSomethingElseServiceTest {
         caseDetails.setCaseId(CASE_ID);
 
         Map<String, String> expectedPersonalisation = Map.of(
-            "caseNumber", caseData.getEthosCaseReference(),
-            "claimant", caseData.getClaimant(),
-            "respondentNames", getRespondentNames(caseData),
-            "exuiCaseDetailsLink", "exuiUrl669718251103419"
+            CASE_NUMBER, caseData.getEthosCaseReference(),
+            CLAIMANT, caseData.getClaimant(),
+            RESPONDENT_NAMES, getRespondentNames(caseData),
+            EXUI_CASE_DETAILS_LINK, EXUI_URL,
+            PERSONALISATION_KEY_CCD_ID, CASE_ID,
+            PERSONALISATION_KEY_CASE_ID, CASE_ID
         );
 
-        respondentTellSomethingElseService.sendAcknowledgeEmail(caseDetails, AUTH_TOKEN, anyList());
+        respondentTellSomethingElseService.sendAcknowledgeEmail(caseDetails, AUTH_TOKEN, Collections.emptyList());
 
         verify(emailService).sendEmail(TEMPLATE_ID_C, LEGAL_REP_EMAIL, expectedPersonalisation);
     }
@@ -433,14 +455,17 @@ class RespondentTellSomethingElseServiceTest {
         verify(emailService, times(2)).sendEmail(eq(TEMPLATE_ID_A), any(), personalisationCaptor.capture());
         Map<String, Object> personalisation = personalisationCaptor.getValue();
 
-        assertThat(personalisation.get("claimant"), is("claimant"));
-        assertThat(personalisation.get("respondentNames"), is("Father Ted"));
-        assertThat(personalisation.get("caseNumber"), is(caseData.getEthosCaseReference()));
-        assertThat(personalisation.get("hearingDate"), is("16 May 2069"));
-        assertThat(personalisation.get("shortText"), is(applicationType));
-        assertThat(personalisation.get("datePlus7"), is(UtilHelper.formatCurrentDatePlusDays(LocalDate.now(), 7)));
-        assertThat(personalisation.get("linkToDocument").toString(), is("{\"file\":\"\",\"filename\":null,"
-                + "\"confirm_email_before_download\":true,\"retention_period\":\"52 weeks\"}"));
+        assertThat(personalisation)
+                .containsEntry(CLAIMANT, CLAIMANT_NAME)
+                .containsEntry(RESPONDENT_NAMES, RESPONDENT_NAME)
+                .containsEntry(CASE_NUMBER, caseData.getEthosCaseReference())
+                .containsEntry(HEARING_DATE, "16 May 2069")
+                .containsEntry(SHORT_TEXT, applicationType)
+                .containsEntry(DATE_PLUS_7,
+                        UtilHelper.formatCurrentDatePlusDays(LocalDate.now(ZoneId.of(EUROPE_LONDON)), 7))
+                .hasEntrySatisfying(LINK_TO_DOCUMENT, val -> assertThat(val).hasToString(EXPECTED_LINK_TO_DOCUMENT))
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID);
     }
 
     @ParameterizedTest
@@ -467,23 +492,18 @@ class RespondentTellSomethingElseServiceTest {
         verify(emailService).sendEmail(eq(TEMPLATE_ID_A_CY), any(), personalisationCaptor.capture());
         Map<String, Object> personalisation = personalisationCaptor.getValue();
 
-        String expectedDueDate = UtilHelper.formatCurrentDatePlusDays(LocalDate.now(), 7);
-        for (Map.Entry<String, String> monthEntry : CY_MONTHS_MAP.entrySet()) {
-            if (expectedDueDate.contains(monthEntry.getKey())) {
-                expectedDueDate = expectedDueDate.replace(monthEntry.getKey(), monthEntry.getValue());
-                break;
-            }
-        }
-
-        assertThat(personalisation.get("claimant"), is("claimant"));
-        assertThat(personalisation.get("respondentNames"), is("Father Ted"));
-        assertThat(personalisation.get("caseNumber"), is(caseData.getEthosCaseReference()));
-        assertThat(personalisation.get("hearingDate"), is("16 Mai 2069"));
-        assertThat(personalisation.get("shortText"), is(CY_RESPONDENT_APP_TYPE_MAP.get(applicationType)));
-        assertThat(personalisation.get("datePlus7"), is(expectedDueDate));
-        assertThat(personalisation.get("linkToDocument").toString(), is("{\"file\":\"\",\"filename\":null,"
-                + "\"confirm_email_before_download\":true,\"retention_period\":\"52 weeks\"}"));
-        assertTrue(((String) personalisation.get("linkToCitizenHub")).endsWith(WELSH_LANGUAGE_PARAM));
+        assertThat(personalisation)
+                .containsEntry(CLAIMANT, CLAIMANT_NAME)
+                .containsEntry(RESPONDENT_NAMES, RESPONDENT_NAME)
+                .containsEntry(CASE_NUMBER, caseData.getEthosCaseReference())
+                .containsEntry(HEARING_DATE, "16 Mai 2069")
+                .containsEntry(SHORT_TEXT, CY_RESPONDENT_APP_TYPE_MAP.get(applicationType))
+                .containsEntry(DATE_PLUS_7, getExpectedWelshDueDate())
+                .hasEntrySatisfying(LINK_TO_DOCUMENT, val -> assertThat(val).hasToString(EXPECTED_LINK_TO_DOCUMENT))
+                .hasEntrySatisfying(LINK_TO_CITIZEN_HUB,
+                        val -> assertThat(val).asString().endsWith(WELSH_LANGUAGE_PARAM))
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID);
     }
 
     @ParameterizedTest
@@ -504,14 +524,17 @@ class RespondentTellSomethingElseServiceTest {
         verify(emailService).sendEmail(eq(TEMPLATE_ID_B), any(), personalisationCaptor.capture());
         Map<String, Object> personalisation = personalisationCaptor.getValue();
 
-        assertThat(personalisation.get("claimant"), is("claimant"));
-        assertThat(personalisation.get("respondentNames"), is("Father Ted"));
-        assertThat(personalisation.get("caseNumber"), is(caseData.getEthosCaseReference()));
-        assertThat(personalisation.get("hearingDate"), is("Not set"));
-        assertThat(personalisation.get("shortText"), is(applicationType));
-        assertThat(personalisation.get("datePlus7"), is(UtilHelper.formatCurrentDatePlusDays(LocalDate.now(), 7)));
-        assertThat(personalisation.get("linkToDocument").toString(), is("{\"file\":\"\",\"filename\":null,"
-                + "\"confirm_email_before_download\":true,\"retention_period\":\"52 weeks\"}"));
+        assertThat(personalisation)
+                .containsEntry(CLAIMANT, CLAIMANT_NAME)
+                .containsEntry(RESPONDENT_NAMES, RESPONDENT_NAME)
+                .containsEntry(CASE_NUMBER, caseData.getEthosCaseReference())
+                .containsEntry(HEARING_DATE, NOT_SET)
+                .containsEntry(SHORT_TEXT, applicationType)
+                .containsEntry(DATE_PLUS_7,
+                        UtilHelper.formatCurrentDatePlusDays(LocalDate.now(ZoneId.of(EUROPE_LONDON)), 7))
+                .hasEntrySatisfying(LINK_TO_DOCUMENT, val -> assertThat(val).hasToString(EXPECTED_LINK_TO_DOCUMENT))
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID);
     }
 
     @ParameterizedTest
@@ -534,32 +557,37 @@ class RespondentTellSomethingElseServiceTest {
         verify(emailService).sendEmail(eq(TEMPLATE_ID_B_CY), any(), personalisationCaptor.capture());
         Map<String, Object> personalisation = personalisationCaptor.getValue();
 
-        String expectedDueDate = UtilHelper.formatCurrentDatePlusDays(LocalDate.now(), 7);
+        assertThat(personalisation)
+                .containsEntry(CLAIMANT, CLAIMANT_NAME)
+                .containsEntry(RESPONDENT_NAMES, RESPONDENT_NAME)
+                .containsEntry(CASE_NUMBER, caseData.getEthosCaseReference())
+                .containsEntry(HEARING_DATE, NOT_SET_CY)
+                .containsEntry(SHORT_TEXT, CY_RESPONDENT_APP_TYPE_MAP.get(applicationType))
+                .containsEntry(DATE_PLUS_7, getExpectedWelshDueDate())
+                .hasEntrySatisfying(LINK_TO_DOCUMENT, val -> assertThat(val).hasToString(EXPECTED_LINK_TO_DOCUMENT))
+                .hasEntrySatisfying(LINK_TO_CITIZEN_HUB,
+                        val -> assertThat(val).asString().endsWith(WELSH_LANGUAGE_PARAM))
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID);
+    }
+
+    private String getExpectedWelshDueDate() {
+        String expectedDueDate = UtilHelper.formatCurrentDatePlusDays(LocalDate.now(ZoneId.of(EUROPE_LONDON)), 7);
         for (Map.Entry<String, String> monthEntry : CY_MONTHS_MAP.entrySet()) {
             if (expectedDueDate.contains(monthEntry.getKey())) {
-                expectedDueDate = expectedDueDate.replace(monthEntry.getKey(), monthEntry.getValue());
-                break;
+                return expectedDueDate.replace(monthEntry.getKey(), monthEntry.getValue());
             }
         }
-
-        assertThat(personalisation.get("claimant"), is("claimant"));
-        assertThat(personalisation.get("respondentNames"), is("Father Ted"));
-        assertThat(personalisation.get("caseNumber"), is(caseData.getEthosCaseReference()));
-        assertThat(personalisation.get("hearingDate"), is("Heb ei anfon"));
-        assertThat(personalisation.get("shortText"), is(CY_RESPONDENT_APP_TYPE_MAP.get(applicationType)));
-        assertThat(personalisation.get("datePlus7"), is(expectedDueDate));
-        assertThat(personalisation.get("linkToDocument").toString(), is("{\"file\":\"\",\"filename\":null,"
-                + "\"confirm_email_before_download\":true,\"retention_period\":\"52 weeks\"}"));
-        assertTrue(((String) personalisation.get("linkToCitizenHub")).endsWith(WELSH_LANGUAGE_PARAM));
+        return expectedDueDate;
     }
 
     private CaseData createCaseDataWithHearing(String selectedApplication) {
         CaseData caseData = CaseDataBuilder.builder()
                 .withEthosCaseReference("test")
-                .withClaimant("claimant")
+                .withClaimant(CLAIMANT_NAME)
                 .withClaimantType("person@email.com")
                 .withClaimantHearingPreference(ENGLISH_LANGUAGE)
-                .withRespondent("Father Ted", NO, null, false)
+                .withRespondent(RESPONDENT_NAME, NO, null, false)
                 .withHearing("1", "Hearing", "Judge", "Bodmin", List.of("In person"), "60", "Days", "Sit Alone")
                 .withHearingSession(0, "2069-05-16T01:00:00.000", "Listed", false)
                 .withClaimantRepresentedQuestion(YES)
@@ -588,20 +616,19 @@ class RespondentTellSomethingElseServiceTest {
         tseService.createApplication(caseData, RESPONDENT_REP_TITLE);
 
         var genericTseApplicationType = caseData.getGenericTseApplicationCollection().getFirst().getValue();
-        assertThat(genericTseApplicationType.getDetails(), is(textBoxData));
-        assertThat(genericTseApplicationType.getCopyToOtherPartyText(), is("copyToOtherPartyTextArea"));
-        assertThat(genericTseApplicationType.getCopyToOtherPartyYesOrNo(), is("copyToOtherPartyYesOrNo"));
-        assertThat(genericTseApplicationType.getDocumentUpload().getDocumentUrl(), is(documentUrl));
-        assertThat(genericTseApplicationType.getApplicant(), is(RESPONDENT_REP_TITLE));
-        assertThat(genericTseApplicationType.getType(), is(selectedApplication));
+        assertThat(genericTseApplicationType)
+                .returns(textBoxData, GenericTseApplicationType::getDetails)
+                .returns("copyToOtherPartyTextArea", GenericTseApplicationType::getCopyToOtherPartyText)
+                .returns("copyToOtherPartyYesOrNo", GenericTseApplicationType::getCopyToOtherPartyYesOrNo)
+                .returns(RESPONDENT_REP_TITLE, GenericTseApplicationType::getApplicant)
+                .returns(selectedApplication, GenericTseApplicationType::getType);
+        assertThat(genericTseApplicationType.getDocumentUpload().getDocumentUrl()).isEqualTo(documentUrl);
 
         List<DocumentTypeItem> documentCollection = caseData.getDocumentCollection();
         DocumentType actualDocumentType = documentCollection.getFirst().getValue();
 
-        assertThat(documentCollection.size(), is(1));
-
-        assertEquals(selectedApplication, actualDocumentType.getShortDescription());
-
+        assertThat(documentCollection).hasSize(1);
+        assertThat(actualDocumentType.getShortDescription()).isEqualTo(selectedApplication);
     }
 
     @Test
@@ -609,15 +636,16 @@ class RespondentTellSomethingElseServiceTest {
         CaseData caseData = createCaseData(TSE_APP_AMEND_RESPONSE, NO);
         caseData.setGenericTseApplicationCollection(generateGenericTseApplicationList());
 
-        assertThat(respondentTellSomethingElseService.generateTableMarkdown(caseData), is(EXPECTED_TABLE_MARKDOWN));
+        assertThat(respondentTellSomethingElseService.generateTableMarkdown(caseData))
+                .isEqualTo(EXPECTED_TABLE_MARKDOWN);
     }
 
     @Test
     void displayRespondentApplicationsTable_hasNoApplications() {
         CaseData caseData = createCaseData(TSE_APP_AMEND_RESPONSE, NO);
 
-        assertThat(respondentTellSomethingElseService.generateTableMarkdown(caseData),
-                is(EXPECTED_EMPTY_TABLE_MESSAGE));
+        assertThat(respondentTellSomethingElseService.generateTableMarkdown(caseData))
+                .isEqualTo(EXPECTED_EMPTY_TABLE_MESSAGE);
     }
 
     private List<GenericTseApplicationTypeItem> generateGenericTseApplicationList() {
@@ -721,7 +749,7 @@ class RespondentTellSomethingElseServiceTest {
     private CaseData createCaseData(String selectedApplication, String selectedRule92Answer) {
         CaseData caseData = CaseDataBuilder.builder()
             .withEthosCaseReference("test")
-            .withClaimant("claimant")
+            .withClaimant(CLAIMANT_NAME)
             .withClaimantType("person@email.com")
             .build();
         caseData.setResTseSelectApplication(selectedApplication);
@@ -736,7 +764,7 @@ class RespondentTellSomethingElseServiceTest {
 
     private RespondentSumTypeItem createRespondentType() {
         RespondentSumType respondentSumType = new RespondentSumType();
-        respondentSumType.setRespondentName("Father Ted");
+        respondentSumType.setRespondentName(RESPONDENT_NAME);
         RespondentSumTypeItem respondentSumTypeItem = new RespondentSumTypeItem();
         respondentSumTypeItem.setValue(respondentSumType);
 
@@ -746,74 +774,80 @@ class RespondentTellSomethingElseServiceTest {
     private Map<String, String> createPersonalisation(CaseData caseData,
                                                       String selectedApplication) {
         Map<String, String> personalisation = new ConcurrentHashMap<>();
-        personalisation.put("caseNumber", caseData.getEthosCaseReference());
-        personalisation.put("claimant", caseData.getClaimant());
-        personalisation.put("respondentNames", getRespondentNames(caseData));
-        personalisation.put("hearingDate", "Not set");
-        personalisation.put("shortText", selectedApplication);
-        personalisation.put("exuiCaseDetailsLink", "exuiUrl669718251103419");
+        personalisation.put(CASE_NUMBER, caseData.getEthosCaseReference());
+        personalisation.put(CLAIMANT, caseData.getClaimant());
+        personalisation.put(RESPONDENT_NAMES, getRespondentNames(caseData));
+        personalisation.put(HEARING_DATE, NOT_SET);
+        personalisation.put(SHORT_TEXT, selectedApplication);
+        personalisation.put(EXUI_CASE_DETAILS_LINK, EXUI_URL);
+        personalisation.put(PERSONALISATION_KEY_CCD_ID, CASE_ID);
+        personalisation.put(PERSONALISATION_KEY_CASE_ID, CASE_ID);
         return personalisation;
     }
 
     @Test
     void generatesAndAddsTsePdfToDocumentCollection() {
         CaseData caseData = new CaseData();
-        caseData.setResTseSelectApplication("Amend response");
+        caseData.setResTseSelectApplication(TSE_APP_AMEND_RESPONSE);
         respondentTellSomethingElseService.generateAndAddTsePdf(caseData, "token", "typeId");
 
         List<DocumentTypeItem> documentCollection = caseData.getDocumentCollection();
         DocumentType actual = documentCollection.getFirst().getValue();
 
         DocumentType expected = DocumentType.builder()
-                .shortDescription("Amend response")
-                .dateOfCorrespondence(LocalDate.now().toString())
+                .shortDescription(TSE_APP_AMEND_RESPONSE)
+                .dateOfCorrespondence(LocalDate.now(ZoneId.of(EUROPE_LONDON)).toString())
                 .topLevelDocuments(CASE_MANAGEMENT)
                 .caseManagementDocuments(APP_TO_AMEND_RESPONSE)
                 .documentType(APP_TO_AMEND_RESPONSE)
                 .docNumber("1")
                 .build();
 
-        Assertions.assertThat(documentCollection).hasSize(1);
-        Assertions.assertThat(actual).isEqualTo(expected);
+        assertThat(documentCollection).hasSize(1);
+        assertThat(actual).isEqualTo(expected);
     }
 
     @Test
     void clearApplicationData() {
         CaseData caseData = createCaseData(TSE_APP_AMEND_RESPONSE, NO);
         tseService.clearApplicationData(caseData);
-        assertThat(caseData.getResTseSelectApplication(), is(nullValue()));
-        assertThat(caseData.getResTseCopyToOtherPartyYesOrNo(), is(nullValue()));
-        assertThat(caseData.getResTseCopyToOtherPartyTextArea(), is(nullValue()));
-        assertThat(caseData.getResTseTextBox1(), is(nullValue()));
-        assertThat(caseData.getResTseTextBox2(), is(nullValue()));
-        assertThat(caseData.getResTseTextBox3(), is(nullValue()));
-        assertThat(caseData.getResTseTextBox4(), is(nullValue()));
-        assertThat(caseData.getResTseTextBox5(), is(nullValue()));
-        assertThat(caseData.getResTseTextBox6(), is(nullValue()));
-        assertThat(caseData.getResTseTextBox7(), is(nullValue()));
-        assertThat(caseData.getResTseTextBox8(), is(nullValue()));
-        assertThat(caseData.getResTseTextBox9(), is(nullValue()));
-        assertThat(caseData.getResTseTextBox10(), is(nullValue()));
-        assertThat(caseData.getResTseTextBox11(), is(nullValue()));
-        assertThat(caseData.getResTseTextBox12(), is(nullValue()));
-        assertThat(caseData.getResTseDocument1(), is(nullValue()));
-        assertThat(caseData.getResTseDocument2(), is(nullValue()));
-        assertThat(caseData.getResTseDocument3(), is(nullValue()));
-        assertThat(caseData.getResTseDocument4(), is(nullValue()));
-        assertThat(caseData.getResTseDocument5(), is(nullValue()));
-        assertThat(caseData.getResTseDocument6(), is(nullValue()));
-        assertThat(caseData.getResTseDocument7(), is(nullValue()));
-        assertThat(caseData.getResTseDocument11(), is(nullValue()));
-        assertThat(caseData.getResTseDocument12(), is(nullValue()));
+        assertThat(caseData)
+                .extracting(
+                        CaseData::getResTseSelectApplication,
+                        CaseData::getResTseCopyToOtherPartyYesOrNo,
+                        CaseData::getResTseCopyToOtherPartyTextArea,
+                        CaseData::getResTseTextBox1,
+                        CaseData::getResTseTextBox2,
+                        CaseData::getResTseTextBox3,
+                        CaseData::getResTseTextBox4,
+                        CaseData::getResTseTextBox5,
+                        CaseData::getResTseTextBox6,
+                        CaseData::getResTseTextBox7,
+                        CaseData::getResTseTextBox8,
+                        CaseData::getResTseTextBox9,
+                        CaseData::getResTseTextBox10,
+                        CaseData::getResTseTextBox11,
+                        CaseData::getResTseTextBox12,
+                        CaseData::getResTseDocument1,
+                        CaseData::getResTseDocument2,
+                        CaseData::getResTseDocument3,
+                        CaseData::getResTseDocument4,
+                        CaseData::getResTseDocument5,
+                        CaseData::getResTseDocument6,
+                        CaseData::getResTseDocument7,
+                        CaseData::getResTseDocument11,
+                        CaseData::getResTseDocument12
+                )
+                .containsOnlyNulls();
     }
 
     @Test
     void sendEmails_shouldSendAllRelevantEmails_withoutSpy() {
-        // Arrange
+        String testCaseId = "123456";
         CaseDetails caseDetails = new CaseDetails();
-        caseDetails.setCaseId("123456");
+        caseDetails.setCaseId(testCaseId);
         CaseData caseDataWithRespondent = new CaseData();
-        caseDataWithRespondent.setResTseSelectApplication("Amend response");
+        caseDataWithRespondent.setResTseSelectApplication(TSE_APP_AMEND_RESPONSE);
         caseDataWithRespondent.setEthosCaseReference("ET-1234-5678-9012-3456");
         RespondentSumTypeItem respondentSumTypeItem = new RespondentSumTypeItem();
         RespondentSumType respondentSumType = new RespondentSumType();
@@ -833,13 +867,12 @@ class RespondentTellSomethingElseServiceTest {
         caseDataWithRespondent.setHearingCollection(List.of(hearingTypeItem));
 
         caseDetails.setCaseData(caseDataWithRespondent);
-        caseDetails.setCaseId("123456");
 
         List<CaseUserAssignment> assignments = List.of(
                 CaseUserAssignment.builder().userId("user1").caseRole("role1").build()
         );
 
-        when(caseAccessService.getCaseUserAssignmentsById("123456")).thenReturn(assignments);
+        when(caseAccessService.getCaseUserAssignmentsById(testCaseId)).thenReturn(assignments);
 
         RespondentTellSomethingElseService service = new RespondentTellSomethingElseService(
                 emailService, userIdamService, tornadoService,

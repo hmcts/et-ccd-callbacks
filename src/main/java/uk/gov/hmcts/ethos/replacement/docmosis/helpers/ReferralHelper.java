@@ -33,17 +33,17 @@ import uk.gov.hmcts.et.common.model.multiples.MultipleData;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.documents.ReferralTypeData;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.documents.ReferralTypeDocument;
 import uk.gov.hmcts.ethos.replacement.docmosis.domain.documents.TornadoDocument;
+import uk.gov.hmcts.ethos.replacement.docmosis.utils.NotificationUtils;
 
-import java.text.ParseException;
-import java.text.SimpleDateFormat;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -93,6 +93,10 @@ public final class ReferralHelper {
     private static final String DOCUMENTS = "Documents";
     private static final String CLOSE_PRE_TAG = "</pre>";
     private static final String BREAKS = "\r\n";
+    private static final DateTimeFormatter HEARING_DATE_INPUT_FORMATTER =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS", Locale.ENGLISH);
+    private static final DateTimeFormatter HEARING_DATE_OUTPUT_FORMATTER =
+            DateTimeFormatter.ofPattern(MONTH_STRING_DATE_FORMAT, Locale.ENGLISH);
 
     // Below needed to fix a typo issue introduced when referrals went live
     public static final String PARTY_NOT_RESPONDED_COMPLIED = "Party not responded/complied";
@@ -584,10 +588,10 @@ public final class ReferralHelper {
         }
 
         try {
-            Date hearingStartDate =
-                    new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS", Locale.ENGLISH).parse(earliestFutureHearingDate);
-            return new SimpleDateFormat(MONTH_STRING_DATE_FORMAT, Locale.ENGLISH).format(hearingStartDate);
-        } catch (ParseException e) {
+            LocalDateTime hearingStartDate =
+                    LocalDateTime.parse(earliestFutureHearingDate, HEARING_DATE_INPUT_FORMATTER);
+            return hearingStartDate.format(HEARING_DATE_OUTPUT_FORMATTER);
+        } catch (DateTimeParseException ex) {
             log.info("Failed to parse hearing date when creating new referral");
             return defaultValue;
         }
@@ -746,8 +750,8 @@ public final class ReferralHelper {
      * @param isNew Flag for if this is a new referral.
      */
     public static Map<String, String> buildPersonalisation(CaseData caseData, String referralNumber, boolean isNew,
-                                                           String username, String linkToExui) {
-        Map<String, String> personalisation = new ConcurrentHashMap<>();
+                                                           String username, String linkToExui, String caseId) {
+        Map<String, String> personalisation = NotificationUtils.addCaseIdToPersonalisation(null, caseId);
         personalisation.put(CASE_NUMBER, caseData.getEthosCaseReference());
         personalisation.put(EMAIL_FLAG, getEmailFlag(isNew ? caseData.getIsUrgent() : caseData.getIsUrgentReply()));
         personalisation.put(CLAIMANT, caseData.getClaimant());
@@ -772,9 +776,9 @@ public final class ReferralHelper {
      * @param isNew Flag for if this is a new referral.
      */
     public static Map<String, String> buildPersonalisation(MultipleData caseData, CaseData leadCase,
-            String referralNumber, boolean isNew, String username, String exuiLink) {
+            String referralNumber, boolean isNew, String username, String exuiLink, String caseId) {
 
-        Map<String, String> personalisation = new ConcurrentHashMap<>();
+        Map<String, String> personalisation = NotificationUtils.addCaseIdToPersonalisation(null, caseId);
         personalisation.put(CASE_NUMBER, caseData.getMultipleReference());
         personalisation.put(CLAIMANT, leadCase.getClaimant());
         personalisation.put(RESPONDENTS, getRespondentNames(leadCase));

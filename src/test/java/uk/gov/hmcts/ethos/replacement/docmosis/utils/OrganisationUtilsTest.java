@@ -9,6 +9,7 @@ import org.mockito.MockedStatic;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import uk.gov.hmcts.et.common.model.ccd.CaseData;
+import uk.gov.hmcts.et.common.model.ccd.RetrieveOrgByIdResponse;
 import uk.gov.hmcts.et.common.model.ccd.types.ChangeOrganisationRequest;
 import uk.gov.hmcts.et.common.model.ccd.types.NoticeOfChangeAnswers;
 import uk.gov.hmcts.et.common.model.ccd.types.Organisation;
@@ -34,6 +35,7 @@ final class OrganisationUtilsTest {
     private static final String TEST_RESPONDENT_NAME_2 = "Test Respondent Name 2";
     private static final String TEST_ORGANISATION_ID_1 = "Test Organisation ID 1";
     private static final String TEST_ORGANISATION_ID_2 = "Test Organisation ID 2";
+    private static final String ORGANISATION_EMAIL = "organisation@hmcts.org";
 
     private MockedStatic<OrganisationUtils> organisationUtils;
 
@@ -308,5 +310,64 @@ final class OrganisationUtilsTest {
         // when organisation id and organisation response identification are same should return true
         organisationsResponse.setOrganisationIdentifier(TEST_ORGANISATION_ID_1);
         assertThat(OrganisationUtils.hasMatchingOrganisationId(organisation, organisationsResponse)).isTrue();
+    }
+
+    @Test
+    void theHasOrganisationSuperuserEmail() {
+        organisationUtils.close();
+        // when organisation id is empty should return false
+        RetrieveOrgByIdResponse retrieveOrgByIdResponse = RetrieveOrgByIdResponse.builder().build();
+        ResponseEntity<RetrieveOrgByIdResponse> orgResponse = new ResponseEntity<>(retrieveOrgByIdResponse,
+                HttpStatus.OK);
+        assertThat(OrganisationUtils.hasOrganisationSuperuserEmail(orgResponse)).isFalse();
+        // when case id is empty should return false
+        assertThat(OrganisationUtils.hasOrganisationSuperuserEmail(orgResponse)).isFalse();
+        // when noc type is empty should return false
+        assertThat(OrganisationUtils.hasOrganisationSuperuserEmail(orgResponse)).isFalse();
+        // when organisation response is empty should return false
+        assertThat(OrganisationUtils.hasOrganisationSuperuserEmail(null)).isFalse();
+        // when organisation response status code is different from successful should return false
+        orgResponse = new ResponseEntity<>(retrieveOrgByIdResponse, HttpStatus.BAD_REQUEST);
+        assertThat(OrganisationUtils.hasOrganisationSuperuserEmail(orgResponse)).isFalse();
+        // when organisation response not has body should return false
+        orgResponse = new ResponseEntity<>(HttpStatus.OK);
+        assertThat(OrganisationUtils.hasOrganisationSuperuserEmail(orgResponse)).isFalse();
+        // when organisation response body not has superuser should return false
+        orgResponse = new ResponseEntity<>(retrieveOrgByIdResponse, HttpStatus.OK);
+        assertThat(OrganisationUtils.hasOrganisationSuperuserEmail(orgResponse)).isFalse();
+        // when superuser not has email should return false
+        retrieveOrgByIdResponse.setSuperUser(RetrieveOrgByIdResponse.SuperUser.builder().build());
+        orgResponse = new ResponseEntity<>(retrieveOrgByIdResponse, HttpStatus.OK);
+        assertThat(OrganisationUtils.hasOrganisationSuperuserEmail(orgResponse)).isFalse();
+        // when superuser has email should return true
+        retrieveOrgByIdResponse.getSuperUser().setEmail(ORGANISATION_EMAIL);
+        assertThat(OrganisationUtils.hasOrganisationSuperuserEmail(orgResponse)).isTrue();
+    }
+
+    @Test
+    void theHasOrganisationSuperuserEmailWithoutCaseId() {
+        organisationUtils.close();
+        // when organisation response is valid should return true
+        RetrieveOrgByIdResponse retrieveOrgByIdResponse = RetrieveOrgByIdResponse.builder()
+                .superUser(RetrieveOrgByIdResponse.SuperUser.builder().email(ORGANISATION_EMAIL).build())
+                .build();
+        ResponseEntity<RetrieveOrgByIdResponse> orgResponse = new ResponseEntity<>(retrieveOrgByIdResponse,
+                HttpStatus.OK);
+        assertThat(OrganisationUtils.hasOrganisationSuperuserEmail(orgResponse)).isTrue();
+        // when organisation response is empty should return false
+        assertThat(OrganisationUtils.hasOrganisationSuperuserEmail(null)).isFalse();
+        // when organisation response status code is different from successful should return false
+        orgResponse = new ResponseEntity<>(retrieveOrgByIdResponse, HttpStatus.BAD_REQUEST);
+        assertThat(OrganisationUtils.hasOrganisationSuperuserEmail(orgResponse)).isFalse();
+        // when organisation response not has body should return false
+        orgResponse = new ResponseEntity<>(HttpStatus.OK);
+        assertThat(OrganisationUtils.hasOrganisationSuperuserEmail(orgResponse)).isFalse();
+        // when organisation response body not has superuser should return false
+        orgResponse = new ResponseEntity<>(RetrieveOrgByIdResponse.builder().build(), HttpStatus.OK);
+        assertThat(OrganisationUtils.hasOrganisationSuperuserEmail(orgResponse)).isFalse();
+        // when superuser not has email should return false
+        retrieveOrgByIdResponse.setSuperUser(RetrieveOrgByIdResponse.SuperUser.builder().build());
+        orgResponse = new ResponseEntity<>(retrieveOrgByIdResponse, HttpStatus.OK);
+        assertThat(OrganisationUtils.hasOrganisationSuperuserEmail(orgResponse)).isFalse();
     }
 }

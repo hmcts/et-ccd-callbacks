@@ -1,6 +1,7 @@
 package uk.gov.hmcts.ethos.replacement.docmosis.utils;
 
 import uk.gov.hmcts.ethos.replacement.docmosis.service.EmailService;
+import uk.gov.hmcts.ethos.replacement.docmosis.service.UserService;
 import uk.gov.service.notify.NotificationClient;
 
 import static org.mockito.Mockito.mock;
@@ -8,7 +9,7 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServ
 
 public class EmailUtils extends EmailService {
     public EmailUtils() {
-        super(mock(NotificationClient.class));
+        super(mock(NotificationClient.class), mock(UserService.class));
     }
 
     @Override

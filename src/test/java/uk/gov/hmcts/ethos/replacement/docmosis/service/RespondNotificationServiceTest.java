@@ -1,5 +1,6 @@
 package uk.gov.hmcts.ethos.replacement.docmosis.service;
 
+import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -27,6 +28,7 @@ import uk.gov.hmcts.et.common.model.ccd.types.SendNotificationType;
 import uk.gov.hmcts.et.common.model.ccd.types.SendNotificationTypeItem;
 import uk.gov.hmcts.et.common.model.ccd.types.UploadedDocumentType;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.hearings.HearingSelectionService;
+import uk.gov.hmcts.ethos.replacement.docmosis.test.utils.LoggerTestUtils;
 import uk.gov.hmcts.ethos.replacement.docmosis.utils.EmailUtils;
 import uk.gov.hmcts.ethos.utils.CaseDataBuilder;
 
@@ -34,6 +36,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -58,15 +61,32 @@ import static uk.gov.hmcts.ecm.common.model.helper.Constants.NOT_VIEWED_YET;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.RESPONDENT_ONLY;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.SUBMITTED;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CASE_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CCD_ID;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 @ExtendWith(SpringExtension.class)
 class RespondNotificationServiceTest {
+
     private static final String CLAIMANT_EMAIL = "claimant@test.com";
+    private static final String CLAIMANT_NAME = "Claimant";
+    private static final String ETHOS_CASE_REFERENCE = "6000001/2026";
+    private static final String CASE_ID = "1234567890123456";
     private static final String RESPONDENT_EMAIL = "repondent@test.com";
+
     private static final String ERROR_MSG_PARTY_TO_NOTIFY_MUST_INCLUDE_SELECTED =
         "Select the party or parties to notify must include the party or parties who must respond";
+
+    private static final String REPRESENTATIVE_EMAIL = "rep@gmail.com";
+    private static final String RESPONSE_TEMPLATE_ID = "responseTemplateId";
+    private static final String NO_RESPONSE_TEMPLATE_ID = "noResponseTemplateId";
+    private static final String RESPONDENT_REPRESENTATIVE_NAME = "Respondent Representative Name";
+    private static final String RESPONDENT_REPRESENTATIVE_REPRESENTATIVE_LAST_NAME =
+            "Respondent Representative LastName";
+    private static final String NOTIFICATION_TITLE = "TEST";
+    private static final String EXUI_CASE_LINK = "exuiCaseLink";
+    private static final String CITIZEN_CASE_LINK = "citizenCaseLink";
 
     private CaseDetails caseDetails;
     private CaseData caseData;
@@ -126,15 +146,15 @@ class RespondNotificationServiceTest {
 
         caseData.setRespondNotificationFullName("John Doe");
         caseData.setClaimantType(new ClaimantType());
-        caseData.setClaimant("Claimant");
-        caseData.setEthosCaseReference("1234");
+        caseData.setClaimant(CLAIMANT_NAME);
+        caseData.setEthosCaseReference(ETHOS_CASE_REFERENCE);
 
         String uuid = String.valueOf(UUID.randomUUID());
         DynamicValueType dynamicValueType = DynamicValueType.create(uuid, "sendNotification");
         caseData.setSelectNotificationDropdown(DynamicFixedListType.of(dynamicValueType));
 
         SendNotificationType notificationType = new SendNotificationType();
-        notificationType.setSendNotificationTitle("test");
+        notificationType.setSendNotificationTitle(NOTIFICATION_TITLE);
         SendNotificationTypeItem sendNotificationTypeItem = new SendNotificationTypeItem();
         sendNotificationTypeItem.setId(uuid);
         sendNotificationTypeItem.setValue(notificationType);
@@ -177,15 +197,15 @@ class RespondNotificationServiceTest {
 
         caseData.setRespondNotificationFullName("John Doe");
         caseData.setClaimantType(new ClaimantType());
-        caseData.setClaimant("Claimant");
-        caseData.setEthosCaseReference("1234");
+        caseData.setClaimant(CLAIMANT_NAME);
+        caseData.setEthosCaseReference(ETHOS_CASE_REFERENCE);
 
         String uuid = String.valueOf(UUID.randomUUID());
         DynamicValueType dynamicValueType = DynamicValueType.create(uuid, "sendNotification");
         caseData.setSelectNotificationDropdown(DynamicFixedListType.of(dynamicValueType));
 
         SendNotificationType notificationType = new SendNotificationType();
-        notificationType.setSendNotificationTitle("test");
+        notificationType.setSendNotificationTitle(NOTIFICATION_TITLE);
         SendNotificationTypeItem sendNotificationTypeItem = new SendNotificationTypeItem();
         sendNotificationTypeItem.setId(uuid);
         sendNotificationTypeItem.setValue(notificationType);
@@ -263,9 +283,9 @@ class RespondNotificationServiceTest {
         caseData.setRespondNotificationCmoOrRequest(CASE_MANAGEMENT_ORDER);
 
         caseData.setClaimantType(new ClaimantType());
-        caseData.setClaimant("Claimant");
+        caseData.setClaimant(CLAIMANT_NAME);
         caseData.setRespondentCollection(new ArrayList<>());
-        caseData.setEthosCaseReference("1234");
+        caseData.setEthosCaseReference(ETHOS_CASE_REFERENCE);
 
         String uuid = String.valueOf(UUID.randomUUID());
         DynamicValueType dynamicValueType = DynamicValueType.create(uuid, "sendNotification");
@@ -293,15 +313,7 @@ class RespondNotificationServiceTest {
 
     @Test
     void testGetRespondNotificationMarkdownRequiredFields() {
-        SendNotificationType notificationType = new SendNotificationType();
-        notificationType.setDate("01-JAN-1970");
-        notificationType.setSendNotificationTitle("title");
-        notificationType.setSendNotificationLetter("no");
-        notificationType.setSendNotificationSubject(List.of("Judgment"));
-        notificationType.setSendNotificationNotify(BOTH_PARTIES);
-        notificationType.setSendNotificationCaseManagement("");
-        notificationType.setSendNotificationResponseTribunal("no");
-        notificationType.setSendNotificationSelectParties(BOTH_PARTIES);
+        SendNotificationType notificationType = createNotificationType();
 
         SendNotificationTypeItem notificationTypeItem = new SendNotificationTypeItem();
         String uuid = UUID.randomUUID().toString();
@@ -315,23 +327,25 @@ class RespondNotificationServiceTest {
 
         String result = respondNotificationService.getNotificationMarkDown(caseData);
 
-        String expected = "|  | |\r\n"
-            + "| --- | --- |\r\n"
-            + "| Subject | title |\r\n"
-            + "| Notification | Judgment |\r\n"
-            + "| Hearing |  |\r\n"
-            + "| Date Sent | 01-JAN-1970 |\r\n"
-            + "| Sent By | Tribunal  |\r\n"
-            + "| Case management order or request |  |\r\n"
-            + "| Response due | no |\r\n"
-            + "| Party or parties to respond | Both parties |\r\n"
-            + "| Additional Information |  |\r\n"
-            + " | Document | | \r\n"
-            + "| Description | |\r\n"
-            + "| Case management order made by |  |\r\n"
-            + "| Name |  |\r\n"
-            + "| Sent to | Both parties |\r\n"
-            + "\r\n";
+        String expected = """
+            |  | |\r
+            | --- | --- |\r
+            | Subject | title |\r
+            | Notification | Judgment |\r
+            | Hearing |  |\r
+            | Date Sent | 01-JAN-1970 |\r
+            | Sent By | Tribunal  |\r
+            | Case management order or request |  |\r
+            | Response due | no |\r
+            | Party or parties to respond | Both parties |\r
+            | Additional Information |  |\r
+             | Document | | \r
+            | Description | |\r
+            | Case management order made by |  |\r
+            | Name |  |\r
+            | Sent to | Both parties |\r
+            \r
+            """;
 
         assertEquals(expected, result);
     }
@@ -340,26 +354,76 @@ class RespondNotificationServiceTest {
     void testGetRespondNotificationMarkdownRequiredFieldsWithResponse() {
         List<DocumentTypeItem> documentTypeItems = new ArrayList<>();
         DocumentTypeItem documentTypeItem = new DocumentTypeItem();
-        documentTypeItem.setValue(createDocument("TEST.PDF", "TEST"));
+        documentTypeItem.setValue(createDocument("TEST.PDF", NOTIFICATION_TITLE));
         documentTypeItems.add(documentTypeItem);
 
-        RespondNotificationType respondNotificationType = new RespondNotificationType();
-        respondNotificationType.setRespondNotificationDate("02-JAN-1970");
-        respondNotificationType.setRespondNotificationTitle("TEST");
-        respondNotificationType.setRespondNotificationAdditionalInfo("INFO");
-        respondNotificationType.setRespondNotificationUploadDocument(documentTypeItems);
-        respondNotificationType.setRespondNotificationCmoOrRequest(CASE_MANAGEMENT_ORDER);
-        respondNotificationType.setRespondNotificationResponseRequired(YES);
-        respondNotificationType.setRespondNotificationWhoRespond(BOTH_PARTIES);
-        respondNotificationType.setRespondNotificationCaseManagementMadeBy("Judge");
-        respondNotificationType.setRespondNotificationFullName("John Doe");
-        respondNotificationType.setRespondNotificationPartyToNotify(BOTH_PARTIES);
+        RespondNotificationType respondNotificationType = createRespondNotificationType(documentTypeItems);
 
         var respondNotificationTypeItem = new GenericTypeItem<RespondNotificationType>();
         respondNotificationTypeItem.setValue(respondNotificationType);
         var respondNotificationTypeItemList = new ArrayList<GenericTypeItem<RespondNotificationType>>();
         respondNotificationTypeItemList.add(respondNotificationTypeItem);
 
+        SendNotificationType notificationType = createNotificationType(respondNotificationTypeItemList);
+
+        SendNotificationTypeItem notificationTypeItem = new SendNotificationTypeItem();
+        String uuid = UUID.randomUUID().toString();
+        notificationTypeItem.setId(uuid);
+        notificationTypeItem.setValue(notificationType);
+
+        List<SendNotificationTypeItem> notificationTypeItems = new ArrayList<>();
+        notificationTypeItems.add(notificationTypeItem);
+        caseData.setSelectNotificationDropdown(DynamicFixedListType.of(DynamicValueType.create(uuid, "")));
+        caseData.setSendNotificationCollection(notificationTypeItems);
+
+        String result = respondNotificationService.getNotificationMarkDown(caseData);
+
+        String expected = """
+            |  | |\r
+            | --- | --- |\r
+            | Subject | title |\r
+            | Notification | Judgment |\r
+            | Hearing |  |\r
+            | Date Sent | 01-JAN-1970 |\r
+            | Sent By | Tribunal  |\r
+            | Case management order or request |  |\r
+            | Response due | no |\r
+            | Party or parties to respond | Both parties |\r
+            | Additional Information |  |\r
+             | Document | | \r
+            | Description | |\r
+            | Case management order made by |  |\r
+            | Name |  |\r
+            | Sent to | Both parties |\r
+            \r
+            |  | |\r
+            | --- | --- |\r
+            | Response 1 | |\r
+            | Response from | Tribunal |\r
+            | Response date | 02-JAN-1970 |\r
+             | Supporting material | <a href="/documents/6fbf9470-f735-484a-9790-5b246b646fe2/binary" \
+            target="_blank">TEST.PDF</a>\r
+            | What's your response to the tribunal? | TEST - INFO\r
+            | Do you want to copy correspondence to the other party to satisfy the Rules of Procedure? | Yes |\r
+            """;
+        assertEquals(expected, result);
+    }
+
+    private static @NonNull SendNotificationType createNotificationType() {
+        SendNotificationType notificationType = new SendNotificationType();
+        notificationType.setDate("01-JAN-1970");
+        notificationType.setSendNotificationTitle("title");
+        notificationType.setSendNotificationLetter("no");
+        notificationType.setSendNotificationSubject(List.of("Judgment"));
+        notificationType.setSendNotificationNotify(BOTH_PARTIES);
+        notificationType.setSendNotificationCaseManagement("");
+        notificationType.setSendNotificationResponseTribunal("no");
+        notificationType.setSendNotificationSelectParties(BOTH_PARTIES);
+        return notificationType;
+    }
+
+    private static @NonNull SendNotificationType createNotificationType(
+            ArrayList<GenericTypeItem<RespondNotificationType>> respondNotificationTypeItemList) {
         SendNotificationType notificationType = new SendNotificationType();
         notificationType.setRespondNotificationTypeCollection(respondNotificationTypeItemList);
         notificationType.setDate("01-JAN-1970");
@@ -370,53 +434,30 @@ class RespondNotificationServiceTest {
         notificationType.setSendNotificationCaseManagement("");
         notificationType.setSendNotificationResponseTribunal("no");
         notificationType.setSendNotificationSelectParties(BOTH_PARTIES);
+        return notificationType;
+    }
 
-        SendNotificationTypeItem notificationTypeItem = new SendNotificationTypeItem();
-        String uuid = UUID.randomUUID().toString();
-        notificationTypeItem.setId(uuid);
-        notificationTypeItem.setValue(notificationType);
-
-        List<SendNotificationTypeItem> notificationTypeItems = new ArrayList<>();
-        notificationTypeItems.add(notificationTypeItem);
-        caseData.setSelectNotificationDropdown(DynamicFixedListType.of(DynamicValueType.create(uuid, "")));
-        caseData.setSendNotificationCollection(notificationTypeItems);
-
-        String result = respondNotificationService.getNotificationMarkDown(caseData);
-
-        String expected = "|  | |\r\n"
-            + "| --- | --- |\r\n"
-            + "| Subject | title |\r\n"
-            + "| Notification | Judgment |\r\n"
-            + "| Hearing |  |\r\n"
-            + "| Date Sent | 01-JAN-1970 |\r\n"
-            + "| Sent By | Tribunal  |\r\n"
-            + "| Case management order or request |  |\r\n"
-            + "| Response due | no |\r\n"
-            + "| Party or parties to respond | Both parties |\r\n"
-            + "| Additional Information |  |\r\n"
-            + " | Document | | \r\n"
-            + "| Description | |\r\n"
-            + "| Case management order made by |  |\r\n"
-            + "| Name |  |\r\n"
-            + "| Sent to | Both parties |\r\n"
-            + "\r\n"
-            + "|  | |\r\n"
-            + "| --- | --- |\r\n"
-            + "| Response 1 | |\r\n"
-            + "| Response from | Tribunal |\r\n"
-            + "| Response date | 02-JAN-1970 |\r\n"
-            + " | Supporting material | <a href=\"/documents/6fbf9470-f735-484a-9790-5b246b646fe2/binary\" "
-            +  "target=\"_blank\">TEST.PDF</a>\r\n"
-            + "| What's your response to the tribunal? | TEST - INFO\r\n"
-            + "| Do you want to copy correspondence to the other party to satisfy the Rules of Procedure? | Yes |\r\n";
-        assertEquals(expected, result);
+    private static @NonNull RespondNotificationType createRespondNotificationType(
+            List<DocumentTypeItem> documentTypeItems) {
+        RespondNotificationType respondNotificationType = new RespondNotificationType();
+        respondNotificationType.setRespondNotificationDate("02-JAN-1970");
+        respondNotificationType.setRespondNotificationTitle(NOTIFICATION_TITLE);
+        respondNotificationType.setRespondNotificationAdditionalInfo("INFO");
+        respondNotificationType.setRespondNotificationUploadDocument(documentTypeItems);
+        respondNotificationType.setRespondNotificationCmoOrRequest(CASE_MANAGEMENT_ORDER);
+        respondNotificationType.setRespondNotificationResponseRequired(YES);
+        respondNotificationType.setRespondNotificationWhoRespond(BOTH_PARTIES);
+        respondNotificationType.setRespondNotificationCaseManagementMadeBy("Judge");
+        respondNotificationType.setRespondNotificationFullName("John Doe");
+        respondNotificationType.setRespondNotificationPartyToNotify(BOTH_PARTIES);
+        return respondNotificationType;
     }
 
     @Test
     void testGetRespondNotificationMarkdownAllFields() {
         List<DocumentTypeItem> documentTypeItems = new ArrayList<>();
         DocumentTypeItem documentTypeItem = new DocumentTypeItem();
-        documentTypeItem.setValue(createDocument("TEST.PDF", "TEST"));
+        documentTypeItem.setValue(createDocument("TEST.PDF", NOTIFICATION_TITLE));
         documentTypeItems.add(documentTypeItem);
         documentTypeItem = new DocumentTypeItem();
         documentTypeItem.setValue(createDocument("TEST2.DOC", "TEST DOC"));
@@ -439,9 +480,7 @@ class RespondNotificationServiceTest {
         notificationType.setSendNotificationFullName2("John Doe");
         notificationType.setSendNotificationDetails("details");
         notificationType.setSendNotificationRequestMadeBy("Judge");
-
-        List<DynamicValueType> hearings = new ArrayList<>();
-        hearings.add(DynamicValueType.create("42", "1: Hearing - Barnstaple - 16 May 2022 01:00"));
+        
         DynamicFixedListType dynamicFixedListType = mock(DynamicFixedListType.class);
         when(dynamicFixedListType.getSelectedLabel()).thenReturn("1: Hearing - Barnstaple - 16 May 2022 01:00");
         notificationType.setSendNotificationSelectHearing(dynamicFixedListType);
@@ -459,49 +498,52 @@ class RespondNotificationServiceTest {
 
         String result = respondNotificationService.getNotificationMarkDown(caseData);
 
-        String expected = "|  | |\r\n"
-            + "| --- | --- |\r\n"
-            + "| Subject | title |\r\n"
-            + "| Notification | Hearing, Case management orders / requests, Judgment |\r\n"
-            + "| Hearing | 1: Hearing - Barnstaple - 16 May 2022 01:00 |\r\n"
-            + "| Date Sent | 01-JAN-1970 |\r\n"
-            + "| Sent By | Tribunal  |\r\n"
-            + "| Case management order or request | Request |\r\n"
-            + "| Response due | no |\r\n"
-            + "| Party or parties to respond | Both parties |\r\n"
-            + "| Additional Information | info |\r\n"
-            + " | Document |<a href=\"/documents/6fbf9470-f735-484a-9790-5b246b646fe2/binary\""
-            + " target=\"_blank\">TEST.PDF</a>|\r\n"
-            + "| Description |TEST|\r\n"
-            + "| Document |<a href=\"/documents/6fbf9470-f735-484a-9790-5b246b646fe2/binary\""
-            + " target=\"_blank\">TEST2.DOC</a>|\r\n"
-            + "| Description |TEST DOC|\r\n"
-            + "| Case management order made by | Judge |\r\n"
-            + "| Name | John Doe |\r\n"
-            + "| Sent to | Both parties |\r\n"
-            + "\r\n";
+        String expected = """
+            |  | |\r
+            | --- | --- |\r
+            | Subject | title |\r
+            | Notification | Hearing, Case management orders / requests, Judgment |\r
+            | Hearing | 1: Hearing - Barnstaple - 16 May 2022 01:00 |\r
+            | Date Sent | 01-JAN-1970 |\r
+            | Sent By | Tribunal  |\r
+            | Case management order or request | Request |\r
+            | Response due | no |\r
+            | Party or parties to respond | Both parties |\r
+            | Additional Information | info |\r
+             | Document |<a href="/documents/6fbf9470-f735-484a-9790-5b246b646fe2/binary" \
+            target="_blank">TEST.PDF</a>|\r
+            | Description |TEST|\r
+            | Document |<a href="/documents/6fbf9470-f735-484a-9790-5b246b646fe2/binary" \
+            target="_blank">TEST2.DOC</a>|\r
+            | Description |TEST DOC|\r
+            | Case management order made by | Judge |\r
+            | Name | John Doe |\r
+            | Sent to | Both parties |\r
+            \r
+            """;
         assertEquals(expected, result);
     }
 
     private void setUpNotifyEmail() {
         RespondentSumType respondentSumType = new RespondentSumType();
-        respondentSumType.setRespondentName("Respondent One");
+        respondentSumType.setRespondentName(RESPONDENT_REPRESENTATIVE_NAME);
         respondentSumType.setRespondentEmail(RESPONDENT_EMAIL);
 
-        caseDetails.setCaseId("1234");
+        caseDetails.setCaseId(CASE_ID);
         caseData =
             CaseDataBuilder.builder()
-                .withEthosCaseReference("1234")
-                .withClaimant("Claimant")
+                .withEthosCaseReference(ETHOS_CASE_REFERENCE)
+                .withClaimant(CLAIMANT_NAME)
                 .withClaimantType(CLAIMANT_EMAIL)
                 .withRespondent(respondentSumType)
-                .withRespondentRepresentative("Respondent One", "Rep LastName", "rep@gmail.com")
+                .withRespondentRepresentative(RESPONDENT_REPRESENTATIVE_NAME,
+                        RESPONDENT_REPRESENTATIVE_REPRESENTATIVE_LAST_NAME, REPRESENTATIVE_EMAIL)
                 .build();
-        caseData.setSendNotificationTitle("TEST");
+        caseData.setSendNotificationTitle(NOTIFICATION_TITLE);
         ReflectionTestUtils.setField(respondNotificationService,
-                "noResponseTemplateId", "noResponseTemplateId");
+                NO_RESPONSE_TEMPLATE_ID, NO_RESPONSE_TEMPLATE_ID);
         ReflectionTestUtils.setField(respondNotificationService,
-                "responseTemplateId", "responseTemplateId");
+                RESPONSE_TEMPLATE_ID, RESPONSE_TEMPLATE_ID);
 
     }
 
@@ -513,13 +555,31 @@ class RespondNotificationServiceTest {
         caseData.setRespondNotificationResponseRequired(NO);
         caseData.setEt1OnlineSubmission(YES);
         caseDetails.setCaseData(caseData);
-        SendNotificationType sendNotification = SendNotificationType.builder().sendNotificationTitle("TEST").build();
+        SendNotificationType sendNotification = SendNotificationType.builder().sendNotificationTitle(NOTIFICATION_TITLE)
+                .build();
+        when(emailService.getCitizenCaseLink(caseDetails.getCaseId())).thenReturn(CITIZEN_CASE_LINK + CASE_ID);
+        when(emailService.getExuiCaseLink(caseDetails.getCaseId())).thenReturn(EXUI_CASE_LINK + CASE_ID);
         respondNotificationService.sendNotifyEmails(caseDetails, sendNotification);
-        verify(emailService, times(1)).sendEmail(eq("noResponseTemplateId"),
-            eq(CLAIMANT_EMAIL), any());
-        verify(emailService, times(1)).sendEmail(eq("noResponseTemplateId"),
-            eq("rep@gmail.com"), any());
-
+        Map<String, String> expectedMapClaimant = Map.of(
+                "caseNumber", ETHOS_CASE_REFERENCE,
+                "environmentUrl", CITIZEN_CASE_LINK + CASE_ID,
+                "claimant", CLAIMANT_NAME,
+                "respondents", RESPONDENT_REPRESENTATIVE_NAME,
+                "notificationTitle", NOTIFICATION_TITLE,
+                PERSONALISATION_KEY_CASE_ID, CASE_ID,
+                PERSONALISATION_KEY_CCD_ID, CASE_ID);
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(NO_RESPONSE_TEMPLATE_ID, CLAIMANT_EMAIL,
+                expectedMapClaimant);
+        Map<String, String> expectedMapRepresentative = Map.of(
+                "caseNumber", ETHOS_CASE_REFERENCE,
+                "environmentUrl", EXUI_CASE_LINK + CASE_ID,
+                "claimant", CLAIMANT_NAME,
+                "respondents", RESPONDENT_REPRESENTATIVE_NAME,
+                "notificationTitle", NOTIFICATION_TITLE,
+                PERSONALISATION_KEY_CASE_ID, CASE_ID,
+                PERSONALISATION_KEY_CCD_ID, CASE_ID);
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(NO_RESPONSE_TEMPLATE_ID,
+                REPRESENTATIVE_EMAIL, expectedMapRepresentative);
     }
 
     @Test
@@ -530,11 +590,21 @@ class RespondNotificationServiceTest {
         caseData.setRespondNotificationResponseRequired(NO);
         caseData.setEt1OnlineSubmission(YES);
         caseDetails.setCaseData(caseData);
-        SendNotificationType sendNotification = SendNotificationType.builder().sendNotificationTitle("TEST").build();
+        SendNotificationType sendNotification = SendNotificationType.builder().sendNotificationTitle(NOTIFICATION_TITLE)
+                .build();
+        when(emailService.getCitizenCaseLink(caseDetails.getCaseId())).thenReturn(CITIZEN_CASE_LINK + CASE_ID);
         respondNotificationService.sendNotifyEmails(caseDetails, sendNotification);
-        verify(emailService, times(1)).sendEmail(eq("noResponseTemplateId"),
-            eq(CLAIMANT_EMAIL), any());
-        verify(emailService, times(0)).sendEmail(eq("noResponseTemplateId"),
+        Map<String, String> expectedMapClaimant = Map.of(
+                "caseNumber", ETHOS_CASE_REFERENCE,
+                "environmentUrl", CITIZEN_CASE_LINK + CASE_ID,
+                "claimant", CLAIMANT_NAME,
+                "respondents", RESPONDENT_REPRESENTATIVE_NAME,
+                "notificationTitle", NOTIFICATION_TITLE,
+                PERSONALISATION_KEY_CASE_ID, CASE_ID,
+                PERSONALISATION_KEY_CCD_ID, CASE_ID);
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(NO_RESPONSE_TEMPLATE_ID, CLAIMANT_EMAIL,
+                expectedMapClaimant);
+        verify(emailService, times(LoggerTestUtils.INTEGER_ZERO)).sendEmail(eq(NO_RESPONSE_TEMPLATE_ID),
             eq(RESPONDENT_EMAIL), any());
 
     }
@@ -547,11 +617,12 @@ class RespondNotificationServiceTest {
         caseData.setRespondNotificationResponseRequired(NO);
         caseData.getClaimantType().setClaimantEmailAddress(null);
         caseDetails.setCaseData(caseData);
-        SendNotificationType sendNotification = SendNotificationType.builder().sendNotificationTitle("TEST").build();
+        SendNotificationType sendNotification = SendNotificationType.builder().sendNotificationTitle(NOTIFICATION_TITLE)
+                .build();
         respondNotificationService.sendNotifyEmails(caseDetails, sendNotification);
-        verify(emailService, times(0)).sendEmail(eq("noResponseTemplateId"),
+        verify(emailService, times(0)).sendEmail(eq(NO_RESPONSE_TEMPLATE_ID),
             eq(CLAIMANT_EMAIL), any());
-        verify(emailService, times(0)).sendEmail(eq("noResponseTemplateId"),
+        verify(emailService, times(0)).sendEmail(eq(NO_RESPONSE_TEMPLATE_ID),
             eq(RESPONDENT_EMAIL), any());
 
     }
@@ -563,14 +634,15 @@ class RespondNotificationServiceTest {
         caseData.setRespondNotificationPartyToNotify(RESPONDENT_ONLY);
         caseData.setRespondNotificationResponseRequired(YES);
         caseDetails.setCaseData(caseData);
-        SendNotificationType sendNotification = SendNotificationType.builder().sendNotificationTitle("TEST").build();
+        SendNotificationType sendNotification = SendNotificationType.builder().sendNotificationTitle(NOTIFICATION_TITLE)
+                .build();
         respondNotificationService.sendNotifyEmails(caseDetails, sendNotification);
-        verify(emailService, times(0)).sendEmail(eq("responseTemplateId"),
+        verify(emailService, times(0)).sendEmail(eq(RESPONSE_TEMPLATE_ID),
             eq(CLAIMANT_EMAIL), any());
-        verify(emailService, times(0)).sendEmail(eq("responseTemplateId"),
+        verify(emailService, times(0)).sendEmail(eq(RESPONSE_TEMPLATE_ID),
             eq(RESPONDENT_EMAIL), any());
-        verify(emailService, times(1)).sendEmail(eq("responseTemplateId"),
-            eq("rep@gmail.com"), any());
+        verify(emailService, times(1)).sendEmail(eq(RESPONSE_TEMPLATE_ID),
+            eq(REPRESENTATIVE_EMAIL), any());
 
     }
 
@@ -582,11 +654,12 @@ class RespondNotificationServiceTest {
         caseData.setRespondNotificationResponseRequired(YES);
         caseData.getRespondentCollection().getFirst().getValue().setRespondentEmail(null);
         caseDetails.setCaseData(caseData);
-        SendNotificationType sendNotification = SendNotificationType.builder().sendNotificationTitle("TEST").build();
+        SendNotificationType sendNotification = SendNotificationType.builder().sendNotificationTitle(NOTIFICATION_TITLE)
+                .build();
         respondNotificationService.sendNotifyEmails(caseDetails, sendNotification);
-        verify(emailService, times(0)).sendEmail(eq("responseTemplateId"),
+        verify(emailService, times(0)).sendEmail(eq(RESPONSE_TEMPLATE_ID),
             eq(CLAIMANT_EMAIL), any());
-        verify(emailService, times(0)).sendEmail(eq("responseTemplateId"),
+        verify(emailService, times(0)).sendEmail(eq(RESPONSE_TEMPLATE_ID),
             eq(RESPONDENT_EMAIL), any());
 
     }

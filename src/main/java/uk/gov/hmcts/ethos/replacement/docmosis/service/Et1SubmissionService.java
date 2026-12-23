@@ -20,6 +20,7 @@ import uk.gov.hmcts.et.common.model.ccd.types.AdditionalCaseInfoType;
 import uk.gov.hmcts.et.common.model.ccd.types.UploadedDocumentType;
 import uk.gov.hmcts.ethos.replacement.docmosis.helpers.DocumentHelper;
 import uk.gov.hmcts.ethos.replacement.docmosis.helpers.FlagsImageHelper;
+import uk.gov.hmcts.ethos.replacement.docmosis.utils.NotificationUtils;
 
 import java.io.IOException;
 import java.time.LocalDate;
@@ -240,12 +241,16 @@ public class Et1SubmissionService {
     public void sendEt1ConfirmationMyHmcts(CaseDetails caseDetails, String userToken) {
         log.info("Sending ET1 confirmation email for case {}", caseDetails.getCaseId());
         UserDetails userDetails = userIdamService.getUserDetails(userToken);
-        emailService.sendEmail(et1ProfessionalSubmissionTemplateId,
-                userDetails.getEmail(),
-                Map.of(CASE_NUMBER, caseDetails.getCaseId(),
+        Map<String, Object> personalisation = NotificationUtils.addCaseIdToPersonalisation(
+                Map.of(CASE_NUMBER, isNullOrEmpty(caseDetails.getCaseData().getEthosCaseReference())
+                                ? caseDetails.getCaseId()
+                                : caseDetails.getCaseData().getEthosCaseReference(),
                         "firstName", userDetails.getFirstName(),
                         "lastName", userDetails.getLastName(),
-                        CLAIMANT, caseDetails.getCaseData().getClaimant()));
+                        CLAIMANT, caseDetails.getCaseData().getClaimant()),
+                caseDetails.getCaseId());
+
+        emailService.sendEmail(et1ProfessionalSubmissionTemplateId, userDetails.getEmail(), personalisation);
     }
 
     public void sendEt1ConfirmationClaimant(CaseDetails caseDetails, String userToken) {
@@ -255,15 +260,15 @@ public class Et1SubmissionService {
             String templateId = WELSH_LANGUAGE.equals(findLanguagePreference(caseDetails.getCaseData()))
                     ? claimantSubmissionTemplateIdWelsh
                     : claimantSubmissionTemplateId;
-            emailService.sendEmail(templateId,
-                    userDetails.getEmail(),
+            Map<String, Object> personalisation = NotificationUtils.addCaseIdToPersonalisation(
                     Map.of(CASE_NUMBER, isNullOrEmpty(caseDetails.getCaseData().getEthosCaseReference())
                                     ? caseDetails.getCaseId()
                                     : caseDetails.getCaseData().getEthosCaseReference(),
                             "firstName", userDetails.getFirstName(),
                             "lastName", userDetails.getLastName(),
-                            LINK_TO_CITIZEN_HUB, emailService.getCitizenCaseLink(caseDetails.getCaseId())
-                    ));
+                            LINK_TO_CITIZEN_HUB, emailService.getCitizenCaseLink(caseDetails.getCaseId())),
+                    caseDetails.getCaseId());
+            emailService.sendEmail(templateId, userDetails.getEmail(), personalisation);
 
         } catch (Exception e) {
             log.error("Failed to send ET1 confirmation email", e);

@@ -101,8 +101,8 @@ class TseAdmReplyServiceTest {
     private static final String ERROR_MSG_ADD_DOC_MISSING = "Select or fill the required Add document field";
 
     private static final String TEMPLATE_ID = "someTemplateId";
-    private static final String CASE_NUMBER = "Some Case Number";
-    private static final String CASE_ID = "someCaseId";
+    private static final String ETHOS_CASE_REFERENCE = "6000001/2026";
+    private static final String CASE_ID = "1234567890123456";
 
     private static final String CLAIMANT_EMAIL = "Claimant@mail.com";
     private static final String RESPONDENT_EMAIL_1 = "Respondent@mail.com";
@@ -116,6 +116,17 @@ class TseAdmReplyServiceTest {
     private static final String RESPONDENT_1 = "Respondent 1";
     private static final String RESPONDENT_2 = "Respondent 2";
     private static final String REP_EMAIL = "rep@test.com";
+    private static final String DOCUMENTS_URL = "http://dm-store:8080/documents/";
+
+    private static final String PERSONALISATION_KEY_LINK_TO_EXUI = "linkToExUI";
+    private static final String PERSONALISATION_KEY_CASE_NUMBER = "caseNumber";
+    private static final String PERSONALISATION_KEY_CASE_ID = "caseId";
+    private static final String PERSONALISATION_KEY_LINK_TO_CITIZEN_HUB = "linkToCitizenHub";
+    private static final String PERSONALISATION_KEY_CUSTOMISED_TEXT = "customisedText";
+    private static final String PERSONALISATION_KEY_CCD_ID = "ccdId";
+
+    private static final String LINK_TO_EXUI = "exuiUrl1234567890123456";
+    private static final String LINK_TO_CITIZEN_HUB = "citizenUrl1234567890123456";
 
     @BeforeEach
     void setUp() {
@@ -141,9 +152,9 @@ class TseAdmReplyServiceTest {
 
     private UploadedDocumentType createUploadedDocumentType() {
         UploadedDocumentType uploadedDocumentType = new UploadedDocumentType();
-        uploadedDocumentType.setDocumentBinaryUrl("http://dm-store:8080/documents/1234/binary");
+        uploadedDocumentType.setDocumentBinaryUrl(DOCUMENTS_URL + CASE_ID + "/binary");
         uploadedDocumentType.setDocumentFilename(FILE_NAME);
-        uploadedDocumentType.setDocumentUrl("http://dm-store:8080/documents/1234");
+        uploadedDocumentType.setDocumentUrl(DOCUMENTS_URL + CASE_ID);
         return uploadedDocumentType;
     }
 
@@ -532,7 +543,7 @@ class TseAdmReplyServiceTest {
                                          String admReplySelectPartyRespond,
                                          Boolean emailSentToClaimant,
                                          String expectedClaimantCustomText) {
-        caseData.setEthosCaseReference(CASE_NUMBER);
+        caseData.setEthosCaseReference(ETHOS_CASE_REFERENCE);
         createClaimant(caseData);
         caseData.setTseAdmReplySelectPartyNotify(admReplySelectPartyNotify);
         caseData.setTseAdmReplyRequestIsResponseRequired(admReplyIsResponseRequired);
@@ -541,6 +552,12 @@ class TseAdmReplyServiceTest {
         Map<String, Object> resultMap = tseAdmReplyService.sendNotifyEmailsToClaimant(CASE_ID, caseData, AUTH_TOKEN);
 
         if (emailSentToClaimant) {
+            assertThat(resultMap).containsEntry(PERSONALISATION_KEY_LINK_TO_EXUI, LINK_TO_EXUI)
+                    .containsEntry(PERSONALISATION_KEY_CASE_NUMBER, ETHOS_CASE_REFERENCE)
+                    .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID)
+                    .containsEntry(PERSONALISATION_KEY_LINK_TO_CITIZEN_HUB, LINK_TO_CITIZEN_HUB)
+                    .containsEntry(PERSONALISATION_KEY_CUSTOMISED_TEXT, expectedClaimantCustomText)
+                    .containsEntry(PERSONALISATION_KEY_CCD_ID, CASE_ID);
             verify(emailService, times(1)).sendEmail(TEMPLATE_ID, CLAIMANT_EMAIL, resultMap);
         } else {
             verify(emailService, never()).sendEmail(TEMPLATE_ID, CLAIMANT_EMAIL,
@@ -655,9 +672,7 @@ class TseAdmReplyServiceTest {
         caseData.setTseAdmReplySelectPartyNotify(CLAIMANT_ONLY);
         CaseDetails caseDetails = new CaseDetails();
         caseDetails.setCaseData(caseData);
-
         tseAdmReplyService.sendNotifyEmailsToRespondents(caseDetails, "testToken");
-
         verify(emailService, never()).sendEmail(any(), any(), any());
     }
 
@@ -671,7 +686,7 @@ class TseAdmReplyServiceTest {
         setRespondents();
         setRepresentative();
 
-        caseData.setEthosCaseReference(CASE_NUMBER);
+        caseData.setEthosCaseReference(ETHOS_CASE_REFERENCE);
         caseData.setTseAdmReplyIsCmoOrRequest(admReplyIsCmoOrRequest);
         caseData.setTseAdmReplyCmoIsResponseRequired(admReplyCmoIsResponseRequired);
         caseData.setTseAdmReplyCmoSelectPartyRespond(admReplyCmoSelectPartyRespond);
@@ -683,7 +698,12 @@ class TseAdmReplyServiceTest {
         when(emailNotificationService.getRespondentsAndRepsEmailAddresses(any(), any()))
                 .thenReturn(Map.of("rep@test.com", "", RESPONDENT_EMAIL_1, RESPONDENT_1));
         Map<String, Object> resultMap = tseAdmReplyService.sendNotifyEmailsToRespondents(caseDetails, AUTH_TOKEN);
-
+        assertThat(resultMap).containsEntry(PERSONALISATION_KEY_LINK_TO_EXUI, "syrUrl1234567890123456/Respondent 1")
+                .containsEntry(PERSONALISATION_KEY_CASE_NUMBER, ETHOS_CASE_REFERENCE)
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_LINK_TO_CITIZEN_HUB, LINK_TO_CITIZEN_HUB)
+                .containsEntry(PERSONALISATION_KEY_CUSTOMISED_TEXT, expectedCustomText)
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, CASE_ID);
         // Email is sent to respondent. if representative is present, email is sent to both
         // representative and respondent.
         verify(emailService).sendEmail(TEMPLATE_ID, "rep@test.com", resultMap);
@@ -692,7 +712,7 @@ class TseAdmReplyServiceTest {
 
     @Test
     void addTseAdmReplyPdfToDocCollection_addsPdfFile() {
-        caseData.setEthosCaseReference(CASE_NUMBER);
+        caseData.setEthosCaseReference(ETHOS_CASE_REFERENCE);
         caseData.setTseAdmReplyIsCmoOrRequest("Case management order");
         caseData.setTseAdmReplyCmoIsResponseRequired("Yes");
         caseData.setTseAdmReplyCmoSelectPartyRespond("Both");

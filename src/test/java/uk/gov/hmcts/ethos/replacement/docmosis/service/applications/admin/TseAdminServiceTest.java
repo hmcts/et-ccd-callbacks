@@ -31,6 +31,7 @@ import uk.gov.hmcts.et.common.model.ccd.types.TseRespondType;
 import uk.gov.hmcts.et.common.model.ccd.types.UploadedDocumentType;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.EmailService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.applications.TseService;
+import uk.gov.hmcts.ethos.replacement.docmosis.test.utils.LoggerTestUtils;
 import uk.gov.hmcts.ethos.replacement.docmosis.utils.DocumentTypeBuilder;
 import uk.gov.hmcts.ethos.replacement.docmosis.utils.EmailUtils;
 import uk.gov.hmcts.ethos.replacement.docmosis.utils.UploadedDocumentBuilder;
@@ -466,6 +467,8 @@ class TseAdminServiceTest {
         personalisation.put("name", expectedName);
         personalisation.put("linkToExUI", XUI_URL + CASE_ID);
         personalisation.put("linkToCitizenHub", CITIZEN_URL + CASE_ID);
+        personalisation.put("caseId", CASE_ID);
+        personalisation.put("ccdId", CASE_ID);
         return personalisation;
     }
 
@@ -537,8 +540,10 @@ class TseAdminServiceTest {
         tseAdminService.sendNotifyEmailsToRespondents(caseDetails);
 
         // Email will be sent to the Representative and not to respondent 2
-        verify(emailService).sendEmail(TEMPLATE_ID, "rep@test.com", expectedPersonalisation1);
-        verify(emailService, times(0)).sendEmail(TEMPLATE_ID, RESPONDENT_EMAIL, expectedPersonalisation2);
+        verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(TEMPLATE_ID, "rep@test.com",
+                expectedPersonalisation1);
+        verify(emailService, times(LoggerTestUtils.INTEGER_ZERO)).sendEmail(TEMPLATE_ID, RESPONDENT_EMAIL,
+                expectedPersonalisation2);
     }
 
     private void setRepresentative() {

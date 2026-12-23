@@ -24,6 +24,7 @@ import uk.gov.hmcts.ethos.replacement.docmosis.service.EmailService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.FeatureToggleService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.TornadoService;
 import uk.gov.hmcts.ethos.replacement.docmosis.service.UserIdamService;
+import uk.gov.hmcts.ethos.replacement.docmosis.utils.NotificationUtils;
 import uk.gov.hmcts.ethos.replacement.docmosis.utils.TSEApplicationTypeData;
 import uk.gov.service.notify.NotificationClient;
 import uk.gov.service.notify.NotificationClientException;
@@ -101,18 +102,19 @@ public class RespondentTellSomethingElseService {
     private String cyTseRespondentToClaimantTypeATemplateId;
     @Value("${template.tse.respondent.application.cyClaimant-b}")
     private String cyTseRespondentToClaimantTypeBTemplateId;
-    @Value("${template.tse.respondent.application.tribunal}")
-    private String tseNewApplicationAdminTemplateId;
+
     private static final String GIVE_DETAIL_MISSING = "Use the text box or file upload to give details.";
     private static final List<String> GROUP_B_TYPES = List.of(TSE_APP_CHANGE_PERSONAL_DETAILS,
             TSE_APP_CONSIDER_A_DECISION_AFRESH, TSE_APP_RECONSIDER_JUDGEMENT);
     private static final String DOCGEN_ERROR = "Failed to generate document for case id: %s";
 
     private static final String EMPTY_TABLE_MESSAGE = "There are no applications to view";
-    private static final String TABLE_COLUMNS_MARKDOWN =
-            "| No | Application type | Applicant | Application date | Response due | Number of responses | Status |\r\n"
-                    + "|:---------|:---------|:---------|:---------|:---------|:---------|:---------|\r\n"
-                    + "%s\r\n";
+    private static final String TABLE_COLUMNS_MARKDOWN = """
+            | No | Application type | Applicant | Application date | \
+            Response due | Number of responses | Status |\r
+            |:---------|:---------|:---------|:---------|:---------|:---------|:---------|\r
+            %s\r
+            """;
 
     private static final String TABLE_ROW_MARKDOWN = "|%s|%s|%s|%s|%s|%s|%s|\r\n";
 
@@ -218,17 +220,17 @@ public class RespondentTellSomethingElseService {
 
     private Map<String, String> buildPersonalisationTypeC(CaseDetails caseDetails) {
         CaseData caseData = caseDetails.getCaseData();
-        return Map.of(
+        return NotificationUtils.addCaseIdToPersonalisation(Map.of(
             CASE_NUMBER, caseData.getEthosCaseReference(),
             CLAIMANT, caseData.getClaimant(),
             RESPONDENT_NAMES, getRespondentNames(caseData),
             EXUI_CASE_DETAILS_LINK, emailService.getExuiCaseLink(caseDetails.getCaseId())
-        );
+        ), caseDetails.getCaseId());
     }
 
     private Map<String, String> buildPersonalisation(CaseDetails detail) {
         CaseData caseData = detail.getCaseData();
-        return Map.of(
+        return NotificationUtils.addCaseIdToPersonalisation(Map.of(
             CASE_NUMBER, caseData.getEthosCaseReference(),
             CLAIMANT, caseData.getClaimant(),
             RESPONDENT_NAMES, getRespondentNames(caseData),
@@ -236,7 +238,7 @@ public class RespondentTellSomethingElseService {
             SHORT_TEXT, caseData.getResTseSelectApplication(),
             EXUI_CASE_DETAILS_LINK, emailService.getExuiCaseLink(detail.getCaseId()),
             APPLICANT_NAME, "You"
-        );
+        ), detail.getCaseId());
     }
 
     /**
@@ -327,7 +329,7 @@ public class RespondentTellSomethingElseService {
         String citizenPortalLink = emailService.getCitizenCaseLink(
                 caseDetails.getCaseId()) + (isWelsh ? WELSH_LANGUAGE_PARAM : "");
 
-        return Map.of(
+        return NotificationUtils.addCaseIdToPersonalisation(Map.of(
                 CLAIMANT, caseData.getClaimant(),
                 RESPONDENT_NAMES, getRespondentNames(caseData),
                 CASE_NUMBER, caseData.getEthosCaseReference(),
@@ -336,7 +338,7 @@ public class RespondentTellSomethingElseService {
                 DATE_PLUS_7, datePlus7,
                 LINK_TO_DOCUMENT, documentJson,
                 LINK_TO_CITIZEN_HUB, citizenPortalLink
-        );
+        ), caseDetails.getCaseId());
     }
 
     private String getNearestHearingToReferralForClaimant(CaseData caseData, boolean isWelsh) {
@@ -383,13 +385,13 @@ public class RespondentTellSomethingElseService {
     }
 
     /**
-     * Generates and adds a pdf to summarise the respondent's TSE application to the document collection. Sets type
+     * Generates and adds a PDF to summarise the respondent's TSE application to the document collection. Sets type
      * of document to Respondent correspondence and sets the short description to a description of the application
      * type.
      *
      * @param caseData contains all the case data
      * @param userToken token used for authorisation
-     * @param caseTypeId reference which casetype the document will be uploaded to
+     * @param caseTypeId reference which case type the document will be uploaded to
      */
     public void generateAndAddTsePdf(CaseData caseData, String userToken, String caseTypeId) {
         try {

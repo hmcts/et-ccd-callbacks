@@ -175,7 +175,8 @@ public class CreateReferralController {
                     caseData.getReferentEmail(),
                     ReferralHelper.buildPersonalisation(
                             caseData, referralNumber, true, userDetails.getName(),
-                            caseLink)
+                            caseLink,
+                            caseDetails.getCaseId())
             );
 
             log.info("Event: Referral Email sent. . EventId: {}. Referral number: {}. Emailed at: {}",

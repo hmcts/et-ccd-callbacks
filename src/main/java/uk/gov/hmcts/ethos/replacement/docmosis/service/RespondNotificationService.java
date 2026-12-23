@@ -19,6 +19,7 @@ import uk.gov.hmcts.et.common.model.ccd.types.SendNotificationType;
 import uk.gov.hmcts.et.common.model.ccd.types.SendNotificationTypeItem;
 import uk.gov.hmcts.et.common.model.ccd.types.UploadedDocumentType;
 import uk.gov.hmcts.ethos.replacement.docmosis.helpers.NotificationHelper;
+import uk.gov.hmcts.ethos.replacement.docmosis.utils.NotificationUtils;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -186,9 +187,9 @@ public class RespondNotificationService {
     }
 
     /**
-     * Gets markdown containing the details of the notification responses.
+     * Gets mark down containing the details of the notification responses.
      * @param sendNotificationType notification
-     * @return markdown of responses
+     * @return mark down of responses
      */
     private String getRespondNotificationMarkdown(SendNotificationType sendNotificationType) {
         var respondNotificationTypeCollection = sendNotificationType.getRespondNotificationTypeCollection();
@@ -230,13 +231,13 @@ public class RespondNotificationService {
     private Map<String, String> buildPersonalisation(CaseDetails caseDetails, String envUrl,
                                                      String sendNotificationTitle) {
         CaseData caseData = caseDetails.getCaseData();
-        return Map.of(
+        return NotificationUtils.addCaseIdToPersonalisation(Map.of(
             "caseNumber", caseData.getEthosCaseReference(),
             "environmentUrl", envUrl,
             "claimant", caseData.getClaimant(),
             "respondents", getRespondentNames(caseData),
             "notificationTitle", sendNotificationTitle
-        );
+        ), caseDetails.getCaseId());
     }
 
     private void sendRespondentEmail(CaseData caseData, Map<String, String> emailData, RespondentSumType respondent,
@@ -322,8 +323,8 @@ public class RespondNotificationService {
         Optional<SendNotificationTypeItem> sendNotificationTypeItemOptional =
             sendNotificationService.getSendNotification(caseData);
         if (sendNotificationTypeItemOptional.isEmpty()) {
-            log.warn(caseDetails.getCaseId() + " failed to create and send notification due to missing notification "
-                + "details");
+            log.warn("{} failed to create and send notification due to missing notification details",
+                    caseDetails.getCaseId());
             return;
         }
         SendNotificationType sendNotificationType = sendNotificationTypeItemOptional.get().getValue();

@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import uk.gov.hmcts.ethos.replacement.docmosis.utils.NotificationUtils;
 import uk.gov.service.notify.NotificationClient;
 import uk.gov.service.notify.NotificationClientException;
 
@@ -15,13 +16,15 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServ
 
 /**
  * EmailService is a class that is used for sending email via the GOV.UK Notify service.
- * For more detail, please view the documentation https://docs.notifications.service.gov.uk/java.html#send-an-email
+ * For more detail, please view the documentation
+ * <a href="https://docs.notifications.service.gov.uk/java.html#send-an-email">...</a>
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class EmailService {
     private final NotificationClient emailClient;
+    private final UserService userService;
 
     @Value("${case-details-url.exui}")
     private String exuiUrl;
@@ -37,6 +40,12 @@ public class EmailService {
      * @param personalisation A map of values that contains the personalised information.
      */
     public void sendEmail(String templateId, String emailAddress, Map<String, ?> personalisation) {
+
+        if (!userService.hasAccessToCase(personalisation, emailAddress)) {
+            log.info("Email not sent, user does not have access to case for email address: {}",
+                    NotificationUtils.getCaseIdFromPersonalisation(personalisation));
+            return;
+        }
 
         String referenceId = UUID.randomUUID().toString();
         try {

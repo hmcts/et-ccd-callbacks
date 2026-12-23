@@ -39,6 +39,7 @@ import uk.gov.hmcts.ethos.utils.CaseDataBuilder;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -66,6 +67,11 @@ import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.ENGLISH_LANGUAGE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CASE_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CCD_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_EXPECTED_ROLE;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_SHOULD_CHECK_ACCESS;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CLAIMANT_SOLICITOR;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CREATOR;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_SOLICITOR;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE_PARAM;
 
@@ -558,7 +564,8 @@ class PseRespondToTribunalServiceTest {
             "caseNumber", "6000001/2023",
                 LINK_TO_EXUI, EXUI_URL + TEST_CASE_ID,
                 PERSONALISATION_KEY_CASE_ID,  TEST_CASE_ID,
-                PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID
+                PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID,
+                PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, NO
         );
 
         pseRespondToTribService.sendAcknowledgeEmail(caseDetails, AUTH_TOKEN);
@@ -607,7 +614,8 @@ class PseRespondToTribunalServiceTest {
                 "hearingDate", "25 December 2023 12:00",
                 LINK_TO_EXUI, EXUI_URL + TEST_CASE_ID,
                 PERSONALISATION_KEY_CASE_ID, TEST_CASE_ID,
-                PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID
+                PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID,
+                PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, NO
         );
 
         pseRespondToTribService.sendAcknowledgeEmail(caseDetails, AUTH_TOKEN);
@@ -634,7 +642,10 @@ class PseRespondToTribunalServiceTest {
                 "respondents", "Respondent One, Respondent Two",
                 LINK_TO_CITIZEN_HUB, CITIZEN_HUB_URL + TEST_CASE_ID,
                 PERSONALISATION_KEY_CASE_ID, TEST_CASE_ID,
-                PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID
+                PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID,
+                PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, YES,
+                PERSONALISATION_KEY_EXPECTED_ROLE, PERSONALISATION_ROLE_CREATOR + ","
+                        + PERSONALISATION_ROLE_CLAIMANT_SOLICITOR
         );
 
         pseRespondToTribService.sendClaimantEmail(caseDetails);
@@ -664,7 +675,10 @@ class PseRespondToTribunalServiceTest {
                 "respondents", "Respondent One, Respondent Two",
                 LINK_TO_CITIZEN_HUB, CITIZEN_HUB_URL + TEST_CASE_ID + WELSH_LANGUAGE_PARAM,
                 PERSONALISATION_KEY_CASE_ID, TEST_CASE_ID,
-                PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID
+                PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID,
+                PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, YES,
+                PERSONALISATION_KEY_EXPECTED_ROLE, PERSONALISATION_ROLE_CREATOR + ","
+                        + PERSONALISATION_ROLE_CLAIMANT_SOLICITOR
         );
 
         pseRespondToTribService.sendClaimantEmail(caseDetails);
@@ -726,7 +740,8 @@ class PseRespondToTribunalServiceTest {
             "hearingDate", "25 December 2023 12:00",
                 LINK_TO_EXUI, EXUI_URL + TEST_CASE_ID,
                 PERSONALISATION_KEY_CASE_ID, TEST_CASE_ID,
-                PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID
+                PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID,
+                PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, NO
         );
 
         pseRespondToTribService.sendTribunalEmail(caseDetails, RESPONDENT_TITLE);
@@ -769,7 +784,8 @@ class PseRespondToTribunalServiceTest {
             "hearingDate", "",
                 LINK_TO_EXUI, EXUI_URL + TEST_CASE_ID,
                 PERSONALISATION_KEY_CASE_ID, TEST_CASE_ID,
-                PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID
+                PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID,
+                PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, NO
         );
 
         pseRespondToTribService.sendTribunalEmail(caseDetails, RESPONDENT_TITLE);
@@ -865,7 +881,8 @@ class PseRespondToTribunalServiceTest {
                 "hearingDate", StringUtils.EMPTY,
                 LINK_TO_EXUI, EXUI_URL + TEST_CASE_ID,
                 PERSONALISATION_KEY_CASE_ID, TEST_CASE_ID,
-                PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID
+                PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID,
+                PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, NO
         );
         verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(TEMPLATE_ID, TEST_EMAIL,
                 expectedClaimantResponseConfirmationMap);
@@ -877,7 +894,8 @@ class PseRespondToTribunalServiceTest {
                 "hearingDate", StringUtils.EMPTY,
                 LINK_TO_EXUI, EXUI_URL + TEST_CASE_ID,
                 PERSONALISATION_KEY_CASE_ID, TEST_CASE_ID,
-                PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID
+                PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID,
+                PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, NO
         );
         verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(TEMPLATE_ID, TRIBUNAL_EMAIL,
                 expectedTribunalEmailMap);
@@ -909,7 +927,8 @@ class PseRespondToTribunalServiceTest {
                 "caseNumber", "6000001/2024",
                 LINK_TO_EXUI, EXUI_URL + TEST_CASE_ID,
                 PERSONALISATION_KEY_CASE_ID, TEST_CASE_ID,
-                PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID
+                PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID,
+                PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, NO
         );
         verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(TEMPLATE_ID, TEST_EMAIL,
                 expectedClaimantResponseConfirmationMap);
@@ -921,11 +940,12 @@ class PseRespondToTribunalServiceTest {
                 "hearingDate", StringUtils.EMPTY,
                 LINK_TO_EXUI, EXUI_URL + TEST_CASE_ID,
                 PERSONALISATION_KEY_CASE_ID, TEST_CASE_ID,
-                PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID
+                PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID,
+                PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, NO
         );
         verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(TEMPLATE_ID, TRIBUNAL_EMAIL,
                 expectedTribunalEmailMap);
-        Map<String, String> expectedRespondentResponseEmailMap = Map.of(
+        Map<String, Object> expectedRespondentResponseEmailMap = new HashMap<>(Map.of(
                 "caseNumber", "6000001/2024",
                 "claimant", "John Doe",
                 "respondents", "Jane Doe",
@@ -934,8 +954,11 @@ class PseRespondToTribunalServiceTest {
                 "exuiCaseDetailsLink", EXUI_URL + TEST_CASE_ID,
                 LINK_TO_EXUI, EXUI_URL + TEST_CASE_ID,
                 PERSONALISATION_KEY_CASE_ID, TEST_CASE_ID,
-                PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID
-        );
+                PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID,
+                PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, YES
+        ));
+        expectedRespondentResponseEmailMap.put(PERSONALISATION_KEY_EXPECTED_ROLE,
+                List.of(PERSONALISATION_ROLE_SOLICITOR));
         verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(TEMPLATE_ID, RESPONDENT_REP_EMAIL,
                 expectedRespondentResponseEmailMap);
     }

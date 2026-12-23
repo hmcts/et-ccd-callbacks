@@ -85,6 +85,10 @@ import static uk.gov.hmcts.ecm.common.model.helper.Constants.UPDATED;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 import static uk.gov.hmcts.ecm.common.model.helper.DocumentConstants.CASE_MANAGEMENT;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.ENGLISH_LANGUAGE;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_EXPECTED_ROLE;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_SHOULD_CHECK_ACCESS;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_DEFENDANT;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_SOLICITOR;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.TSEConstants.CLAIMANT_REP_TITLE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.utils.DocumentTypeItemUtil.createSupportingMaterial;
 import static uk.gov.hmcts.ethos.replacement.docmosis.utils.TseApplicationUtil.getGenericTseApplicationTypeItem;
@@ -141,9 +145,11 @@ class TseClaimantRepReplyServiceTest {
         doNothing().when(emailService).sendEmail(any(), any(), any());
 
         mockStatic = mockStatic(TseHelper.class, Mockito.CALLS_REAL_METHODS);
-        mockStatic.when(() -> TseHelper.getPersonalisationForResponse(any(), any(), any(), anyBoolean()))
+        mockStatic.when(() -> TseHelper.getPersonalisationForResponse(any(CaseDetails.class), any(), anyString(),
+                        anyBoolean(), anyString(), anyList()))
                 .thenReturn(Collections.emptyMap());
-        mockStatic.when(() -> TseHelper.getPersonalisationForAcknowledgement(any(), any(), anyBoolean()))
+        mockStatic.when(() -> TseHelper.getPersonalisationForAcknowledgement(any(), any(), anyBoolean(), anyString(),
+                        anyList()))
                 .thenReturn(Collections.emptyMap());
 
         caseData = CaseDataBuilder.builder()
@@ -263,7 +269,8 @@ class TseClaimantRepReplyServiceTest {
     @MethodSource("sendRespondingToApplicationEmails")
     void sendRespondingToApplicationEmails(String rule92, VerificationMode isEmailSentToRespondent,
                                            String ackEmailTemplate) {
-        mockStatic.when(() -> TseHelper.getPersonalisationForResponse(any(), any(), any(), anyBoolean()))
+        mockStatic.when(() -> TseHelper.getPersonalisationForResponse(any(), any(), any(), anyBoolean(), anyString(),
+                        anyList()))
                 .thenReturn(new ConcurrentHashMap<>());
 
         caseData.setTseResponseCopyToOtherParty(rule92);
@@ -332,7 +339,8 @@ class TseClaimantRepReplyServiceTest {
     @MethodSource("sendRespondingToApplicationEmails")
     void sendRespondingToApplicationEmailsNoRep(String rule92, VerificationMode isEmailSentToRespondent,
                                            String ackEmailTemplate) {
-        mockStatic.when(() -> TseHelper.getPersonalisationForResponse(any(), any(), any(), anyBoolean()))
+        mockStatic.when(() -> TseHelper.getPersonalisationForResponse(any(), any(), any(), anyBoolean(), anyString(),
+                        anyList()))
                 .thenReturn(new ConcurrentHashMap<>());
         caseData.setTseResponseCopyToOtherParty(rule92);
         caseData.setClaimantHearingPreference(new ClaimantHearingPreference());
@@ -512,11 +520,13 @@ class TseClaimantRepReplyServiceTest {
                 "caseNumber", CASE_NUMBER,
                 "caseId", CASE_ID,
                 "linkToCitizenHub", "syrUrl" + CASE_ID + "/1",
-                "ccdId", CASE_ID
+                "ccdId", CASE_ID,
+                PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, YES,
+                PERSONALISATION_KEY_EXPECTED_ROLE, PERSONALISATION_ROLE_DEFENDANT + ","
+                        + PERSONALISATION_ROLE_SOLICITOR
         );
         verify(emailService, times(LoggerTestUtils.INTEGER_ONE))
                 .sendEmail(REPLY_TO_TRIBUNAL_EMAIL_TO_CLAIMANT_TEMPLATE_ID, TRIBUNAL_EMAIL, personalisation);
-
     }
 
     @Test

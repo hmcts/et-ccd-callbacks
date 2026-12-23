@@ -55,6 +55,11 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServ
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.HEARING_DATE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_CITIZEN_HUB;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CASE_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_SHOULD_CHECK_ACCESS;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CLAIMANT_SOLICITOR;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CREATOR;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_DEFENDANT;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_SOLICITOR;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.RESPONDENT_NAMES;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Constants.DOCGEN_ERROR;
@@ -276,7 +281,8 @@ public class SendNotificationService {
             if (isClaimantRepresentedByMyHmctsOrganisation(caseDetails.getCaseData())) {
                 String linkEnv = emailService.getClaimantRepExuiCaseNotificationsLink(
                         caseDetails.getCaseId());
-                personalisation = buildPersonalisation(caseDetails, linkEnv);
+                personalisation = buildPersonalisation(caseDetails, linkEnv, YES,
+                        List.of(PERSONALISATION_ROLE_CLAIMANT_SOLICITOR));
                 // with shared case there's going to be multiple claimant representatives
                 emailNotificationService.getCaseClaimantSolicitorEmails(caseUserAssignments).stream()
                         .filter(email -> email != null && !email.isEmpty())
@@ -290,7 +296,8 @@ public class SendNotificationService {
                 // Send notification to the claimant only if the claimant is a system user
                 if (!isClaimantNonSystemUser(caseData) && !isNullOrEmpty(claimantEmailAddress)) {
                     emailService.sendEmail(claimantSendNotificationTemplateId, claimantEmailAddress,
-                            buildPersonalisation(caseDetails, emailService.getCitizenCaseLink(caseId)));
+                            buildPersonalisation(caseDetails, emailService.getCitizenCaseLink(caseId), YES,
+                                    List.of(PERSONALISATION_ROLE_CREATOR, PERSONALISATION_ROLE_CLAIMANT_SOLICITOR)));
                 }
             }
         }
@@ -354,7 +361,8 @@ public class SendNotificationService {
                                                  List<CaseUserAssignment> assignments) {
         CaseData caseData = caseDetails.getCaseData();
         Map<String, String> exuiEmailData = buildPersonalisation(caseDetails,
-                emailService.getExuiCaseLink(caseDetails.getCaseId()));
+                emailService.getExuiCaseLink(caseDetails.getCaseId()), YES,
+                List.of(PERSONALISATION_ROLE_DEFENDANT, PERSONALISATION_ROLE_SOLICITOR));
         Set<String> sentEmails = new HashSet<>();
 
         if (CollectionUtils.isNotEmpty(caseData.getRespondentCollection())) {
@@ -400,7 +408,8 @@ public class SendNotificationService {
             }
             Map<String, String> personalisation = buildPersonalisation(caseDetails,
                     emailService.getRespondentCitizenCaseLink(
-                            caseId, respondentItem.getId(), isWelshRespondent(respondentItem.getValue())));
+                            caseId, respondentItem.getId(), isWelshRespondent(respondentItem.getValue())), YES,
+                    List.of(PERSONALISATION_ROLE_DEFENDANT, PERSONALISATION_ROLE_SOLICITOR));
             sendRespondentNotificationEmail(personalisation, respondentEmail, sentEmails);
         });
     }
@@ -425,11 +434,15 @@ public class SendNotificationService {
         emailService.sendEmail(respondentSendNotificationTemplateId, email, emailData);
     }
 
-    private Map<String, String> buildPersonalisation(CaseDetails caseDetails, String envUrl) {
-        return NotificationUtils.addCaseIdToPersonalisation(Map.of(CASE_NUMBER,
+    private Map<String, String> buildPersonalisation(CaseDetails caseDetails,
+                                                     String envUrl,
+                                                     String shouldCheckAccess,
+                                                     List<String> expectedRoles) {
+        return NotificationUtils.addCaseIdToStringPersonalisation(Map.of(CASE_NUMBER,
                 caseDetails.getCaseData().getEthosCaseReference(), "sendNotificationTitle",
                 caseDetails.getCaseData().getSendNotificationTitle(), "environmentUrl", envUrl,
-                PERSONALISATION_KEY_CASE_ID, caseDetails.getCaseId()), caseDetails.getCaseId());
+                PERSONALISATION_KEY_CASE_ID, caseDetails.getCaseId()), caseDetails.getCaseId(), shouldCheckAccess,
+                expectedRoles);
     }
 
     public void notify(CaseDetails caseDetails) {
@@ -449,6 +462,7 @@ public class SendNotificationService {
 
         emailData.remove(LINK_TO_CITIZEN_HUB);
         emailData.put(EXUI_HEARING_DOCUMENTS_LINK, emailService.getExuiHearingDocumentsLink(caseId));
+        emailData.replace(PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, NO);
         emailService.sendEmail(bundlesSubmittedNotificationForTribunalTemplateId,
                 caseDetails.getCaseData().getTribunalCorrespondenceEmail(),
                 emailData
@@ -524,7 +538,7 @@ public class SendNotificationService {
         emailData.put(CASE_NUMBER, caseData.getEthosCaseReference());
         emailData.put(RESPONDENT_NAMES, caseData.getRespondent());
         emailData.put(HEARING_DATE, caseData.getTargetHearingDate());
-        return NotificationUtils.addCaseIdToPersonalisation(emailData, caseId);
+        return NotificationUtils.addCaseIdToStringPersonalisation(emailData, caseId, NO, List.of());
     }
 
     @NotNull
@@ -535,7 +549,8 @@ public class SendNotificationService {
         emailData.put(RESPONDENT_NAMES, caseData.getRespondent());
         emailData.put(HEARING_DATE, caseData.getTargetHearingDate());
         emailData.put(LINK_TO_CITIZEN_HUB, emailService.getCitizenCaseLink(caseId));
-        return NotificationUtils.addCaseIdToPersonalisation(emailData, caseId);
+        return NotificationUtils.addCaseIdToStringPersonalisation(emailData, caseId, YES,
+                List.of(PERSONALISATION_ROLE_CREATOR, PERSONALISATION_ROLE_CLAIMANT_SOLICITOR));
     }
 
     public DocumentInfo createNotificationSummary(CaseData caseData, String userToken, String caseTypeId) {

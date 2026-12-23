@@ -68,6 +68,12 @@ import static uk.gov.hmcts.ecm.common.model.helper.Constants.TSE_APP_CHANGE_PERS
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.TSE_APP_CLAIMANT_NOT_COMPLIED;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.TSE_APP_CONSIDER_A_DECISION_AFRESH;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_EXPECTED_ROLE;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_SHOULD_CHECK_ACCESS;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CLAIMANT_SOLICITOR;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CREATOR;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_DEFENDANT;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_SOLICITOR;
 
 @ExtendWith(SpringExtension.class)
 class TseAdminServiceTest {
@@ -430,7 +436,9 @@ class TseAdminServiceTest {
 
         Map<String, String> expectedPersonalisationClaimant =
             createPersonalisation(caseData, CLAIMANT_FIRSTNAME + " " + CLAIMANT_LASTNAME);
-
+        expectedPersonalisationClaimant.put(PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, YES);
+        expectedPersonalisationClaimant.put(PERSONALISATION_KEY_EXPECTED_ROLE, PERSONALISATION_ROLE_CREATOR + ","
+                + PERSONALISATION_ROLE_CLAIMANT_SOLICITOR);
         tseAdminService.sendEmailToClaimant(CASE_ID, caseData);
         if (!RESPONDENT_ONLY.equals(partyNotified)) {
             verify(emailService).sendEmail(TEMPLATE_ID, CLAIMANT_EMAIL, expectedPersonalisationClaimant);
@@ -531,11 +539,11 @@ class TseAdminServiceTest {
         caseDetails.setCaseData(caseData);
         caseDetails.setCaseId(CASE_ID);
 
-        Map<String, String> expectedPersonalisation1 =
-                createPersonalisation(caseData, "Respondent 1");
-
-        Map<String, String> expectedPersonalisation2 =
-                createPersonalisation(caseData, "Respondent 2");
+        Map<String, String> expectedPersonalisation1 = createPersonalisation(caseData, "Respondent 1");
+        expectedPersonalisation1.put(PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, YES);
+        expectedPersonalisation1.put(PERSONALISATION_KEY_EXPECTED_ROLE, PERSONALISATION_ROLE_DEFENDANT + ","
+                + PERSONALISATION_ROLE_SOLICITOR);
+        Map<String, String> expectedPersonalisation2 = createPersonalisation(caseData, "Respondent 2");
 
         tseAdminService.sendNotifyEmailsToRespondents(caseDetails);
 

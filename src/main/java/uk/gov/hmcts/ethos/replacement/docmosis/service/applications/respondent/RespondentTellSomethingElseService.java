@@ -63,6 +63,11 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServ
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_DOCUMENT;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.NOT_SET;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.NOT_SET_CY;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_SHOULD_CHECK_ACCESS;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CLAIMANT_SOLICITOR;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CREATOR;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_DEFENDANT;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_SOLICITOR;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.RESPONDENT_NAMES;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.SHORT_TEXT;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE;
@@ -178,7 +183,9 @@ public class RespondentTellSomethingElseService {
         Set<CaseUserAssignment> assignments =
                 caseAccessService.filterCaseAssignmentsByOrgId(caseUserAssignments, userDetails);
         if (assignments.isEmpty()) {
-            emailService.sendEmail(templateId, userDetails.getEmail(), personalisation);
+            Map<String, String> assignedPersonalisation = new HashMap<>(personalisation);
+            assignedPersonalisation.replace(PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, NO);
+            emailService.sendEmail(templateId, userDetails.getEmail(), assignedPersonalisation);
             return;
         }
         emailNotificationService.getRespondentSolicitorEmails(assignments.stream().toList())
@@ -220,17 +227,17 @@ public class RespondentTellSomethingElseService {
 
     private Map<String, String> buildPersonalisationTypeC(CaseDetails caseDetails) {
         CaseData caseData = caseDetails.getCaseData();
-        return NotificationUtils.addCaseIdToPersonalisation(Map.of(
+        return NotificationUtils.addCaseIdToStringPersonalisation(Map.of(
             CASE_NUMBER, caseData.getEthosCaseReference(),
             CLAIMANT, caseData.getClaimant(),
             RESPONDENT_NAMES, getRespondentNames(caseData),
             EXUI_CASE_DETAILS_LINK, emailService.getExuiCaseLink(caseDetails.getCaseId())
-        ), caseDetails.getCaseId());
+        ), caseDetails.getCaseId(), YES, List.of(PERSONALISATION_ROLE_DEFENDANT, PERSONALISATION_ROLE_SOLICITOR));
     }
 
     private Map<String, String> buildPersonalisation(CaseDetails detail) {
         CaseData caseData = detail.getCaseData();
-        return NotificationUtils.addCaseIdToPersonalisation(Map.of(
+        return NotificationUtils.addCaseIdToStringPersonalisation(Map.of(
             CASE_NUMBER, caseData.getEthosCaseReference(),
             CLAIMANT, caseData.getClaimant(),
             RESPONDENT_NAMES, getRespondentNames(caseData),
@@ -238,7 +245,7 @@ public class RespondentTellSomethingElseService {
             SHORT_TEXT, caseData.getResTseSelectApplication(),
             EXUI_CASE_DETAILS_LINK, emailService.getExuiCaseLink(detail.getCaseId()),
             APPLICANT_NAME, "You"
-        ), detail.getCaseId());
+        ), detail.getCaseId(), YES, List.of(PERSONALISATION_ROLE_DEFENDANT, PERSONALISATION_ROLE_SOLICITOR));
     }
 
     /**
@@ -338,7 +345,8 @@ public class RespondentTellSomethingElseService {
                 DATE_PLUS_7, datePlus7,
                 LINK_TO_DOCUMENT, documentJson,
                 LINK_TO_CITIZEN_HUB, citizenPortalLink
-        ), caseDetails.getCaseId());
+        ), caseDetails.getCaseId(), YES,
+                List.of(PERSONALISATION_ROLE_CREATOR, PERSONALISATION_ROLE_CLAIMANT_SOLICITOR));
     }
 
     private String getNearestHearingToReferralForClaimant(CaseData caseData, boolean isWelsh) {

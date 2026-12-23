@@ -19,8 +19,10 @@ import uk.gov.service.notify.NotificationClientException;
 import java.io.IOException;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Map;
 
+import static uk.gov.hmcts.ecm.common.model.helper.Constants.NO;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_NUMBER;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CLAIMANT;
@@ -113,12 +115,11 @@ public class DraftAndSignJudgementService {
                 USER_NAME, reportDataService.getUserFullName(userToken),
                 LINK_TO_DOCUMENT, getLinkToDocument(judgement, userToken)
         );
-        return NotificationUtils.addCaseIdToPersonalisation(personalisation, caseDetails.getCaseId());
+        return NotificationUtils.addCaseIdToPersonalisation(personalisation, caseDetails.getCaseId(), NO, List.of());
     }
 
-    private JSONObject getLinkToDocument(
-        DraftAndSignJudgement judgement,
-        String userToken
+    private JSONObject getLinkToDocument(DraftAndSignJudgement judgement,
+                                         String userToken
     ) throws NotificationClientException {
         if (CollectionUtils.isEmpty(judgement.getDraftAndSignJudgementDocuments())) {
             throw new IllegalStateException(ERROR_MSG_MISSING_DOC);

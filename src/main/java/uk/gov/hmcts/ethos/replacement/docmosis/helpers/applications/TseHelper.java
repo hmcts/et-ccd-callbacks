@@ -314,7 +314,9 @@ public final class TseHelper {
     public static Map<String, Object> getPersonalisationForResponse(CaseDetails caseDetails,
                                                                     byte[] document,
                                                                     String citizenUrl,
-                                                                    boolean isWelsh)
+                                                                    boolean isWelsh,
+                                                                    String shouldCheckAccess,
+                                                                    List<String> expectedRoles)
             throws NotificationClientException {
         CaseData caseData = caseDetails.getCaseData();
         GenericTseApplicationType selectedApplication = getRespondentSelectedApplicationType(caseData);
@@ -330,7 +332,7 @@ public final class TseHelper {
                 new RetentionPeriodDuration(52, ChronoUnit.WEEKS));
 
         Map<String, Object> personalisation = NotificationUtils.addCaseIdToPersonalisation(null,
-                caseDetails.getCaseId());
+                caseDetails.getCaseId(), shouldCheckAccess, expectedRoles);
         personalisation.put(LINK_TO_CITIZEN_HUB, linkToCitizenHub);
         personalisation.put(CASE_NUMBER, caseData.getEthosCaseReference());
         personalisation.put(APPLICATION_TYPE, applicationType);
@@ -343,8 +345,11 @@ public final class TseHelper {
         return personalisation;
     }
 
-    public static Map<String, Object> getPersonalisationForAcknowledgement(CaseDetails caseDetails, String exuiUrl,
-                                                                           boolean isClaimantRep) {
+    public static Map<String, Object> getPersonalisationForAcknowledgement(CaseDetails caseDetails,
+                                                                           String exuiUrl,
+                                                                           boolean isClaimantRep,
+                                                                           String shouldSendNotification,
+                                                                           List<String> expectedRoles) {
         CaseData caseData = caseDetails.getCaseData();
         GenericTseApplicationType selectedApplication;
 
@@ -361,7 +366,8 @@ public final class TseHelper {
                 SHORT_TEXT, selectedApplication.getType(),
                 LINK_TO_EXUI, exuiUrl
         );
-        return NotificationUtils.addCaseIdToPersonalisation(personalisation, caseDetails.getCaseId());
+        return NotificationUtils.addCaseIdToPersonalisation(personalisation, caseDetails.getCaseId(),
+                shouldSendNotification, expectedRoles);
     }
 
     private static List<GenericTypeItem<DocumentType>> getUploadedDocList(

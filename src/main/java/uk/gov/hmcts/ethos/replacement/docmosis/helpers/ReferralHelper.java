@@ -57,6 +57,10 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServ
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.DATE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.EMAIL_FLAG;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_EXUI;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CLAIMANT_SOLICITOR;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CREATOR;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_DEFENDANT;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_SOLICITOR;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.RESPONDENTS;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Constants.EMPTY_STRING;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Constants.MONTH_STRING_DATE_FORMAT;
@@ -751,7 +755,11 @@ public final class ReferralHelper {
      */
     public static Map<String, String> buildPersonalisation(CaseData caseData, String referralNumber, boolean isNew,
                                                            String username, String linkToExui, String caseId) {
-        Map<String, String> personalisation = NotificationUtils.addCaseIdToPersonalisation(null, caseId);
+        Map<String, String> personalisation = NotificationUtils.addCaseIdToStringPersonalisation(null,
+                caseId, YES, List.of(PERSONALISATION_ROLE_CREATOR,
+                        PERSONALISATION_ROLE_CLAIMANT_SOLICITOR,
+                        PERSONALISATION_ROLE_DEFENDANT,
+                        PERSONALISATION_ROLE_SOLICITOR));
         personalisation.put(CASE_NUMBER, caseData.getEthosCaseReference());
         personalisation.put(EMAIL_FLAG, getEmailFlag(isNew ? caseData.getIsUrgent() : caseData.getIsUrgentReply()));
         personalisation.put(CLAIMANT, caseData.getClaimant());
@@ -778,7 +786,11 @@ public final class ReferralHelper {
     public static Map<String, String> buildPersonalisation(MultipleData caseData, CaseData leadCase,
             String referralNumber, boolean isNew, String username, String exuiLink, String caseId) {
 
-        Map<String, String> personalisation = NotificationUtils.addCaseIdToPersonalisation(null, caseId);
+        Map<String, String> personalisation = NotificationUtils.addCaseIdToStringPersonalisation(null,
+                caseId, YES, List.of(PERSONALISATION_ROLE_CREATOR,
+                        PERSONALISATION_ROLE_CLAIMANT_SOLICITOR,
+                        PERSONALISATION_ROLE_DEFENDANT,
+                        PERSONALISATION_ROLE_SOLICITOR));
         personalisation.put(CASE_NUMBER, caseData.getMultipleReference());
         personalisation.put(CLAIMANT, leadCase.getClaimant());
         personalisation.put(RESPONDENTS, getRespondentNames(leadCase));

@@ -99,6 +99,10 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServ
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.NOT_SET_CY;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CASE_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CCD_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_EXPECTED_ROLE;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_SHOULD_CHECK_ACCESS;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_DEFENDANT;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_SOLICITOR;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.RESPONDENT_NAMES;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.SHORT_TEXT;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE;
@@ -314,6 +318,9 @@ class RespondentTellSomethingElseServiceTest {
         when(emailNotificationService.getRespondentSolicitorEmails(anyList()))
                 .thenReturn(Set.of(LEGAL_REP_EMAIL));
         respondentTellSomethingElseService.sendAcknowledgeEmail(caseDetails, AUTH_TOKEN, Collections.emptyList());
+        expectedPersonalisation.put(PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, YES);
+        expectedPersonalisation.put(PERSONALISATION_KEY_EXPECTED_ROLE, PERSONALISATION_ROLE_DEFENDANT + ","
+                + PERSONALISATION_ROLE_SOLICITOR);
 
         verify(emailService).sendEmail(expectedTemplateId, LEGAL_REP_EMAIL, expectedPersonalisation);
     }
@@ -376,7 +383,9 @@ class RespondentTellSomethingElseServiceTest {
 
         Map<String, String> expectedPersonalisation = createPersonalisation(caseData, selectedApplication);
         expectedPersonalisation.put(APPLICANT_NAME, "You");
-
+        expectedPersonalisation.put(PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, YES);
+        expectedPersonalisation.put(PERSONALISATION_KEY_EXPECTED_ROLE, PERSONALISATION_ROLE_DEFENDANT + ","
+                + PERSONALISATION_ROLE_SOLICITOR);
         verify(emailService).sendEmail(expectedTemplateId, "respSolicitor@test.com", expectedPersonalisation);
         verify(emailService).sendEmail(expectedTemplateId, LEGAL_REP_EMAIL, expectedPersonalisation);
     }
@@ -394,11 +403,12 @@ class RespondentTellSomethingElseServiceTest {
             RESPONDENT_NAMES, getRespondentNames(caseData),
             EXUI_CASE_DETAILS_LINK, EXUI_URL,
             PERSONALISATION_KEY_CCD_ID, CASE_ID,
-            PERSONALISATION_KEY_CASE_ID, CASE_ID
+            PERSONALISATION_KEY_CASE_ID, CASE_ID,
+            PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, NO,
+            PERSONALISATION_KEY_EXPECTED_ROLE, PERSONALISATION_ROLE_DEFENDANT + ","
+                    + PERSONALISATION_ROLE_SOLICITOR
         );
-
         respondentTellSomethingElseService.sendAcknowledgeEmail(caseDetails, AUTH_TOKEN, Collections.emptyList());
-
         verify(emailService).sendEmail(TEMPLATE_ID_C, LEGAL_REP_EMAIL, expectedPersonalisation);
     }
 

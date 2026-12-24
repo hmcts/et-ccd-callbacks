@@ -23,10 +23,9 @@ import java.util.Map;
 
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.NO;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLES_DEFENDANT_AND_RESPONDENT_SOLICITOR;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CLAIMANT_SOLICITOR;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CREATOR;
-import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_DEFENDANT;
-import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_SOLICITOR;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.NotificationHelper.getRespondentRepresentative;
 
 @Service
@@ -172,7 +171,7 @@ public class CaseLinksEmailService {
                 CASE_LINK, emailService.getExuiCaseLink(caseId)
         );
         return NotificationUtils.addCaseIdToPersonalisation(repPersonalisation, caseId, YES,
-                List.of(PERSONALISATION_ROLE_DEFENDANT, PERSONALISATION_ROLE_SOLICITOR));
+                PERSONALISATION_ROLES_DEFENDANT_AND_RESPONDENT_SOLICITOR);
     }
 
     private void sendEmailToUnrepresentedRespondent(String caseId,
@@ -204,6 +203,6 @@ public class CaseLinksEmailService {
                 CASE_LINK, StringUtils.EMPTY
         );
         return NotificationUtils.addCaseIdToPersonalisation(respondentPersonalisation, caseId, YES,
-                List.of(PERSONALISATION_ROLE_DEFENDANT, PERSONALISATION_ROLE_SOLICITOR));
+                PERSONALISATION_ROLES_DEFENDANT_AND_RESPONDENT_SOLICITOR);
     }
 }

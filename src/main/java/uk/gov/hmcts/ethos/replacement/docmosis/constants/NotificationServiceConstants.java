@@ -1,5 +1,7 @@
 package uk.gov.hmcts.ethos.replacement.docmosis.constants;
 
+import java.util.List;
+
 public final class NotificationServiceConstants {
 
     public static final String CASE_NUMBER = "caseNumber";
@@ -11,6 +13,43 @@ public final class NotificationServiceConstants {
     public static final String PERSONALISATION_ROLE_CLAIMANT_SOLICITOR = "CLAIMANTSOLICITOR";
     public static final String PERSONALISATION_ROLE_DEFENDANT = "DEFENDANT";
     public static final String PERSONALISATION_ROLE_SOLICITOR = "SOLICITOR";
+    public static final String PERSONALISATION_ROLE_SOLICITOR_A = "SOLICITORA";
+    public static final String PERSONALISATION_ROLE_SOLICITOR_B = "SOLICITORB";
+    public static final String PERSONALISATION_ROLE_SOLICITOR_C = "SOLICITORC";
+    public static final String PERSONALISATION_ROLE_SOLICITOR_D = "SOLICITORD";
+    public static final String PERSONALISATION_ROLE_SOLICITOR_E = "SOLICITORE";
+    public static final String PERSONALISATION_ROLE_SOLICITOR_F = "SOLICITORF";
+    public static final String PERSONALISATION_ROLE_SOLICITOR_G = "SOLICITORG";
+    public static final String PERSONALISATION_ROLE_SOLICITOR_H = "SOLICITORH";
+    public static final String PERSONALISATION_ROLE_SOLICITOR_I = "SOLICITORI";
+    public static final String PERSONALISATION_ROLE_SOLICITOR_J = "SOLICITORJ";
+    public static final List<String> PERSONALISATION_ROLES_RESPONDENT_SOLICITOR = List.of(
+            PERSONALISATION_ROLE_SOLICITOR_A,
+            PERSONALISATION_ROLE_SOLICITOR_B,
+            PERSONALISATION_ROLE_SOLICITOR_C,
+            PERSONALISATION_ROLE_SOLICITOR_D,
+            PERSONALISATION_ROLE_SOLICITOR_E,
+            PERSONALISATION_ROLE_SOLICITOR_F,
+            PERSONALISATION_ROLE_SOLICITOR_G,
+            PERSONALISATION_ROLE_SOLICITOR_H,
+            PERSONALISATION_ROLE_SOLICITOR_I,
+            PERSONALISATION_ROLE_SOLICITOR_J);
+    public static final List<String> PERSONALISATION_ROLES_DEFENDANT_AND_RESPONDENT_SOLICITOR = List.of(
+            PERSONALISATION_ROLE_DEFENDANT,
+            PERSONALISATION_ROLE_SOLICITOR_A,
+            PERSONALISATION_ROLE_SOLICITOR_B,
+            PERSONALISATION_ROLE_SOLICITOR_C,
+            PERSONALISATION_ROLE_SOLICITOR_D,
+            PERSONALISATION_ROLE_SOLICITOR_E,
+            PERSONALISATION_ROLE_SOLICITOR_F,
+            PERSONALISATION_ROLE_SOLICITOR_G,
+            PERSONALISATION_ROLE_SOLICITOR_H,
+            PERSONALISATION_ROLE_SOLICITOR_I,
+            PERSONALISATION_ROLE_SOLICITOR_J);
+    public static final List<String> PERSONALISATION_ROLES_DEFENDANT_CREATOR_SOLICITOR = List.of(
+            PERSONALISATION_ROLE_DEFENDANT,
+            PERSONALISATION_ROLE_CREATOR,
+            PERSONALISATION_ROLE_SOLICITOR);
     public static final String CLAIMANT = "claimant";
     public static final String RESPONDENTS = "respondents";
     public static final String RESPONDENT_NAMES = "respondentNames";

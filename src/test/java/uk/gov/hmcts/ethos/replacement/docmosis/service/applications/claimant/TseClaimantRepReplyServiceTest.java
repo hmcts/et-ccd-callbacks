@@ -87,8 +87,7 @@ import static uk.gov.hmcts.ecm.common.model.helper.DocumentConstants.CASE_MANAGE
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.ENGLISH_LANGUAGE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_EXPECTED_ROLE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_SHOULD_CHECK_ACCESS;
-import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_DEFENDANT;
-import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_SOLICITOR;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLES_DEFENDANT_AND_RESPONDENT_SOLICITOR;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.TSEConstants.CLAIMANT_REP_TITLE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.utils.DocumentTypeItemUtil.createSupportingMaterial;
 import static uk.gov.hmcts.ethos.replacement.docmosis.utils.TseApplicationUtil.getGenericTseApplicationTypeItem;
@@ -522,8 +521,8 @@ class TseClaimantRepReplyServiceTest {
                 "linkToCitizenHub", "syrUrl" + CASE_ID + "/1",
                 "ccdId", CASE_ID,
                 PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, YES,
-                PERSONALISATION_KEY_EXPECTED_ROLE, PERSONALISATION_ROLE_DEFENDANT + ","
-                        + PERSONALISATION_ROLE_SOLICITOR
+                PERSONALISATION_KEY_EXPECTED_ROLE, PERSONALISATION_ROLES_DEFENDANT_AND_RESPONDENT_SOLICITOR.toString()
+                        .replace("[", "").replace("]", "")
         );
         verify(emailService, times(LoggerTestUtils.INTEGER_ONE))
                 .sendEmail(REPLY_TO_TRIBUNAL_EMAIL_TO_CLAIMANT_TEMPLATE_ID, TRIBUNAL_EMAIL, personalisation);

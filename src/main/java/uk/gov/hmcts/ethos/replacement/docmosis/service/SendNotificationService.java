@@ -56,10 +56,9 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServ
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_CITIZEN_HUB;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CASE_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_SHOULD_CHECK_ACCESS;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLES_DEFENDANT_AND_RESPONDENT_SOLICITOR;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CLAIMANT_SOLICITOR;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CREATOR;
-import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_DEFENDANT;
-import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_SOLICITOR;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.RESPONDENT_NAMES;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Constants.DOCGEN_ERROR;
@@ -362,7 +361,7 @@ public class SendNotificationService {
         CaseData caseData = caseDetails.getCaseData();
         Map<String, String> exuiEmailData = buildPersonalisation(caseDetails,
                 emailService.getExuiCaseLink(caseDetails.getCaseId()), YES,
-                List.of(PERSONALISATION_ROLE_DEFENDANT, PERSONALISATION_ROLE_SOLICITOR));
+                PERSONALISATION_ROLES_DEFENDANT_AND_RESPONDENT_SOLICITOR);
         Set<String> sentEmails = new HashSet<>();
 
         if (CollectionUtils.isNotEmpty(caseData.getRespondentCollection())) {
@@ -409,7 +408,7 @@ public class SendNotificationService {
             Map<String, String> personalisation = buildPersonalisation(caseDetails,
                     emailService.getRespondentCitizenCaseLink(
                             caseId, respondentItem.getId(), isWelshRespondent(respondentItem.getValue())), YES,
-                    List.of(PERSONALISATION_ROLE_DEFENDANT, PERSONALISATION_ROLE_SOLICITOR));
+                    PERSONALISATION_ROLES_DEFENDANT_AND_RESPONDENT_SOLICITOR);
             sendRespondentNotificationEmail(personalisation, respondentEmail, sentEmails);
         });
     }

@@ -36,10 +36,10 @@ import static uk.gov.hmcts.ecm.common.model.helper.Constants.ENGLANDWALES_CASE_T
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_EXPECTED_ROLE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_SHOULD_CHECK_ACCESS;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLES_RESPONDENT_SOLICITOR;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CLAIMANT_SOLICITOR;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CREATOR;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_DEFENDANT;
-import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_SOLICITOR;
 
 @ExtendWith(SpringExtension.class)
 class ReferralServiceTest {
@@ -178,7 +178,7 @@ class ReferralServiceTest {
         expected.put(PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, YES);
         expected.put(PERSONALISATION_KEY_EXPECTED_ROLE, PERSONALISATION_ROLE_CREATOR + ","
                 + PERSONALISATION_ROLE_CLAIMANT_SOLICITOR + "," + PERSONALISATION_ROLE_DEFENDANT + ","
-                + PERSONALISATION_ROLE_SOLICITOR);
+                + PERSONALISATION_ROLES_RESPONDENT_SOLICITOR);
 
         verify(emailService).sendEmail(any(), eq(multipleData.getReferentEmail()), eq(expected));
     }

@@ -69,9 +69,9 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServ
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CCD_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_EXPECTED_ROLE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_SHOULD_CHECK_ACCESS;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLES_RESPONDENT_SOLICITOR;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CLAIMANT_SOLICITOR;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CREATOR;
-import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_SOLICITOR;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE_PARAM;
 
@@ -958,7 +958,7 @@ class PseRespondToTribunalServiceTest {
                 PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, YES
         ));
         expectedRespondentResponseEmailMap.put(PERSONALISATION_KEY_EXPECTED_ROLE,
-                List.of(PERSONALISATION_ROLE_SOLICITOR));
+                List.of(PERSONALISATION_ROLES_RESPONDENT_SOLICITOR));
         verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(TEMPLATE_ID, RESPONDENT_REP_EMAIL,
                 expectedRespondentResponseEmailMap);
     }

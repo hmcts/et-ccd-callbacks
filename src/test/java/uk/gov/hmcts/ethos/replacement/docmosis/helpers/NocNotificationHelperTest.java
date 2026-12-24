@@ -39,10 +39,11 @@ import static uk.gov.hmcts.ecm.common.model.helper.Constants.NO;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_EXPECTED_ROLE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_SHOULD_CHECK_ACCESS;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLES_DEFENDANT_AND_RESPONDENT_SOLICITOR;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLES_RESPONDENT_SOLICITOR;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CLAIMANT_SOLICITOR;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CREATOR;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_DEFENDANT;
-import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_SOLICITOR;
 
 @ExtendWith({SpringExtension.class, MockitoExtension.class})
 class NocNotificationHelperTest {
@@ -165,7 +166,7 @@ class NocNotificationHelperTest {
     void testBuildRespondentPersonalisation() {
         Map<String, String> claimantPersonalisation =
             NocNotificationHelper.buildNoCPersonalisation(caseDetails, respondentSumType.getRespondentName(), YES,
-                    List.of(PERSONALISATION_ROLE_DEFENDANT, PERSONALISATION_ROLE_SOLICITOR));
+                    PERSONALISATION_ROLES_DEFENDANT_AND_RESPONDENT_SOLICITOR);
         assertThat(claimantPersonalisation)
                 .hasSize(LoggerTestUtils.INTEGER_NINE)
                 .containsEntry(FIELD_RESPONDENT_NAME, RESPONDENT_NAME_1)
@@ -176,7 +177,7 @@ class NocNotificationHelperTest {
                 .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID)
                 .containsEntry(PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, YES)
                 .containsEntry(PERSONALISATION_KEY_EXPECTED_ROLE, PERSONALISATION_ROLE_DEFENDANT
-                        + "," + PERSONALISATION_ROLE_SOLICITOR);
+                        + "," + PERSONALISATION_ROLES_RESPONDENT_SOLICITOR);
     }
 
     @Test

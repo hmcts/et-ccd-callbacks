@@ -22,10 +22,9 @@ import static uk.gov.hmcts.ecm.common.constants.PdfMapperConstants.YES;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_NUMBER;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.EMAIL_ADDRESS;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.NAME;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLES_DEFENDANT_AND_RESPONDENT_SOLICITOR;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CLAIMANT_SOLICITOR;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CREATOR;
-import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_DEFENDANT;
-import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_SOLICITOR;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Constants.EMPTY_STRING;
 
 public final class NotificationHelper {
@@ -69,7 +68,7 @@ public final class NotificationHelper {
         personalisation.put(EMAIL_ADDRESS, getEmailAddressForRespondent(caseData, respondent));
         RepresentedTypeR respondentRepresentative = getRespondentRepresentative(caseData, respondent);
         personalisation = NotificationUtils.addCaseIdToStringPersonalisation(personalisation, caseDetails.getCaseId(),
-                YES, List.of(PERSONALISATION_ROLE_DEFENDANT, PERSONALISATION_ROLE_SOLICITOR));
+                YES, PERSONALISATION_ROLES_DEFENDANT_AND_RESPONDENT_SOLICITOR);
         if (respondentRepresentative == null) {
             personalisation.put(NAME, respondent.getRespondentName());
             return personalisation;

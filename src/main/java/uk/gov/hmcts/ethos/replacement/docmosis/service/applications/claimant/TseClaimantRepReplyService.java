@@ -48,10 +48,9 @@ import static uk.gov.hmcts.ecm.common.model.helper.Constants.WAITING_FOR_THE_TRI
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_NUMBER;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_CITIZEN_HUB;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLES_DEFENDANT_AND_RESPONDENT_SOLICITOR;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CLAIMANT_SOLICITOR;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CREATOR;
-import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_DEFENDANT;
-import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_SOLICITOR;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.TSEConstants.CLAIMANT_REP_TITLE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Constants.DOCGEN_ERROR;
@@ -290,7 +289,7 @@ public class TseClaimantRepReplyService {
         }
 
         Map<String, String> personalisation = NotificationUtils.addCaseIdToStringPersonalisation(null,
-                caseDetails.getCaseId(), YES, List.of(PERSONALISATION_ROLE_DEFENDANT, PERSONALISATION_ROLE_SOLICITOR));
+                caseDetails.getCaseId(), YES, PERSONALISATION_ROLES_DEFENDANT_AND_RESPONDENT_SOLICITOR);
         personalisation.put(CASE_NUMBER, caseData.getEthosCaseReference());
         respondentEmailAddressMap.forEach((respondentEmail, respondentId) -> {
             personalisation.put(LINK_TO_CITIZEN_HUB, isNotBlank(respondentId)
@@ -362,7 +361,7 @@ public class TseClaimantRepReplyService {
 
             Map<String, Object> personalisation = TseHelper.getPersonalisationForResponse(caseDetails,
                     bytes, emailService.getExuiCaseLink(caseDetails.getCaseId()), isWelsh, YES,
-                    List.of(PERSONALISATION_ROLE_DEFENDANT, PERSONALISATION_ROLE_SOLICITOR));
+                    PERSONALISATION_ROLES_DEFENDANT_AND_RESPONDENT_SOLICITOR);
 
             String emailTemplate = isWelsh
                     ? cyTseClaimantRepResponseTemplateId

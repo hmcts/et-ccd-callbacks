@@ -70,10 +70,10 @@ import static uk.gov.hmcts.ecm.common.model.helper.Constants.TSE_APP_CONSIDER_A_
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_EXPECTED_ROLE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_SHOULD_CHECK_ACCESS;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLES_RESPONDENT_SOLICITOR;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CLAIMANT_SOLICITOR;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CREATOR;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_DEFENDANT;
-import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_SOLICITOR;
 
 @ExtendWith(SpringExtension.class)
 class TseAdminServiceTest {
@@ -542,7 +542,7 @@ class TseAdminServiceTest {
         Map<String, String> expectedPersonalisation1 = createPersonalisation(caseData, "Respondent 1");
         expectedPersonalisation1.put(PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, YES);
         expectedPersonalisation1.put(PERSONALISATION_KEY_EXPECTED_ROLE, PERSONALISATION_ROLE_DEFENDANT + ","
-                + PERSONALISATION_ROLE_SOLICITOR);
+                + PERSONALISATION_ROLES_RESPONDENT_SOLICITOR);
         Map<String, String> expectedPersonalisation2 = createPersonalisation(caseData, "Respondent 2");
 
         tseAdminService.sendNotifyEmailsToRespondents(caseDetails);

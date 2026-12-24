@@ -198,9 +198,7 @@ class PseRespondToTribunalServiceTest {
                     .sendNotificationTitle("View notice of hearing")
                     .sendNotificationLetter(YES)
                     .sendNotificationUploadDocument(List.of(
-                        createDocumentTypeItem("Letter 4.8 - Hearing notice - hearing agenda.pdf",
-                            "5fac5af5-b8ac-458c-a329-31cce78da5c2",
-                            "Notice of Hearing and Submit Hearing Agenda document")))
+                        createDocumentTypeItem()))
                     .sendNotificationSubject(List.of("Hearing", "Case management orders / requests"))
                     .sendNotificationSelectHearing(DynamicFixedListType.of(
                         DynamicValueType.create("3", "3: Hearing - Leeds - 14 Aug 2022")))
@@ -246,7 +244,7 @@ class PseRespondToTribunalServiceTest {
             |Response from|Claimant|\r
             |Response date|10 Aug 2022|\r
             |What's your response to the tribunal?|Response text entered|\r
-            |Do you want to copy this correspondence to the other party to satisfy the Rules of Procedure?|Yes|\r\n
+            |Do you want to copy this correspondence to the other party to satisfy the Rules of Procedure?|Yes|\r\n     
             
             </div> </details>
 
@@ -266,8 +264,7 @@ class PseRespondToTribunalServiceTest {
                 .date("10 Aug 2022")
                 .response("Response text entered")
                 .hasSupportingMaterial(YES)
-                .supportingMaterial(List.of(createDocumentTypeItem("My claimant hearing agenda.pdf",
-                    "ca35bccd-f507-4243-9133-f6081fb0fe5e")))
+                .supportingMaterial(List.of(createDocumentTypeItemWithDefaultFileNameAndUUID()))
                 .copyToOtherParty(YES)
                 .build())
             .build();
@@ -280,10 +277,7 @@ class PseRespondToTribunalServiceTest {
                     .date("5 Aug 2022")
                     .sendNotificationTitle("View notice of hearing")
                     .sendNotificationLetter(YES)
-                    .sendNotificationUploadDocument(List.of(
-                        createDocumentTypeItem("Letter 4.8 - Hearing notice - hearing agenda.pdf",
-                            "5fac5af5-b8ac-458c-a329-31cce78da5c2",
-                            "Notice of Hearing and Submit Hearing Agenda document")))
+                    .sendNotificationUploadDocument(List.of(createDocumentTypeItem()))
                     .sendNotificationSubject(List.of("Hearing", "Case management orders / requests"))
                     .sendNotificationSelectHearing(DynamicFixedListType.of(
                         DynamicValueType.create("3", "3: Hearing - Leeds - 14 Aug 2022")))
@@ -302,7 +296,6 @@ class PseRespondToTribunalServiceTest {
         caseData.setPseRespondentSelectOrderOrRequest(
             DynamicFixedListType.of(DynamicValueType.create("1",
                 "1 View notice of hearing")));
-
         String expected = """
             |View Notification||\r
             |--|--|\r
@@ -335,7 +328,6 @@ class PseRespondToTribunalServiceTest {
             </div> </details>
 
             """;
-
         assertThat(pseRespondToTribService.initialOrdReqDetailsTableMarkUp(caseData, RESPONDENT_TITLE),
             is(expected));
     }
@@ -385,7 +377,9 @@ class PseRespondToTribunalServiceTest {
                 is(expected));
     }
 
-    private DocumentTypeItem createDocumentTypeItem(String fileName, String uuid) {
+    private DocumentTypeItem createDocumentTypeItemWithDefaultFileNameAndUUID() {
+        String fileName = "My claimant hearing agenda.pdf";
+        String uuid =  "ca35bccd-f507-4243-9133-f6081fb0fe5e";
         DocumentTypeItem documentTypeItem = new DocumentTypeItem();
         documentTypeItem.setId(UUID.randomUUID().toString());
         documentTypeItem.setValue(DocumentTypeBuilder.builder()
@@ -394,7 +388,10 @@ class PseRespondToTribunalServiceTest {
         return documentTypeItem;
     }
 
-    private DocumentTypeItem createDocumentTypeItem(String fileName, String uuid, String shortDescription) {
+    private DocumentTypeItem createDocumentTypeItem() {
+        String fileName = "Letter 4.8 - Hearing notice - hearing agenda.pdf";
+        String uuid = "5fac5af5-b8ac-458c-a329-31cce78da5c2";
+        String shortDescription = "Notice of Hearing and Submit Hearing Agenda document";
         DocumentTypeItem documentTypeItem = new DocumentTypeItem();
         documentTypeItem.setId(UUID.randomUUID().toString());
         documentTypeItem.setValue(DocumentTypeBuilder.builder()
@@ -958,7 +955,7 @@ class PseRespondToTribunalServiceTest {
                 PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, YES
         ));
         expectedRespondentResponseEmailMap.put(PERSONALISATION_KEY_EXPECTED_ROLE,
-                List.of(PERSONALISATION_ROLES_RESPONDENT_SOLICITOR));
+                PERSONALISATION_ROLES_RESPONDENT_SOLICITOR);
         verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(TEMPLATE_ID, RESPONDENT_REP_EMAIL,
                 expectedRespondentResponseEmailMap);
     }
@@ -977,9 +974,7 @@ class PseRespondToTribunalServiceTest {
                                 .sendNotificationTitle("View notice of hearing")
                                 .sendNotificationLetter(YES)
                                 .sendNotificationUploadDocument(List.of(
-                                        createDocumentTypeItem("Letter 4.8 - Hearing notice - hearing agenda.pdf",
-                                                "5fac5af5-b8ac-458c-a329-31cce78da5c2",
-                                                "Notice of Hearing and Submit Hearing Agenda document")))
+                                        createDocumentTypeItem()))
                                 .sendNotificationSubject(List.of("Hearing", "Case management orders / requests"))
                                 .sendNotificationSelectHearing(DynamicFixedListType.of(
                                         DynamicValueType.create("3", "3: Hearing - Leeds - 14 Aug 2022")))

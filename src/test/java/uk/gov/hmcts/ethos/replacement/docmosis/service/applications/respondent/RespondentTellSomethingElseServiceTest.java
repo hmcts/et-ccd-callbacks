@@ -101,7 +101,6 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServ
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CCD_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_EXPECTED_ROLE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_SHOULD_CHECK_ACCESS;
-import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLES_RESPONDENT_SOLICITOR;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_DEFENDANT;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.RESPONDENT_NAMES;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.SHORT_TEXT;
@@ -110,6 +109,7 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServ
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.TSEConstants.RESPONDENT_REP_TITLE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Constants.EUROPE_LONDON;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Helper.getRespondentNames;
+import static uk.gov.hmcts.ethos.replacement.docmosis.service.NotificationTestConstants.PERSONALISATION_ROLES_RESPONDENT_SOLICITOR_STRING_VALUE;
 
 @ExtendWith({SpringExtension.class, MockitoExtension.class})
 class RespondentTellSomethingElseServiceTest {
@@ -320,7 +320,7 @@ class RespondentTellSomethingElseServiceTest {
         respondentTellSomethingElseService.sendAcknowledgeEmail(caseDetails, AUTH_TOKEN, Collections.emptyList());
         expectedPersonalisation.put(PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, YES);
         expectedPersonalisation.put(PERSONALISATION_KEY_EXPECTED_ROLE, PERSONALISATION_ROLE_DEFENDANT + ","
-                + PERSONALISATION_ROLES_RESPONDENT_SOLICITOR);
+                + PERSONALISATION_ROLES_RESPONDENT_SOLICITOR_STRING_VALUE);
 
         verify(emailService).sendEmail(expectedTemplateId, LEGAL_REP_EMAIL, expectedPersonalisation);
     }
@@ -385,7 +385,7 @@ class RespondentTellSomethingElseServiceTest {
         expectedPersonalisation.put(APPLICANT_NAME, "You");
         expectedPersonalisation.put(PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, YES);
         expectedPersonalisation.put(PERSONALISATION_KEY_EXPECTED_ROLE, PERSONALISATION_ROLE_DEFENDANT + ","
-                + PERSONALISATION_ROLES_RESPONDENT_SOLICITOR);
+                + PERSONALISATION_ROLES_RESPONDENT_SOLICITOR_STRING_VALUE);
         verify(emailService).sendEmail(expectedTemplateId, "respSolicitor@test.com", expectedPersonalisation);
         verify(emailService).sendEmail(expectedTemplateId, LEGAL_REP_EMAIL, expectedPersonalisation);
     }
@@ -406,8 +406,7 @@ class RespondentTellSomethingElseServiceTest {
             PERSONALISATION_KEY_CASE_ID, CASE_ID,
             PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, NO,
             PERSONALISATION_KEY_EXPECTED_ROLE, PERSONALISATION_ROLE_DEFENDANT + ","
-                    + PERSONALISATION_ROLES_RESPONDENT_SOLICITOR
-        );
+                    + PERSONALISATION_ROLES_RESPONDENT_SOLICITOR_STRING_VALUE);
         respondentTellSomethingElseService.sendAcknowledgeEmail(caseDetails, AUTH_TOKEN, Collections.emptyList());
         verify(emailService).sendEmail(TEMPLATE_ID_C, LEGAL_REP_EMAIL, expectedPersonalisation);
     }

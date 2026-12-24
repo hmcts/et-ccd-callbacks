@@ -63,6 +63,12 @@ import static uk.gov.hmcts.ecm.common.model.helper.Constants.SUBMITTED;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CASE_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CCD_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_EXPECTED_ROLE;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_SHOULD_CHECK_ACCESS;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CLAIMANT_SOLICITOR;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CREATOR;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_DEFENDANT;
+import static uk.gov.hmcts.ethos.replacement.docmosis.service.NotificationTestConstants.PERSONALISATION_ROLES_RESPONDENT_SOLICITOR_STRING_VALUE;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -567,7 +573,10 @@ class RespondNotificationServiceTest {
                 "respondents", RESPONDENT_REPRESENTATIVE_NAME,
                 "notificationTitle", NOTIFICATION_TITLE,
                 PERSONALISATION_KEY_CASE_ID, CASE_ID,
-                PERSONALISATION_KEY_CCD_ID, CASE_ID);
+                PERSONALISATION_KEY_CCD_ID, CASE_ID,
+                PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, YES,
+                PERSONALISATION_KEY_EXPECTED_ROLE, PERSONALISATION_ROLE_CREATOR + ","
+                        + PERSONALISATION_ROLE_CLAIMANT_SOLICITOR);
         verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(NO_RESPONSE_TEMPLATE_ID, CLAIMANT_EMAIL,
                 expectedMapClaimant);
         Map<String, String> expectedMapRepresentative = Map.of(
@@ -577,7 +586,10 @@ class RespondNotificationServiceTest {
                 "respondents", RESPONDENT_REPRESENTATIVE_NAME,
                 "notificationTitle", NOTIFICATION_TITLE,
                 PERSONALISATION_KEY_CASE_ID, CASE_ID,
-                PERSONALISATION_KEY_CCD_ID, CASE_ID);
+                PERSONALISATION_KEY_CCD_ID, CASE_ID,
+                PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, YES,
+                PERSONALISATION_KEY_EXPECTED_ROLE, PERSONALISATION_ROLE_DEFENDANT + ","
+                        + PERSONALISATION_ROLES_RESPONDENT_SOLICITOR_STRING_VALUE);
         verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(NO_RESPONSE_TEMPLATE_ID,
                 REPRESENTATIVE_EMAIL, expectedMapRepresentative);
     }
@@ -601,7 +613,10 @@ class RespondNotificationServiceTest {
                 "respondents", RESPONDENT_REPRESENTATIVE_NAME,
                 "notificationTitle", NOTIFICATION_TITLE,
                 PERSONALISATION_KEY_CASE_ID, CASE_ID,
-                PERSONALISATION_KEY_CCD_ID, CASE_ID);
+                PERSONALISATION_KEY_CCD_ID, CASE_ID,
+                PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, YES,
+                PERSONALISATION_KEY_EXPECTED_ROLE, PERSONALISATION_ROLE_CREATOR + ","
+                        + PERSONALISATION_ROLE_CLAIMANT_SOLICITOR);
         verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(NO_RESPONSE_TEMPLATE_ID, CLAIMANT_EMAIL,
                 expectedMapClaimant);
         verify(emailService, times(LoggerTestUtils.INTEGER_ZERO)).sendEmail(eq(NO_RESPONSE_TEMPLATE_ID),

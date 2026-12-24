@@ -51,6 +51,8 @@ import static uk.gov.hmcts.ecm.common.model.helper.Constants.WAITING_FOR_THE_TRI
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_NUMBER;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_CITIZEN_HUB;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CLAIMANT_SOLICITOR;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CREATOR;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.TSEConstants.CLAIMANT_REP_TITLE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.DocumentHelper.createDocumentTypeItemFromTopLevel;
@@ -355,7 +357,8 @@ public class TseRespondentReplyService {
                     : emailService.getCitizenCaseLink(caseDetails.getCaseId());
 
             Map<String, Object> personalisation = TseHelper.getPersonalisationForResponse(caseDetails,
-                    bytes, linkToCase, isWelsh);
+                    bytes, linkToCase, isWelsh, YES,
+                    List.of(PERSONALISATION_ROLE_CREATOR, PERSONALISATION_ROLE_CLAIMANT_SOLICITOR));
             emailService.sendEmail(emailTemplate,
                     claimantEmail, personalisation);
         } catch (Exception e) {
@@ -366,11 +369,12 @@ public class TseRespondentReplyService {
 
     private void sendAcknowledgementEmailToLR(CaseDetails caseDetails, String userToken,
                                               boolean isRespondingToTribunal) {
+        Map<String, Object> personalisation = TseHelper.getPersonalisationForAcknowledgement(caseDetails,
+                emailService.getExuiCaseLink(caseDetails.getCaseId()), false, NO, List.of());
         emailService.sendEmail(
-            getAckEmailTemplateId(caseDetails, isRespondingToTribunal),
-            userIdamService.getUserDetails(userToken).getEmail(),
-                TseHelper.getPersonalisationForAcknowledgement(
-                        caseDetails, emailService.getExuiCaseLink(caseDetails.getCaseId()), false));
+                getAckEmailTemplateId(caseDetails, isRespondingToTribunal),
+                userIdamService.getUserDetails(userToken).getEmail(),
+                personalisation);
     }
 
     private String getAckEmailTemplateId(CaseDetails caseDetails, boolean isRespondingToTribunal) {
@@ -412,9 +416,10 @@ public class TseRespondentReplyService {
                 ? emailService.getExuiCaseLink(caseDetails.getCaseId())
                 : emailService.getCitizenCaseLink(caseDetails.getCaseId());
 
-        Map<String, String> personalisation = NotificationUtils.addCaseIdToPersonalisation(Map.of(
+        Map<String, String> personalisation = NotificationUtils.addCaseIdToStringPersonalisation(Map.of(
                 CASE_NUMBER, caseData.getEthosCaseReference(),
-                LINK_TO_CITIZEN_HUB, linkToCase), caseDetails.getCaseId());
+                LINK_TO_CITIZEN_HUB, linkToCase), caseDetails.getCaseId(), YES,
+                List.of(PERSONALISATION_ROLE_CREATOR, PERSONALISATION_ROLE_CLAIMANT_SOLICITOR));
         emailService.sendEmail(replyToTribunalEmailToClaimantTemplateId, claimantEmail, personalisation);
     }
 

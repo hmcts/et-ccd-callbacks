@@ -54,6 +54,9 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServ
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_DOCUMENT;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.NOT_SET;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.NOT_SET_CY;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLES_DEFENDANT_AND_RESPONDENT_SOLICITOR;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CLAIMANT_SOLICITOR;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CREATOR;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.RESPONDENT_NAMES;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.SHORT_TEXT;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE;
@@ -208,12 +211,12 @@ public class ClaimantTellSomethingElseService {
 
     private Map<String, String> prepareEmailContentTypeC(CaseDetails caseDetails) {
         CaseData caseData = caseDetails.getCaseData();
-        return NotificationUtils.addCaseIdToPersonalisation(Map.of(
+        return NotificationUtils.addCaseIdToStringPersonalisation(Map.of(
                 CASE_NUMBER, caseData.getEthosCaseReference(),
                 CLAIMANT, caseData.getClaimant(),
                 RESPONDENT_NAMES, getRespondentNames(caseData),
                 EXUI_CASE_DETAILS_LINK, emailService.getExuiCaseLink(caseDetails.getCaseId())
-        ), caseDetails.getCaseId());
+        ), caseDetails.getCaseId(), YES, List.of(PERSONALISATION_ROLE_CLAIMANT_SOLICITOR));
     }
 
     private Map<String, String> prepareEmailContent(CaseDetails caseDetails) {
@@ -227,7 +230,8 @@ public class ClaimantTellSomethingElseService {
         content.put(SHORT_TEXT, caseData.getClaimantTseSelectApplication());
         content.put(EXUI_CASE_DETAILS_LINK, emailService.getExuiCaseLink(caseDetails.getCaseId()));
 
-        return NotificationUtils.addCaseIdToPersonalisation(content, caseDetails.getCaseId());
+        return NotificationUtils.addCaseIdToStringPersonalisation(content, caseDetails.getCaseId(), YES,
+                List.of(PERSONALISATION_ROLE_CREATOR, PERSONALISATION_ROLE_CLAIMANT_SOLICITOR));
     }
 
     public void sendEmails(CaseDetails caseDetails) {
@@ -338,7 +342,7 @@ public class ClaimantTellSomethingElseService {
                 DATE_PLUS_7, datePlus7,
                 LINK_TO_DOCUMENT, documentJson,
                 LINK_TO_CITIZEN_HUB, caseLink
-        ), caseDetails.getCaseId());
+        ), caseDetails.getCaseId(), YES, PERSONALISATION_ROLES_DEFENDANT_AND_RESPONDENT_SOLICITOR);
     }
 
     private String translateDateToWelsh(String date) {

@@ -40,6 +40,7 @@ import static java.util.Collections.synchronizedList;
 import static org.apache.commons.collections4.CollectionUtils.isEmpty;
 import static uk.gov.hmcts.ecm.common.helpers.UtilHelper.listingFormatLocalDate;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.ENGLANDWALES_CASE_TYPE_ID;
+import static uk.gov.hmcts.ecm.common.model.helper.Constants.NO;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.SCOTLAND_CASE_TYPE_ID;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 import static uk.gov.hmcts.ecm.common.model.helper.DocumentConstants.ACAS_CERTIFICATE;
@@ -248,7 +249,7 @@ public class Et1SubmissionService {
                         "firstName", userDetails.getFirstName(),
                         "lastName", userDetails.getLastName(),
                         CLAIMANT, caseDetails.getCaseData().getClaimant()),
-                caseDetails.getCaseId());
+                caseDetails.getCaseId(), NO, List.of());
 
         emailService.sendEmail(et1ProfessionalSubmissionTemplateId, userDetails.getEmail(), personalisation);
     }
@@ -267,7 +268,7 @@ public class Et1SubmissionService {
                             "firstName", userDetails.getFirstName(),
                             "lastName", userDetails.getLastName(),
                             LINK_TO_CITIZEN_HUB, emailService.getCitizenCaseLink(caseDetails.getCaseId())),
-                    caseDetails.getCaseId());
+                    caseDetails.getCaseId(), NO, List.of());
             emailService.sendEmail(templateId, userDetails.getEmail(), personalisation);
 
         } catch (Exception e) {

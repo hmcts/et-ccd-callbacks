@@ -35,6 +35,15 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.HEARING_STATUS_LISTED;
+import static uk.gov.hmcts.ecm.common.model.helper.Constants.NO;
+import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_EXPECTED_ROLE;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_SHOULD_CHECK_ACCESS;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLES_DEFENDANT_AND_RESPONDENT_SOLICITOR;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CLAIMANT_SOLICITOR;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CREATOR;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_DEFENDANT;
+import static uk.gov.hmcts.ethos.replacement.docmosis.service.NotificationTestConstants.PERSONALISATION_ROLES_RESPONDENT_SOLICITOR_STRING_VALUE;
 
 @ExtendWith({SpringExtension.class, MockitoExtension.class})
 class NocNotificationHelperTest {
@@ -123,25 +132,31 @@ class NocNotificationHelperTest {
     void testBuildClaimantPersonalisation() {
 
         Map<String, String> claimantPersonalisation =
-            NocNotificationHelper.buildPersonalisationWithPartyName(caseDetails, PARTY_NAME, LINK_TO_CIT_UI);
+            NocNotificationHelper.buildPersonalisationWithPartyName(caseDetails, PARTY_NAME, LINK_TO_CIT_UI, YES,
+                    List.of(PERSONALISATION_ROLE_CREATOR, PERSONALISATION_ROLE_CLAIMANT_SOLICITOR));
         assertThat(claimantPersonalisation)
-                .hasSize(LoggerTestUtils.INTEGER_SEVEN)
+                .hasSize(LoggerTestUtils.INTEGER_NINE)
                 .containsEntry(FIELD_PARTY_NAME, PARTY_NAME)
                 .containsEntry(FIELD_CCD_ID, CASE_ID)
                 .containsEntry(FIELD_CLAIMANT, CLAIMANT)
                 .containsEntry(FIELD_LIST_OF_RESPONDENTS, LIST_OF_RESPONDENTS)
                 .containsEntry(FIELD_CASE_NUMBER, CASE_NUMBER)
                 .containsEntry(FIELD_LINK_TO_CIT_UI, LINK_TO_CIT_UI)
-                .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID);
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, YES)
+                .containsEntry(PERSONALISATION_KEY_EXPECTED_ROLE, PERSONALISATION_ROLE_CREATOR
+                        + "," + PERSONALISATION_ROLE_CLAIMANT_SOLICITOR);
     }
 
     @Test
     void testAddCommonEmailValues() {
         Map<String, String> claimantPersonalisation =
-            NocNotificationHelper.addCommonEmailValues(caseData, CASE_ID);
-        assertThat(claimantPersonalisation).hasSize(LoggerTestUtils.INTEGER_FIVE)
+            NocNotificationHelper.addCommonEmailValues(caseData, CASE_ID, YES, List.of(PERSONALISATION_ROLE_DEFENDANT));
+        assertThat(claimantPersonalisation).hasSize(LoggerTestUtils.INTEGER_SEVEN)
                 .containsEntry(PERSONALISATION_KEY_CCD_ID, CASE_ID)
-                .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID);
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, YES)
+                .containsEntry(PERSONALISATION_KEY_EXPECTED_ROLE, PERSONALISATION_ROLE_DEFENDANT);
         for (String value : claimantPersonalisation.values()) {
             assertThat(value).isNotNull();
         }
@@ -150,25 +165,30 @@ class NocNotificationHelperTest {
     @Test
     void testBuildRespondentPersonalisation() {
         Map<String, String> claimantPersonalisation =
-            NocNotificationHelper.buildNoCPersonalisation(caseDetails, respondentSumType.getRespondentName());
+            NocNotificationHelper.buildNoCPersonalisation(caseDetails, respondentSumType.getRespondentName(), YES,
+                    PERSONALISATION_ROLES_DEFENDANT_AND_RESPONDENT_SOLICITOR);
         assertThat(claimantPersonalisation)
-                .hasSize(LoggerTestUtils.INTEGER_SEVEN)
+                .hasSize(LoggerTestUtils.INTEGER_NINE)
                 .containsEntry(FIELD_RESPONDENT_NAME, RESPONDENT_NAME_1)
                 .containsEntry(FIELD_CCD_ID, CASE_ID)
                 .containsEntry(FIELD_CLAIMANT, CLAIMANT)
                 .containsEntry(FIELD_LIST_OF_RESPONDENTS, LIST_OF_RESPONDENTS)
                 .containsEntry(FIELD_CASE_NUMBER, CASE_NUMBER)
-                .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID);
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, YES)
+                .containsEntry(PERSONALISATION_KEY_EXPECTED_ROLE, PERSONALISATION_ROLE_DEFENDANT
+                        + "," + PERSONALISATION_ROLES_RESPONDENT_SOLICITOR_STRING_VALUE);
     }
 
     @Test
     void testBuildTribunalPersonalisation() {
         Map<String, String> claimantPersonalisation = NocNotificationHelper.buildTribunalPersonalisation(caseData,
-                CASE_ID);
-        assertThat(claimantPersonalisation).hasSize(LoggerTestUtils.INTEGER_SEVEN)
+                CASE_ID, NO, List.of());
+        assertThat(claimantPersonalisation).hasSize(LoggerTestUtils.INTEGER_EIGHT)
                 .containsEntry(FIELD_HEARING_DATE, HEARING_DATE)
                 .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID)
-                .containsEntry(PERSONALISATION_KEY_CCD_ID, CASE_ID);
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, NO);
         for (String value : claimantPersonalisation.values()) {
             assertThat(value).isNotNull();
         }
@@ -178,11 +198,12 @@ class NocNotificationHelperTest {
     void testBuildTribunalPersonalisationWithHearingDate() {
         caseData.setHearingCollection(new ArrayList<>());
         Map<String, String> claimantPersonalisation = NocNotificationHelper.buildTribunalPersonalisation(caseData,
-                CASE_ID);
-        assertThat(claimantPersonalisation).hasSize(LoggerTestUtils.INTEGER_SEVEN)
+                CASE_ID, NO, List.of());
+        assertThat(claimantPersonalisation).hasSize(LoggerTestUtils.INTEGER_EIGHT)
                 .containsEntry(FIELD_HEARING_DATE, NOT_SET)
                 .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID)
-                .containsEntry(PERSONALISATION_KEY_CCD_ID, CASE_ID);
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, NO);
         for (String value : claimantPersonalisation.values()) {
             assertThat(value).isNotNull();
         }

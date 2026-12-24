@@ -38,6 +38,9 @@ import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_NUMBER;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_CITIZEN_HUB;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_EXUI;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLES_DEFENDANT_AND_RESPONDENT_SOLICITOR;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CLAIMANT_SOLICITOR;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CREATOR;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.MarkdownHelper.createTwoColumnTable;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.PseHelper.isPartyToNotifyMismatch;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.applications.TseHelper.getAdminSelectedApplicationType;
@@ -170,7 +173,8 @@ public class TseAdminService {
             emailService.sendEmail(
                 emailRecipient.getRecipientTemplate(),
                 emailRecipient.getRecipientEmail(),
-                buildPersonalisation(caseNumber, caseId, emailRecipient.getRecipientName()));
+                buildPersonalisation(caseNumber, caseId, emailRecipient.getRecipientName(),
+                        List.of(PERSONALISATION_ROLE_CREATOR, PERSONALISATION_ROLE_CLAIMANT_SOLICITOR)));
         }
     }
 
@@ -196,18 +200,22 @@ public class TseAdminService {
         }
 
         Map<String, String> personalisation = buildPersonalisation(caseData.getEthosCaseReference(),
-                caseDetails.getCaseId(), respondent.getRespondentName());
+                caseDetails.getCaseId(), respondent.getRespondentName(),
+                PERSONALISATION_ROLES_DEFENDANT_AND_RESPONDENT_SOLICITOR);
 
         emailService.sendEmail(tseAdminRecordRespondentTemplateId, respondentEmail, personalisation);
     }
 
-    private Map<String, String> buildPersonalisation(String caseNumber, String caseId, String recipientName) {
+    private Map<String, String> buildPersonalisation(String caseNumber,
+                                                     String caseId,
+                                                     String recipientName,
+                                                     List<String> expectedRoles) {
         Map<String, String> personalisation = new ConcurrentHashMap<>();
         personalisation.put(CASE_NUMBER, caseNumber);
         personalisation.put(LINK_TO_CITIZEN_HUB, emailService.getCitizenCaseLink(caseId));
         personalisation.put(LINK_TO_EXUI, emailService.getExuiCaseLink(caseId));
         personalisation.put("name", recipientName);
-        return NotificationUtils.addCaseIdToPersonalisation(personalisation, caseId);
+        return NotificationUtils.addCaseIdToStringPersonalisation(personalisation, caseId, YES, expectedRoles);
     }
 
     /**

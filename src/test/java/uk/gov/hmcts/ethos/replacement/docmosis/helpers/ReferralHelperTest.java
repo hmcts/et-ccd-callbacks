@@ -1,6 +1,8 @@
 package uk.gov.hmcts.ethos.replacement.docmosis.helpers;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import lombok.SneakyThrows;
+import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -52,8 +54,14 @@ import static uk.gov.hmcts.ecm.common.model.helper.Constants.CONCILIATION_TRACK_
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.HEARING_STATUS_LISTED;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.HEARING_STATUS_POSTPONED;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.OLD_DATE_TIME_PATTERN;
+import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CASE_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CCD_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_EXPECTED_ROLE;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_SHOULD_CHECK_ACCESS;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CREATOR;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_DEFENDANT;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_SOLICITOR;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.ReferralHelper.PARTY_NOT_RESPONDED_COMPILED;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.ReferralHelper.PARTY_NOT_RESPONDED_COMPLIED;
 
@@ -383,10 +391,14 @@ class ReferralHelperTest {
     }
 
     @Test
+    @SneakyThrows
     void createReferralReply() {
         caseData.setReferralCollection(List.of(createReferralTypeItem()));
         DynamicFixedListType selectReferralList =
             ReferralHelper.populateSelectReferralDropdown(caseData.getReferralCollection());
+        if (selectReferralList == null) {
+            throw new AssertionError();
+        }
         selectReferralList.setValue(new DynamicValueType());
         selectReferralList.getValue().setCode(REFERRAL_NUMBER);
         caseData.setSelectReferral(selectReferralList);
@@ -433,6 +445,9 @@ class ReferralHelperTest {
         caseData.setReferralCollection(List.of(createReferralTypeItem()));
         DynamicFixedListType selectReferralList =
                 ReferralHelper.populateSelectReferralDropdown(caseData.getReferralCollection());
+        if (selectReferralList == null) {
+            throw new AssertionError();
+        }
         selectReferralList.setValue(new DynamicValueType());
         selectReferralList.getValue().setCode(REFERRAL_NUMBER);
         caseData.setSelectReferral(selectReferralList);
@@ -473,7 +488,6 @@ class ReferralHelperTest {
                 LINK_TO_EXUI,
                 caseDetails.getCaseId()
         );
-
         assertEquals(getExpectedPersonalisation(), actual);
     }
 
@@ -496,7 +510,6 @@ class ReferralHelperTest {
         Map<String, String> actual = ReferralHelper.buildPersonalisation(
                 multipleData, caseDetails.getCaseData(), REFERRAL_NUMBER, true, USER_NAME, LINK_TO_EXUI,
                 caseDetails.getCaseId());
-
         assertEquals(getExpectedPersonalisation(), actual);
     }
 
@@ -518,12 +531,15 @@ class ReferralHelperTest {
         multipleData.setSelectReferral(new DynamicFixedListType(REFERRAL_NUMBER));
         multipleData.getReferralCollection().getFirst().getValue().setReferralSubject("ET1");
 
-        Map<String, String> actual = ReferralHelper.buildPersonalisation(multipleData, caseDetails.getCaseData(),
-                REFERRAL_NUMBER, false, USER_NAME, LINK_TO_EXUI, caseDetails.getCaseId());
-
         var expected = getExpectedPersonalisation();
         expected.put("body", "You have a reply to a referral on this case.");
         expected.put("replyReferral", "Reply by");
+        expected.put(PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, YES);
+        expected.put(PERSONALISATION_KEY_EXPECTED_ROLE, PERSONALISATION_ROLE_DEFENDANT + ","
+                + PERSONALISATION_ROLE_CREATOR + ","
+                + PERSONALISATION_ROLE_SOLICITOR);
+        Map<String, String> actual = ReferralHelper.buildPersonalisation(multipleData, caseDetails.getCaseData(),
+                REFERRAL_NUMBER, false, USER_NAME, LINK_TO_EXUI, caseDetails.getCaseId());
         assertEquals(expected, actual);
     }
 
@@ -615,6 +631,9 @@ class ReferralHelperTest {
 
         DynamicFixedListType selectReferralList =
             ReferralHelper.populateSelectReferralDropdown(caseData.getReferralCollection());
+        if (selectReferralList == null) {
+            throw new AssertionError();
+        }
         selectReferralList.setValue(new DynamicValueType());
         selectReferralList.getValue().setCode(REFERRAL_NUMBER);
         caseData.setSelectReferral(selectReferralList);
@@ -677,6 +696,10 @@ class ReferralHelperTest {
         personalisation.put("linkToExUI", "linkToExui");
         personalisation.put(PERSONALISATION_KEY_CASE_ID, TEST_CASE_ID);
         personalisation.put(PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID);
+        personalisation.put(PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, YES);
+        personalisation.put(PERSONALISATION_KEY_EXPECTED_ROLE, PERSONALISATION_ROLE_DEFENDANT + ","
+                + PERSONALISATION_ROLE_CREATOR + ","
+                + PERSONALISATION_ROLE_SOLICITOR);
         return personalisation;
     }
 
@@ -693,6 +716,9 @@ class ReferralHelperTest {
         caseData.setReferralCollection(List.of(createReferralTypeItem()));
         DynamicFixedListType selectReferralList =
                 ReferralHelper.populateSelectReferralDropdown(caseData.getReferralCollection());
+        if (selectReferralList == null) {
+            throw new AssertionError();
+        }
         selectReferralList.setValue(new DynamicValueType());
         selectReferralList.getValue().setCode(REFERRAL_NUMBER);
         caseData.setSelectReferral(selectReferralList);
@@ -788,6 +814,9 @@ class ReferralHelperTest {
         caseData.getReferralCollection().getFirst().getValue().setReferralSummaryPdf(doc);
         DynamicFixedListType selectReferralList =
             ReferralHelper.populateSelectReferralDropdown(caseData.getReferralCollection());
+        if (selectReferralList == null) {
+            throw new AssertionError();
+        }
         selectReferralList.setValue(new DynamicValueType());
         selectReferralList.getValue().setCode(REFERRAL_NUMBER);
         caseData.setSelectReferral(selectReferralList);
@@ -911,6 +940,16 @@ class ReferralHelperTest {
         caseDataWithNullSelectReferralValue.setSelectReferral(selectReferral2);
 
         // Case 3: selectReferral code is null or empty
+        CaseData caseDataWithEmptyCode = getCaseDataWithEmptyCode();
+
+        return Stream.of(
+                Arguments.of(caseDataWithNullSelectReferral),
+                Arguments.of(caseDataWithNullSelectReferralValue),
+                Arguments.of(caseDataWithEmptyCode)
+        );
+    }
+
+    private static @NonNull CaseData getCaseDataWithEmptyCode() {
         ReferralType referralType3 = new ReferralType();
         ReferralTypeItem item3 = new ReferralTypeItem();
         item3.setId(REFERRAL_NUMBER);
@@ -922,12 +961,7 @@ class ReferralHelperTest {
         value3.setCode("");
         selectReferral3.setValue(value3);
         caseDataWithEmptyCode.setSelectReferral(selectReferral3);
-
-        return Stream.of(
-                Arguments.of(caseDataWithNullSelectReferral),
-                Arguments.of(caseDataWithNullSelectReferralValue),
-                Arguments.of(caseDataWithEmptyCode)
-        );
+        return caseDataWithEmptyCode;
     }
 
     @Test

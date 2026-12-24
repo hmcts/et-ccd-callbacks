@@ -61,6 +61,9 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServ
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_DOCUMENT;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CASE_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CCD_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLES_DEFENDANT_AND_RESPONDENT_SOLICITOR;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CLAIMANT_SOLICITOR;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CREATOR;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE_PARAM;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.applications.TseHelper.getClaimantRepSelectedApplicationType;
@@ -377,7 +380,8 @@ class TseHelperTest {
         expected.put(PERSONALISATION_KEY_CCD_ID, caseDetails.getCaseId());
 
         Map<String, Object> actual = TseHelper.getPersonalisationForResponse(
-                caseDetails, document, "citizenUrlCaseId", false);
+                caseDetails, document, "citizenUrlCaseId", false, YES,
+                List.of(PERSONALISATION_ROLE_CREATOR, PERSONALISATION_ROLE_CLAIMANT_SOLICITOR));
 
         for (Map.Entry<String, Object> entry : expected.entrySet()) {
             if (LINK_TO_DOCUMENT.equals(entry.getKey())) {
@@ -419,7 +423,8 @@ class TseHelperTest {
         expected.put(PERSONALISATION_KEY_CASE_ID, TEST_CASE_ID);
         expected.put(PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID);
         Map<String, Object> actual = TseHelper.getPersonalisationForResponse(
-                caseDetails, document, "citizenUrlCaseId", true);
+                caseDetails, document, "citizenUrlCaseId", true, YES,
+                List.of(PERSONALISATION_ROLE_CREATOR, PERSONALISATION_ROLE_CLAIMANT_SOLICITOR));
         for (Map.Entry<String, Object> entry : expected.entrySet()) {
             if (LINK_TO_DOCUMENT.equals(entry.getKey())) {
                 continue;
@@ -459,7 +464,8 @@ class TseHelperTest {
         expected.put(PERSONALISATION_KEY_CASE_ID, TEST_CASE_ID);
         expected.put(PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID);
         Map<String, Object> actual = TseHelper.getPersonalisationForResponse(
-                caseDetails, document, "citizenUrlCaseId", false);
+                caseDetails, document, "citizenUrlCaseId", false, YES,
+                List.of(PERSONALISATION_ROLE_CREATOR, PERSONALISATION_ROLE_CLAIMANT_SOLICITOR));
         for (Map.Entry<String, Object> entry : expected.entrySet()) {
             if (LINK_TO_DOCUMENT.equals(entry.getKey())) {
                 continue;
@@ -551,7 +557,8 @@ class TseHelperTest {
         caseData.getTseRespondSelectApplication().setValue(DynamicValueType.create("1", ""));
         caseDetails.setCaseData(caseData);
         Map<String, Object> personalisation = TseHelper.getPersonalisationForAcknowledgement(caseDetails,
-                EXUI_CASE_DETAILS_LINK, false);
+                EXUI_CASE_DETAILS_LINK, false, YES,
+                PERSONALISATION_ROLES_DEFENDANT_AND_RESPONDENT_SOLICITOR);
         assertThat(personalisation).containsEntry("caseNumber", TEST_ETHOS_CASE_NUMBER)
                 .containsEntry("claimant", "First Last")
                 .containsEntry("respondents", "Respondent Name")
@@ -570,7 +577,8 @@ class TseHelperTest {
         caseData.getClaimantRepRespondSelectApplication().setValue(DynamicValueType.create("1", ""));
         caseDetails.setCaseData(caseData);
         Map<String, Object> personalisation = TseHelper.getPersonalisationForAcknowledgement(caseDetails,
-                EXUI_CASE_DETAILS_LINK, true);
+                EXUI_CASE_DETAILS_LINK, true, YES,
+                List.of(PERSONALISATION_ROLE_CLAIMANT_SOLICITOR, PERSONALISATION_ROLE_CREATOR));
         assertThat(personalisation).containsEntry("caseNumber", TEST_ETHOS_CASE_NUMBER)
                 .containsEntry("claimant", "First Last")
                 .containsEntry("respondents", "Respondent Name")

@@ -73,6 +73,10 @@ import static uk.gov.hmcts.ecm.common.model.helper.DocumentConstants.WITHDRAWAL_
 import static uk.gov.hmcts.ecm.common.model.helper.DocumentConstants.WITHDRAWAL_SETTLED;
 import static uk.gov.hmcts.et.common.model.ccd.types.citizenhub.ClaimantTse.CY_APP_TYPE_MAP;
 import static uk.gov.hmcts.et.common.model.ccd.types.citizenhub.ClaimantTse.CY_MONTHS_MAP;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_EXPECTED_ROLE;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_SHOULD_CHECK_ACCESS;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CLAIMANT_SOLICITOR;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CREATOR;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.TSEConstants.APPLICATION_COMPLETE_RULE92_ANSWERED_NO;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.TSEConstants.APPLICATION_COMPLETE_RULE92_ANSWERED_YES_RESP_OFFLINE;
@@ -444,6 +448,9 @@ class ClaimantTellSomethingElseServiceTest {
         claimantTellSomethingElseService.sendAcknowledgementEmail(caseDetails, List.of(mockAssignment));
 
         Map<String, String> expectedPersonalisation = createEmailContent(caseData, selectedApplication);
+        expectedPersonalisation.put(PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, YES);
+        expectedPersonalisation.put(PERSONALISATION_KEY_EXPECTED_ROLE, PERSONALISATION_ROLE_CREATOR + ","
+                + PERSONALISATION_ROLE_CLAIMANT_SOLICITOR);
         verify(emailService, times(LoggerTestUtils.INTEGER_ONE))
                 .sendEmail(expectedTemplateId, LEGAL_REP_EMAIL, expectedPersonalisation);
     }
@@ -585,6 +592,8 @@ class ClaimantTellSomethingElseServiceTest {
         content.put("exuiCaseDetailsLink", "exuiUrl669718251103419");
         content.put("caseId", CASE_ID);
         content.put("ccdId", CASE_ID);
+        content.put(PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, YES);
+        content.put(PERSONALISATION_KEY_EXPECTED_ROLE, PERSONALISATION_ROLE_CLAIMANT_SOLICITOR);
         return content;
     }
 

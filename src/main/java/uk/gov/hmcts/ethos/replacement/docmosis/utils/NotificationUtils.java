@@ -92,28 +92,6 @@ public final class NotificationUtils {
     }
 
     /**
-     * Populates the {@code ccdId} and {@code caseId} entries in a new mutable map containing
-     * the entries from the given notification personalisation map.
-     *
-     * <p>If {@code personalisation} is {@code null} or empty, a new mutable {@link HashMap}
-     * is created; otherwise a mutable copy of the supplied map is created and populated with
-     * the case ID entries.</p>
-     *
-     * @param <T> the value type of the personalisation map
-     * @param personalisation the notification personalisation map to populate, or {@code null}/empty
-     * @param caseId the CCD case identifier to set for both {@code ccdId} and {@code caseId}
-     * @return a mutable personalisation map containing the {@code ccdId} and {@code caseId} entries
-     */
-    public static <T> Map<String, T> addCaseIdToPersonalisation(Map<String, T> personalisation,
-                                                                T caseId) {
-        Map<String, T> updatedPersonalisation = MapUtils.isEmpty(personalisation)
-                ? new HashMap<>() : new HashMap<>(personalisation);
-        updatedPersonalisation.put(PERSONALISATION_KEY_CCD_ID, caseId);
-        updatedPersonalisation.put(PERSONALISATION_KEY_CASE_ID, caseId);
-        return updatedPersonalisation;
-    }
-
-    /**
      * Populates the {@code ccdId}, {@code caseId}, and optional access-check metadata
      * ({@code shouldCheckAccess} and {@code expectedRole}) in a new mutable map containing
      * the entries from the given notification personalisation map.
@@ -143,16 +121,59 @@ public final class NotificationUtils {
         if (StringUtils.isNotBlank(shouldCheckAccess)) {
             updatedPersonalisation.put(PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, shouldCheckAccess.trim());
         }
-        List<String> validExpectedRoles = CollectionUtils.isEmpty(expectedRoles)
-                ? List.of()
-                : expectedRoles.stream()
-                        .map(StringUtils::trimToNull)
-                        .filter(Objects::nonNull)
-                        .toList();
+        List<String> validExpectedRoles = normalizeExpectedRoles(expectedRoles);
         if (!validExpectedRoles.isEmpty()) {
             updatedPersonalisation.put(PERSONALISATION_KEY_EXPECTED_ROLE, validExpectedRoles);
         }
         return updatedPersonalisation;
+    }
+
+    /**
+     * Populates the {@code ccdId}, {@code caseId}, and optional access-check metadata
+     * ({@code shouldCheckAccess} and comma-separated {@code expectedRole}) in a new mutable
+     * {@code Map<String, String>} containing the entries from the given personalisation map.
+     *
+     * <p>If {@code personalisation} is {@code null} or empty, a new mutable {@link HashMap}
+     * is created; otherwise a mutable copy of the supplied map is created. {@code shouldCheckAccess}
+     * is added only when non-blank (trimmed), and non-blank roles in {@code expectedRoles} are
+     * trimmed and joined with {@code ","} under {@code expectedRole} (parsed back by
+     * {@link #getExpectedRolesFromPersonalisation(Map)}).</p>
+     *
+     * @param personalisation the string notification personalisation map to populate, or {@code null}/empty
+     * @param caseId the CCD case identifier to set for both {@code ccdId} and {@code caseId}
+     * @param shouldCheckAccess the access-check flag (e.g. {@code "Yes"} or {@code "No"}), or
+     *     {@code null}/blank to omit
+     * @param expectedRoles the expected case roles to store under {@code expectedRole}, or
+     *     {@code null}/empty to omit
+     * @return a mutable {@code Map<String, String>} containing the existing entries plus the case
+     *     ID and any provided access-check metadata
+     */
+    public static Map<String, String> addCaseIdToStringPersonalisation(Map<String, String> personalisation,
+                                                                       String caseId,
+                                                                       String shouldCheckAccess,
+                                                                       List<String> expectedRoles) {
+        Map<String, String> updatedPersonalisation = MapUtils.isEmpty(personalisation)
+                ? new HashMap<>() : new HashMap<>(personalisation);
+        updatedPersonalisation.put(PERSONALISATION_KEY_CCD_ID, caseId);
+        updatedPersonalisation.put(PERSONALISATION_KEY_CASE_ID, caseId);
+        if (StringUtils.isNotBlank(shouldCheckAccess)) {
+            updatedPersonalisation.put(PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, shouldCheckAccess.trim());
+        }
+        List<String> validExpectedRoles = normalizeExpectedRoles(expectedRoles);
+        if (!validExpectedRoles.isEmpty()) {
+            updatedPersonalisation.put(PERSONALISATION_KEY_EXPECTED_ROLE, String.join(",", validExpectedRoles));
+        }
+        return updatedPersonalisation;
+    }
+
+    private static List<String> normalizeExpectedRoles(List<String> expectedRoles) {
+        if (CollectionUtils.isEmpty(expectedRoles)) {
+            return List.of();
+        }
+        return expectedRoles.stream()
+                .map(StringUtils::trimToNull)
+                .filter(Objects::nonNull)
+                .toList();
     }
 
     /**

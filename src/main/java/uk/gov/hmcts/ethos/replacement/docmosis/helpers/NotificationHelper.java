@@ -16,11 +16,15 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
+
 import static com.google.common.base.Strings.isNullOrEmpty;
 import static uk.gov.hmcts.ecm.common.constants.PdfMapperConstants.YES;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_NUMBER;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.EMAIL_ADDRESS;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.NAME;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLES_DEFENDANT_AND_RESPONDENT_SOLICITOR;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CLAIMANT_SOLICITOR;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CREATOR;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Constants.EMPTY_STRING;
 
 public final class NotificationHelper {
@@ -41,7 +45,8 @@ public final class NotificationHelper {
         personalisation.put(CASE_NUMBER, caseData.getEthosCaseReference());
         personalisation.put(EMAIL_ADDRESS, ClaimantUtils.getClaimantEmailAddress(caseData));
         personalisation.put(NAME, caseData.getClaimant());
-        return NotificationUtils.addCaseIdToPersonalisation(personalisation, caseId);
+        return NotificationUtils.addCaseIdToStringPersonalisation(personalisation, caseId, YES,
+                List.of(PERSONALISATION_ROLE_CREATOR, PERSONALISATION_ROLE_CLAIMANT_SOLICITOR));
     }
 
     /**
@@ -62,7 +67,8 @@ public final class NotificationHelper {
         personalisation.put(CASE_NUMBER, caseData.getEthosCaseReference());
         personalisation.put(EMAIL_ADDRESS, getEmailAddressForRespondent(caseData, respondent));
         RepresentedTypeR respondentRepresentative = getRespondentRepresentative(caseData, respondent);
-        personalisation = NotificationUtils.addCaseIdToPersonalisation(personalisation, caseDetails.getCaseId());
+        personalisation = NotificationUtils.addCaseIdToStringPersonalisation(personalisation, caseDetails.getCaseId(),
+                YES, PERSONALISATION_ROLES_DEFENDANT_AND_RESPONDENT_SOLICITOR);
         if (respondentRepresentative == null) {
             personalisation.put(NAME, respondent.getRespondentName());
             return personalisation;
@@ -161,6 +167,7 @@ public final class NotificationHelper {
                 isNullOrEmpty(caseDetails.getCaseData().getRepresentativeClaimantType().getRepresentativeEmailAddress())
                         ? EMPTY_STRING
                         : caseDetails.getCaseData().getRepresentativeClaimantType().getRepresentativeEmailAddress());
-        return NotificationUtils.addCaseIdToPersonalisation(personalisation, caseDetails.getCaseId());
+        return NotificationUtils.addCaseIdToStringPersonalisation(personalisation, caseDetails.getCaseId(), YES,
+                List.of(PERSONALISATION_ROLE_CREATOR, PERSONALISATION_ROLE_CLAIMANT_SOLICITOR));
     }
 }

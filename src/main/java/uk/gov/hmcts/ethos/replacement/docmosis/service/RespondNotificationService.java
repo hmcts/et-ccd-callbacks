@@ -37,6 +37,9 @@ import static uk.gov.hmcts.ecm.common.model.helper.Constants.NOT_VIEWED_YET;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.RESPONDENT_ONLY;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.TRIBUNAL;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLES_DEFENDANT_AND_RESPONDENT_SOLICITOR;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CLAIMANT_SOLICITOR;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CREATOR;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Helper.createLinkForUploadedDocument;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Helper.getRespondentNames;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Helper.isClaimantNonSystemUser;
@@ -228,16 +231,18 @@ public class RespondNotificationService {
                 getRespondNotificationMarkdown(sendNotificationType));
     }
 
-    private Map<String, String> buildPersonalisation(CaseDetails caseDetails, String envUrl,
-                                                     String sendNotificationTitle) {
+    private Map<String, String> buildPersonalisation(CaseDetails caseDetails,
+                                                     String envUrl,
+                                                     String sendNotificationTitle,
+                                                     List<String> expectedRoles) {
         CaseData caseData = caseDetails.getCaseData();
-        return NotificationUtils.addCaseIdToPersonalisation(Map.of(
+        return NotificationUtils.addCaseIdToStringPersonalisation(Map.of(
             "caseNumber", caseData.getEthosCaseReference(),
             "environmentUrl", envUrl,
             "claimant", caseData.getClaimant(),
             "respondents", getRespondentNames(caseData),
             "notificationTitle", sendNotificationTitle
-        ), caseDetails.getCaseId());
+        ), caseDetails.getCaseId(), YES, expectedRoles);
     }
 
     private void sendRespondentEmail(CaseData caseData, Map<String, String> emailData, RespondentSumType respondent,
@@ -278,15 +283,18 @@ public class RespondNotificationService {
             emailService.sendEmail(
                 templateId,
                 claimantEmail,
-                buildPersonalisation(caseDetails, claimantUrl, sendNotificationTitle)
+                buildPersonalisation(caseDetails, claimantUrl, sendNotificationTitle,
+                        List.of(PERSONALISATION_ROLE_CREATOR, PERSONALISATION_ROLE_CLAIMANT_SOLICITOR))
             );
         }
 
         if (!CLAIMANT_ONLY.equals(caseData.getRespondNotificationPartyToNotify())) {
             Map<String, String> personalisation = buildPersonalisation(caseDetails,
-                    emailService.getExuiCaseLink(caseId), sendNotificationTitle);
+                    emailService.getExuiCaseLink(caseId), sendNotificationTitle,
+                    PERSONALISATION_ROLES_DEFENDANT_AND_RESPONDENT_SOLICITOR);
             List<RespondentSumTypeItem> respondents = caseData.getRespondentCollection();
-            respondents.forEach(obj -> sendRespondentEmail(caseData, personalisation, obj.getValue(), templateId));
+            respondents.forEach(obj -> sendRespondentEmail(caseData, personalisation,
+                    obj.getValue(), templateId));
         }
     }
 

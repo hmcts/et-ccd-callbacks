@@ -66,8 +66,14 @@ import static uk.gov.hmcts.ecm.common.model.helper.Constants.TRIBUNAL;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CASE_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CCD_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_EXPECTED_ROLE;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_SHOULD_CHECK_ACCESS;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CLAIMANT_SOLICITOR;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CREATOR;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_DEFENDANT;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE_PARAM;
+import static uk.gov.hmcts.ethos.replacement.docmosis.service.NotificationTestConstants.PERSONALISATION_ROLES_RESPONDENT_SOLICITOR_STRING_VALUE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.service.SendNotificationService.CASE_MANAGEMENT_ORDERS_REQUESTS;
 import static uk.gov.hmcts.ethos.replacement.docmosis.service.SendNotificationService.EMPLOYER_CONTRACT_CLAIM;
 import static uk.gov.hmcts.ethos.replacement.docmosis.service.SendNotificationService.NOTICE_OF_EMPLOYER_CONTRACT_CLAIM;
@@ -365,7 +371,10 @@ class SendNotificationServiceTest {
                 PERSONALISATION_KEY_CASE_NUMBER, ETHOS_CASE_REFERENCE,
                 PERSONALISATION_KEY_ENVIRONMENT_URL, CITIZEN_URL + CASE_ID,
                 PERSONALISATION_KEY_CASE_ID, CASE_ID,
-                PERSONALISATION_KEY_CCD_ID, CASE_ID);
+                PERSONALISATION_KEY_CCD_ID, CASE_ID,
+                PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, YES,
+                PERSONALISATION_KEY_EXPECTED_ROLE, PERSONALISATION_ROLE_CREATOR + ","
+                        + PERSONALISATION_ROLE_CLAIMANT_SOLICITOR);
         verify(emailService, times(LoggerTestUtils.INTEGER_ONE))
                 .sendEmail(CLAIMANT_SEND_NOTIFICATION_TEMPLATE_ID, CLAIMANT_EMAIL, personalisation);
     }
@@ -386,14 +395,20 @@ class SendNotificationServiceTest {
                 PERSONALISATION_KEY_CASE_NUMBER, ETHOS_CASE_REFERENCE,
                 PERSONALISATION_KEY_ENVIRONMENT_URL, CITIZEN_URL + CASE_ID,
                 PERSONALISATION_KEY_CASE_ID, CASE_ID,
-                PERSONALISATION_KEY_CCD_ID, CASE_ID);
+                PERSONALISATION_KEY_CCD_ID, CASE_ID,
+                PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, YES,
+                PERSONALISATION_KEY_EXPECTED_ROLE, PERSONALISATION_ROLE_CREATOR + ","
+                        + PERSONALISATION_ROLE_CLAIMANT_SOLICITOR);
         verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(CLAIMANT_SEND_NOTIFICATION_TEMPLATE_ID,
                 CLAIMANT_EMAIL, claimantPersonalisation);
         Map<String, String> respondentPersonalisation = Map.of(PERSONALISATION_KEY_SEND_NOTIFICATION_TITLE, TITLE,
                 PERSONALISATION_KEY_CASE_NUMBER, ETHOS_CASE_REFERENCE,
                 PERSONALISATION_KEY_ENVIRONMENT_URL, EXUI_URL + CASE_ID,
                 PERSONALISATION_KEY_CASE_ID, CASE_ID,
-                PERSONALISATION_KEY_CCD_ID, CASE_ID);
+                PERSONALISATION_KEY_CCD_ID, CASE_ID,
+                PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, YES,
+                PERSONALISATION_KEY_EXPECTED_ROLE, PERSONALISATION_ROLE_DEFENDANT + ","
+                        + PERSONALISATION_ROLES_RESPONDENT_SOLICITOR_STRING_VALUE);
         verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(RESPONDENT_SEND_NOTIFICATION_TEMPLATE_ID,
                 RESPONDENT_REPRESENTATIVE_EMAIL, respondentPersonalisation);
     }
@@ -496,7 +511,9 @@ class SendNotificationServiceTest {
                 PERSONALISATION_KEY_CASE_NUMBER, ETHOS_CASE_REFERENCE,
                 PERSONALISATION_KEY_ENVIRONMENT_URL, CASE_DETAILS_URL + CASE_ID + DASH_NOTIFICATIONS,
                 PERSONALISATION_KEY_CASE_ID, CASE_ID,
-                PERSONALISATION_KEY_CCD_ID, CASE_ID);
+                PERSONALISATION_KEY_CCD_ID, CASE_ID,
+                PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, YES,
+                PERSONALISATION_KEY_EXPECTED_ROLE, PERSONALISATION_ROLE_CLAIMANT_SOLICITOR);
         verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(RESPONDENT_SEND_NOTIFICATION_TEMPLATE_ID,
                 REPRESENTATIVE_EMAIL, personalisation);
     }
@@ -561,7 +578,9 @@ class SendNotificationServiceTest {
                 PERSONALISATION_KEY_CASE_NUMBER, ETHOS_CASE_REFERENCE,
                 PERSONALISATION_KEY_ENVIRONMENT_URL, CASE_DETAILS_URL + CASE_ID + DASH_NOTIFICATIONS,
                 PERSONALISATION_KEY_CASE_ID, CASE_ID,
-                PERSONALISATION_KEY_CCD_ID, CASE_ID);
+                PERSONALISATION_KEY_CCD_ID, CASE_ID,
+                PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, YES,
+                PERSONALISATION_KEY_EXPECTED_ROLE, PERSONALISATION_ROLE_CLAIMANT_SOLICITOR);
         verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(RESPONDENT_SEND_NOTIFICATION_TEMPLATE_ID,
                 CLAIMANT_REPRESENTATIVE_2_EMAIL, personalisation);
         verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(RESPONDENT_SEND_NOTIFICATION_TEMPLATE_ID,
@@ -669,7 +688,10 @@ class SendNotificationServiceTest {
                 PERSONALISATION_KEY_CASE_NUMBER, ETHOS_CASE_REFERENCE,
                 PERSONALISATION_KEY_ENVIRONMENT_URL, EXUI_URL + CASE_ID,
                 PERSONALISATION_KEY_CASE_ID, CASE_ID,
-                PERSONALISATION_KEY_CCD_ID, CASE_ID);
+                PERSONALISATION_KEY_CCD_ID, CASE_ID,
+                PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, YES,
+                PERSONALISATION_KEY_EXPECTED_ROLE, PERSONALISATION_ROLE_DEFENDANT + ","
+                        + PERSONALISATION_ROLES_RESPONDENT_SOLICITOR_STRING_VALUE);
         verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(RESPONDENT_SEND_NOTIFICATION_TEMPLATE_ID,
                 RESPONDENT_REPRESENTATIVE_EMAIL, personalisation);
         verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(RESPONDENT_SEND_NOTIFICATION_TEMPLATE_ID,
@@ -684,7 +706,10 @@ class SendNotificationServiceTest {
                 .containsEntry(PERSONALISATION_KEY_SEND_NOTIFICATION_TITLE, TITLE)
                 .containsEntry(PERSONALISATION_KEY_CASE_NUMBER, ETHOS_CASE_REFERENCE)
                 .containsEntry(PERSONALISATION_KEY_CASE_ID, CASE_ID)
-                .containsEntry(PERSONALISATION_KEY_CCD_ID, CASE_ID);
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, YES)
+                .containsEntry(PERSONALISATION_KEY_EXPECTED_ROLE, PERSONALISATION_ROLE_DEFENDANT + ","
+                + PERSONALISATION_ROLES_RESPONDENT_SOLICITOR_STRING_VALUE);
     }
 
     @Test

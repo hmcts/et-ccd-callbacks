@@ -22,6 +22,10 @@ import java.util.List;
 import java.util.Map;
 
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.NO;
+import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLES_DEFENDANT_AND_RESPONDENT_SOLICITOR;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CLAIMANT_SOLICITOR;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CREATOR;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.NotificationHelper.getRespondentRepresentative;
 
 @Service
@@ -128,7 +132,8 @@ public class CaseLinksEmailService {
                 CASE_LINK, "To manage your case, go to "
                         + emailService.getCitizenCaseLink(caseId)
         );
-        return NotificationUtils.addCaseIdToPersonalisation(claimantPersonalisation, caseId);
+        return NotificationUtils.addCaseIdToPersonalisation(claimantPersonalisation, caseId, YES,
+                List.of(PERSONALISATION_ROLE_CREATOR, PERSONALISATION_ROLE_CLAIMANT_SOLICITOR));
     }
 
     private void sendEmailToLegalRep(String caseId,
@@ -165,7 +170,8 @@ public class CaseLinksEmailService {
                 CASE_NUMBER, caseData.getEthosCaseReference(),
                 CASE_LINK, emailService.getExuiCaseLink(caseId)
         );
-        return NotificationUtils.addCaseIdToPersonalisation(repPersonalisation, caseId);
+        return NotificationUtils.addCaseIdToPersonalisation(repPersonalisation, caseId, YES,
+                PERSONALISATION_ROLES_DEFENDANT_AND_RESPONDENT_SOLICITOR);
     }
 
     private void sendEmailToUnrepresentedRespondent(String caseId,
@@ -196,6 +202,7 @@ public class CaseLinksEmailService {
                 CASE_NUMBER, caseData.getEthosCaseReference(),
                 CASE_LINK, StringUtils.EMPTY
         );
-        return NotificationUtils.addCaseIdToPersonalisation(respondentPersonalisation, caseId);
+        return NotificationUtils.addCaseIdToPersonalisation(respondentPersonalisation, caseId, YES,
+                PERSONALISATION_ROLES_DEFENDANT_AND_RESPONDENT_SOLICITOR);
     }
 }

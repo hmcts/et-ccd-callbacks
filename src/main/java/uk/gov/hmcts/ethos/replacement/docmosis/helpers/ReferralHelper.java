@@ -57,6 +57,7 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServ
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.DATE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.EMAIL_FLAG;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_EXUI;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLES_DEFENDANT_CREATOR_SOLICITOR;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.RESPONDENTS;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Constants.EMPTY_STRING;
 import static uk.gov.hmcts.ethos.replacement.docmosis.helpers.Constants.MONTH_STRING_DATE_FORMAT;
@@ -751,7 +752,8 @@ public final class ReferralHelper {
      */
     public static Map<String, String> buildPersonalisation(CaseData caseData, String referralNumber, boolean isNew,
                                                            String username, String linkToExui, String caseId) {
-        Map<String, String> personalisation = NotificationUtils.addCaseIdToPersonalisation(null, caseId);
+        Map<String, String> personalisation = NotificationUtils.addCaseIdToStringPersonalisation(null,
+                caseId, YES, PERSONALISATION_ROLES_DEFENDANT_CREATOR_SOLICITOR);
         personalisation.put(CASE_NUMBER, caseData.getEthosCaseReference());
         personalisation.put(EMAIL_FLAG, getEmailFlag(isNew ? caseData.getIsUrgent() : caseData.getIsUrgentReply()));
         personalisation.put(CLAIMANT, caseData.getClaimant());
@@ -778,7 +780,8 @@ public final class ReferralHelper {
     public static Map<String, String> buildPersonalisation(MultipleData caseData, CaseData leadCase,
             String referralNumber, boolean isNew, String username, String exuiLink, String caseId) {
 
-        Map<String, String> personalisation = NotificationUtils.addCaseIdToPersonalisation(null, caseId);
+        Map<String, String> personalisation = NotificationUtils.addCaseIdToStringPersonalisation(null,
+                caseId, YES, PERSONALISATION_ROLES_DEFENDANT_CREATOR_SOLICITOR);
         personalisation.put(CASE_NUMBER, caseData.getMultipleReference());
         personalisation.put(CLAIMANT, leadCase.getClaimant());
         personalisation.put(RESPONDENTS, getRespondentNames(leadCase));

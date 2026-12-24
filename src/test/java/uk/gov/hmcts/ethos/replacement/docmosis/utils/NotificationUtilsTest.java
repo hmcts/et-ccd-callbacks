@@ -136,6 +136,34 @@ final class NotificationUtilsTest {
     }
 
     @Test
+    void theAddCaseIdToStringPersonalisation() {
+        // when personalisation is null and access metadata is blank/empty should only set caseId and ccdId
+        Map<String, String> withoutAccessMetadata = NotificationUtils.addCaseIdToStringPersonalisation(
+                null, TEST_CASE_ID, "   ", Arrays.asList(null, "", "  "));
+        assertThat(withoutAccessMetadata).hasSize(LoggerTestUtils.INTEGER_TWO)
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, TEST_CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID)
+                .doesNotContainKeys(PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, PERSONALISATION_KEY_EXPECTED_ROLE);
+
+        // when personalisation, shouldCheckAccess, and expectedRoles are provided should store comma-separated roles
+        Map<String, String> existing = Map.of(REPRESENTATIVE_ID, REPRESENTATIVE_ID);
+        Map<String, String> withAccessMetadata = NotificationUtils.addCaseIdToStringPersonalisation(
+                existing,
+                TEST_CASE_ID,
+                " Yes ",
+                Arrays.asList(null, "  ", "CREATOR", " CLAIMANTSOLICITOR "));
+        assertThat(withAccessMetadata)
+                .containsEntry(REPRESENTATIVE_ID, REPRESENTATIVE_ID)
+                .containsEntry(PERSONALISATION_KEY_CASE_ID, TEST_CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_CCD_ID, TEST_CASE_ID)
+                .containsEntry(PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, "Yes")
+                .containsEntry(PERSONALISATION_KEY_EXPECTED_ROLE, "CREATOR,CLAIMANTSOLICITOR");
+        assertThat(NotificationUtils.getShouldCheckAccessFromPersonalisation(withAccessMetadata)).isEqualTo("Yes");
+        assertThat(NotificationUtils.getExpectedRolesFromPersonalisation(withAccessMetadata))
+                .containsExactly("CREATOR", "CLAIMANTSOLICITOR");
+    }
+
+    @Test
     void theGetCaseIdFromPersonalisation() {
         assertThat(NotificationUtils.getCaseIdFromPersonalisation(null)).isEmpty();
         assertThat(NotificationUtils.getCaseIdFromPersonalisation(Map.of())).isEmpty();

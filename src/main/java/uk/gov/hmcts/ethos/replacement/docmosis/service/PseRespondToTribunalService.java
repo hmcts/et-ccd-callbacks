@@ -42,6 +42,9 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServ
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.HEARING_DATE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_CITIZEN_HUB;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_EXUI;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLES_RESPONDENT_SOLICITOR;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CLAIMANT_SOLICITOR;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CREATOR;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.RESPONDENTS;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.RESPONDENT_NAMES;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE;
@@ -203,8 +206,7 @@ public class PseRespondToTribunalService {
         CaseData caseData = caseDetails.getCaseData();
         String email = userIdamService.getUserDetails(userToken).getEmail();
         if (YES.equals(caseData.getPseRespondentOrdReqCopyToOtherParty())) {
-            emailService.sendEmail(acknowledgeEmailYesTemplateId, email,
-                    buildPersonalisationYes(caseDetails));
+            emailService.sendEmail(acknowledgeEmailYesTemplateId, email, buildPersonalisationYes(caseDetails));
         } else {
             emailService.sendEmail(acknowledgeEmailNoTemplateId, email,
                     buildResponsePersonalisationNo(caseDetails, RESPONDENT_TITLE));
@@ -217,10 +219,12 @@ public class PseRespondToTribunalService {
                 CASE_NUMBER, caseData.getEthosCaseReference(),
                 LINK_TO_EXUI,  emailService.getExuiCaseLink(caseDetails.getCaseId())
         );
-        return NotificationUtils.addCaseIdToPersonalisation(personalisation, caseDetails.getCaseId());
+        return NotificationUtils.addCaseIdToStringPersonalisation(personalisation, caseDetails.getCaseId(), NO,
+                List.of());
     }
 
-    private Map<String, String> buildResponsePersonalisationNo(CaseDetails caseDetails, String party) {
+    private Map<String, String> buildResponsePersonalisationNo(CaseDetails caseDetails,
+                                                               String party) {
         CaseData caseData = caseDetails.getCaseData();
         SendNotificationType sendNotificationType = switch (party) {
             case CLAIMANT_TITLE -> getSelectedClaimantNotification(caseData).getValue();
@@ -234,7 +238,8 @@ public class PseRespondToTribunalService {
                 HEARING_DATE, getHearingDate(caseData, sendNotificationType),
                 LINK_TO_EXUI, emailService.getExuiCaseLink(caseDetails.getCaseId())
         );
-        return NotificationUtils.addCaseIdToPersonalisation(personalisation, caseDetails.getCaseId());
+        return NotificationUtils.addCaseIdToStringPersonalisation(personalisation, caseDetails.getCaseId(), NO,
+                List.of());
     }
 
     private String getHearingDate(CaseData caseData, SendNotificationType sendNotificationType) {
@@ -268,12 +273,13 @@ public class PseRespondToTribunalService {
         String linkToCitizenHub = isWelsh
                 ? emailService.getCitizenCaseLink(caseDetails.getCaseId()) + WELSH_LANGUAGE_PARAM
                 : emailService.getCitizenCaseLink(caseDetails.getCaseId());
-        return NotificationUtils.addCaseIdToPersonalisation(Map.of(
+        return NotificationUtils.addCaseIdToStringPersonalisation(Map.of(
                 CASE_NUMBER, caseData.getEthosCaseReference(),
                 CLAIMANT, caseData.getClaimant(),
                 RESPONDENTS, getRespondentNames(caseData),
                 LINK_TO_CITIZEN_HUB, linkToCitizenHub),
-                caseDetails.getCaseId());
+                caseDetails.getCaseId(), YES,
+                List.of(PERSONALISATION_ROLE_CREATOR, PERSONALISATION_ROLE_CLAIMANT_SOLICITOR));
     }
 
     public boolean isWelsh(CaseData caseData) {
@@ -309,14 +315,14 @@ public class PseRespondToTribunalService {
             case RESPONDENT_TITLE -> getSelectedRespondentNotification(caseData).getValue();
             default -> throw new IllegalArgumentException(INVALID_PARTY_SELECTION);
         };
-        return NotificationUtils.addCaseIdToPersonalisation(Map.of(
+        return NotificationUtils.addCaseIdToStringPersonalisation(Map.of(
                 CASE_NUMBER, caseData.getEthosCaseReference(),
                 APPLICATION, sendNotificationType.getSendNotificationTitle(),
                 CLAIMANT, caseData.getClaimant(),
                 RESPONDENTS, getRespondentNames(caseData),
                 HEARING_DATE, getHearingDate(caseData, sendNotificationType),
                 LINK_TO_EXUI, emailService.getExuiCaseLink(caseDetails.getCaseId())
-        ), caseDetails.getCaseId());
+        ), caseDetails.getCaseId(), NO, List.of());
     }
 
     /**
@@ -345,7 +351,7 @@ public class PseRespondToTribunalService {
 
         List<PseResponseTypeItem> respondCollection = sendNotificationType.getRespondCollection();
 
-        PseResponseType response = respondCollection.get(respondCollection.size() - 1).getValue();
+        PseResponseType response = respondCollection.getLast().getValue();
         return String.format(SUBMITTED_BODY, YES.equals(response.getCopyToOtherParty()) ? RULE92_ANSWERED_YES : "");
     }
 
@@ -389,7 +395,7 @@ public class PseRespondToTribunalService {
                 HEARING_DATE, getNearestHearingToReferral(caseDetails.getCaseData(), "Not set"),
                 LINK_TO_EXUI, emailService.getExuiCaseLink(caseDetails.getCaseId()),
                 EXUI_CASE_DETAILS_LINK, emailService.getExuiCaseLink(caseDetails.getCaseId())
-        ), caseDetails.getCaseId());
+        ), caseDetails.getCaseId(), YES, PERSONALISATION_ROLES_RESPONDENT_SOLICITOR);
     }
 
     private void sendClaimantResponseConfirmationEmail(CaseDetails caseDetails, String userToken) {

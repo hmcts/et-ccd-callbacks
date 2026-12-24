@@ -31,9 +31,15 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.ENGLANDWALES_CASE_TYPE_ID;
+import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.CASE_NUMBER;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CASE_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CCD_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_EXPECTED_ROLE;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_SHOULD_CHECK_ACCESS;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLES_DEFENDANT_AND_RESPONDENT_SOLICITOR;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CLAIMANT_SOLICITOR;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CREATOR;
 import static uk.gov.hmcts.ethos.replacement.docmosis.service.CaseLinksEmailService.CASE_LINK;
 import static uk.gov.hmcts.ethos.replacement.docmosis.service.CaseLinksEmailService.CASE_TITLE;
 
@@ -89,14 +95,19 @@ class CaseLinksEmailServiceTest {
                 "caseNumber", "12345/6789",
                 "linkToManageCase", "To manage your case, go to citizenUrl/1234",
                 PERSONALISATION_KEY_CASE_ID, "1234",
-                PERSONALISATION_KEY_CCD_ID, "1234");
+                PERSONALISATION_KEY_CCD_ID, "1234",
+                PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, YES,
+                PERSONALISATION_KEY_EXPECTED_ROLE,
+                List.of(PERSONALISATION_ROLE_CREATOR, PERSONALISATION_ROLE_CLAIMANT_SOLICITOR));
 
         repPersonalisation = Map.of(
                 "caseTitle", "Claimant LastName vs Respondent, Respondent Unrepresented, Respondent Represented",
                 "caseNumber", "12345/6789",
                 "linkToManageCase", "manageCase/1234",
                 PERSONALISATION_KEY_CASE_ID, "1234",
-                PERSONALISATION_KEY_CCD_ID, "1234");
+                PERSONALISATION_KEY_CCD_ID, "1234",
+                PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, YES,
+                PERSONALISATION_KEY_EXPECTED_ROLE, PERSONALISATION_ROLES_DEFENDANT_AND_RESPONDENT_SOLICITOR);
 
         RespondentSumType respondentSumType = new RespondentSumType();
         respondentSumType.setRespondentName(RESPONDENT_NAME);

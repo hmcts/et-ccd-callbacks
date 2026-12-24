@@ -70,6 +70,7 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServ
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_CITIZEN_HUB;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CASE_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CCD_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_SHOULD_CHECK_ACCESS;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE;
 import static uk.gov.hmcts.ethos.utils.ResourceUtils.generateCaseDetails;
 
@@ -221,7 +222,8 @@ class Et1SubmissionServiceTest {
                 "lastName", userDetails.getLastName(),
                 CLAIMANT, caseDetails.getCaseData().getClaimant(),
                 PERSONALISATION_KEY_CASE_ID, caseDetails.getCaseId(),
-                PERSONALISATION_KEY_CCD_ID, caseDetails.getCaseId());
+                PERSONALISATION_KEY_CCD_ID, caseDetails.getCaseId(),
+                PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, NO);
         verify(emailService, times(1)).sendEmail(anyString(), anyString(), eq(personalisation));
     }
 
@@ -271,7 +273,8 @@ class Et1SubmissionServiceTest {
                 PERSONALISATION_KEY_LAST_NAME, userDetails.getLastName(),
                 LINK_TO_CITIZEN_HUB, LINK_TO_CITIZEN_HUB,
                 PERSONALISATION_KEY_CASE_ID, caseDetails.getCaseId(),
-                PERSONALISATION_KEY_CCD_ID, caseDetails.getCaseId());
+                PERSONALISATION_KEY_CCD_ID, caseDetails.getCaseId(),
+                PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, NO);
         verify(emailService, times(1)).sendEmail(anyString(), anyString(), eq(personalisation));
     }
 

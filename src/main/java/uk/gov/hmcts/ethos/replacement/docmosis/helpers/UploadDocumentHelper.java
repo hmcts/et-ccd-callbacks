@@ -23,6 +23,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import static com.google.common.base.Strings.isNullOrEmpty;
 import static org.apache.commons.lang3.StringUtils.defaultIfEmpty;
 import static uk.gov.hmcts.ecm.common.model.helper.Constants.REJECTED_STATE;
+import static uk.gov.hmcts.ecm.common.model.helper.Constants.YES;
 import static uk.gov.hmcts.ecm.common.model.helper.DocumentConstants.ACAS_CERTIFICATE;
 import static uk.gov.hmcts.ecm.common.model.helper.DocumentConstants.CLAIM_ACCEPTED;
 import static uk.gov.hmcts.ecm.common.model.helper.DocumentConstants.CLAIM_REJECTED;
@@ -49,6 +50,7 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServ
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.INITIAL_TITLE;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LAST_NAME;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_CITIZEN_HUB;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CREATOR;
 
 /**
  * Helper methods for the Upload Documents event.
@@ -93,7 +95,8 @@ public final class UploadDocumentHelper {
         personalisation.put(INITIAL_TITLE, getClaimantTitleOrInitial(caseData));
         personalisation.put(LAST_NAME, getLastName(caseData.getClaimant()));
         personalisation.put(LINK_TO_CITIZEN_HUB, citizenHubLink);
-        return NotificationUtils.addCaseIdToPersonalisation(personalisation, caseId);
+        return NotificationUtils.addCaseIdToStringPersonalisation(personalisation, caseId, YES,
+                List.of(PERSONALISATION_ROLE_CREATOR));
     }
 
     private static String getClaimantTitleOrInitial(CaseData caseData) {

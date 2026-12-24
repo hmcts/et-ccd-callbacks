@@ -57,6 +57,9 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServ
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_CITIZEN_HUB;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CASE_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CCD_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_EXPECTED_ROLE;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_SHOULD_CHECK_ACCESS;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CREATOR;
 
 public class UploadDocumentHelperTest {
     CCDRequest ccdRequest;
@@ -121,7 +124,8 @@ public class UploadDocumentHelperTest {
 
     @Test
     void buildPersonalisationForCaseRejection_givenNoClaimantTitle_returnsWithInitialAndLastName() {
-        Map<String, String> expected = buildPersonalisation(INITIAL_TITLE_F);
+        Map<String, String> expected = buildPersonalisation(INITIAL_TITLE_F, YES,
+                List.of(PERSONALISATION_ROLE_CREATOR));
         Map<String, String> actual = UploadDocumentHelper.buildPersonalisationForCaseRejection(
                 caseDetails.getCaseData(),
                 CITIZEN_HUB_LINK,
@@ -133,7 +137,7 @@ public class UploadDocumentHelperTest {
     @Test
     void buildPersonalisationForCaseRejection_givenClaimantTitle_returnsWithTitleLastName() {
         caseData.getClaimantIndType().setClaimantTitle("Mr");
-        Map<String, String> expected = buildPersonalisation("Mr");
+        Map<String, String> expected = buildPersonalisation("Mr", YES, List.of(PERSONALISATION_ROLE_CREATOR));
         Map<String, String> actual = UploadDocumentHelper.buildPersonalisationForCaseRejection(
                 caseDetails.getCaseData(),
                 CITIZEN_HUB_LINK,
@@ -146,7 +150,8 @@ public class UploadDocumentHelperTest {
     @Test
     void buildPersonalisationForCaseRejection_givenClaimantPreferredTitle_returnsWithTitleLastName() {
         caseData.getClaimantIndType().setClaimantPreferredTitle("Professor");
-        Map<String, String> expected = buildPersonalisation("Professor");
+        Map<String, String> expected = buildPersonalisation("Professor", YES,
+                List.of(PERSONALISATION_ROLE_CREATOR));
         Map<String, String> actual = UploadDocumentHelper.buildPersonalisationForCaseRejection(
                 caseDetails.getCaseData(),
                 CITIZEN_HUB_LINK,
@@ -228,7 +233,9 @@ public class UploadDocumentHelperTest {
         assertEquals(RULE_29_NOTICE, caseData.getDocumentCollection().get(1).getValue().getDocumentType());
     }
 
-    private Map<String, String> buildPersonalisation(String initialTitle) {
+    private Map<String, String> buildPersonalisation(String initialTitle,
+                                                     String shouldCheckAccess,
+                                                     List<String> expectedRoles) {
         Map<String, String> personalisation = new ConcurrentHashMap<>();
         personalisation.put(CASE_NUMBER, ETHOS_CASE_REFERENCE);
         personalisation.put(INITIAL_TITLE, initialTitle);
@@ -236,6 +243,9 @@ public class UploadDocumentHelperTest {
         personalisation.put(LINK_TO_CITIZEN_HUB, CITIZEN_HUB_LINK);
         personalisation.put(PERSONALISATION_KEY_CCD_ID, SUBMISSION_REFERENCE);
         personalisation.put(PERSONALISATION_KEY_CASE_ID, SUBMISSION_REFERENCE);
+        personalisation.put(PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, shouldCheckAccess);
+        personalisation.put(PERSONALISATION_KEY_EXPECTED_ROLE, expectedRoles.toString()
+                .replace("[", "").replace("]", ""));
         return personalisation;
     }
 

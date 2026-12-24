@@ -48,6 +48,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -85,6 +86,10 @@ import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServ
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.LINK_TO_EXUI;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CASE_ID;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_CCD_ID;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_EXPECTED_ROLE;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_KEY_SHOULD_CHECK_ACCESS;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CLAIMANT_SOLICITOR;
+import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.PERSONALISATION_ROLE_CREATOR;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.RESPONDENTS;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.SHORT_TEXT;
 import static uk.gov.hmcts.ethos.replacement.docmosis.constants.NotificationServiceConstants.WELSH_LANGUAGE;
@@ -315,10 +320,11 @@ class TseRespondentReplyServiceTest {
                 SHORT_TEXT, WITHDRAW_MY_CLAIM,
                 PERSONALISATION_KEY_CASE_ID, CASE_ID,
                 CLAIMANT, "Claimant LastName",
-                PERSONALISATION_KEY_CCD_ID, CASE_ID
+                PERSONALISATION_KEY_CCD_ID, CASE_ID,
+                PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, NO
         );
         if (YES.equals(rule92)) {
-            Map<String, Object> claimantPersonalisation = Map.of(
+            Map<String, Object> claimantPersonalisation = new HashMap<>(Map.of(
                     RESPONDENTS, "respondent",
                     APPLICATION_TYPE, WITHDRAW_MY_CLAIM,
                     CASE_NUMBER, ETHOS_CASE_REFERENCE,
@@ -330,7 +336,10 @@ class TseRespondentReplyServiceTest {
                     LINK_TO_CITIZEN_HUB, "citizenUrl1234567890123456",
                     CLAIMANT, "Claimant LastName",
                     PERSONALISATION_KEY_CCD_ID, CASE_ID
-            );
+            ));
+            claimantPersonalisation.put(PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, YES);
+            claimantPersonalisation.put(PERSONALISATION_KEY_EXPECTED_ROLE, List.of(PERSONALISATION_ROLE_CREATOR,
+                    PERSONALISATION_ROLE_CLAIMANT_SOLICITOR));
             verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(TSE_RESPONDENT_RESPONSE_TEMPLATE_ID,
                     caseData.getClaimantType().getClaimantEmailAddress(), claimantPersonalisation);
             verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(
@@ -367,17 +376,18 @@ class TseRespondentReplyServiceTest {
 
         tseRespondentReplyService.sendRespondingToApplicationEmails(caseDetails, "userToken");
 
-        Map<String, Object> acknowledgementPersonalisation = Map.of(
+        Map<String, Object> acknowledgementPersonalisation = new HashMap<>(Map.of(
                 RESPONDENTS, "respondent",
                 LINK_TO_EXUI, "exuiUrl1234567890123456",
                 CASE_NUMBER, ETHOS_CASE_REFERENCE,
                 SHORT_TEXT, WITHDRAW_MY_CLAIM,
                 PERSONALISATION_KEY_CASE_ID, CASE_ID,
                 CLAIMANT, "Claimant LastName",
-                PERSONALISATION_KEY_CCD_ID, CASE_ID
-        );
+                PERSONALISATION_KEY_CCD_ID, CASE_ID,
+                PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, NO
+        ));
         if (YES.equals(rule92)) {
-            Map<String, Object> claimantPersonalisation = Map.of(
+            Map<String, Object> claimantPersonalisation = new HashMap<>(Map.of(
                     RESPONDENTS, "respondent",
                     APPLICATION_TYPE, WITHDRAW_MY_CLAIM_CY,
                     CASE_NUMBER, ETHOS_CASE_REFERENCE,
@@ -389,7 +399,10 @@ class TseRespondentReplyServiceTest {
                     LINK_TO_CITIZEN_HUB, "citizenUrl1234567890123456?lng=cy",
                     CLAIMANT, "Claimant LastName",
                     PERSONALISATION_KEY_CCD_ID, CASE_ID
-            );
+            ));
+            claimantPersonalisation.put(PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, YES);
+            claimantPersonalisation.put(PERSONALISATION_KEY_EXPECTED_ROLE, List.of(PERSONALISATION_ROLE_CREATOR,
+                    PERSONALISATION_ROLE_CLAIMANT_SOLICITOR));
             verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(CY_TSE_RESPONDENT_RESPONSE_TEMPLATE_ID,
                     caseData.getClaimantType().getClaimantEmailAddress(), claimantPersonalisation);
             verify(emailService, times(LoggerTestUtils.INTEGER_ONE)).sendEmail(
@@ -439,7 +452,10 @@ class TseRespondentReplyServiceTest {
                 CASE_NUMBER, ETHOS_CASE_REFERENCE,
                 LINK_TO_CITIZEN_HUB, TEST_CUI_URL + CASE_ID,
                 PERSONALISATION_KEY_CASE_ID, CASE_ID,
-                PERSONALISATION_KEY_CCD_ID, CASE_ID);
+                PERSONALISATION_KEY_CCD_ID, CASE_ID,
+                PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, YES,
+                PERSONALISATION_KEY_EXPECTED_ROLE, PERSONALISATION_ROLE_CREATOR + ","
+                        + PERSONALISATION_ROLE_CLAIMANT_SOLICITOR);
 
         tseRespondentReplyService.sendRespondingToTribunalEmails(caseDetails, "token");
         if (YES.equals(rule92)) {
@@ -455,7 +471,8 @@ class TseRespondentReplyServiceTest {
                 SHORT_TEXT, "Withdraw all/part of claim",
                 LINK_TO_EXUI, "exuiUrl1234567890123456",
                 PERSONALISATION_KEY_CASE_ID, CASE_ID,
-                PERSONALISATION_KEY_CCD_ID, CASE_ID
+                PERSONALISATION_KEY_CCD_ID, CASE_ID,
+                PERSONALISATION_KEY_SHOULD_CHECK_ACCESS, NO
         );
         String acknowledgementTemplateId = YES.equals(rule92)
                 ? REPLY_TO_TRIBUNAL_ACK_EMAIL_TO_LR_RULE_92_YES_TEMPLATE_ID

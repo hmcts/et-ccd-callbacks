@@ -80,7 +80,7 @@
     "moment": "^2.31.0",
     "qs": "^6.15.2",
     "flat": "^5.0.1",
-    "minimatch": "5.1.9",
+    "minimatch": "11.0.25",
     "phin": "^3.7.1",
     "picomatch": "^4.0.4",
     "proxy-addr": "^2.0.8",
